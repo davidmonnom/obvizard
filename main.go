@@ -1,3 +1,5 @@
+//go:build (darwin && arm64 && !ios) || (linux && amd64 && !android)
+
 // Obvizard takes a first pass at GitHub pull requests with Claude Code and
 // points out obvious bugs and clear points of attention.
 package main

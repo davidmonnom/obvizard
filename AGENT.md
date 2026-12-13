@@ -8,7 +8,7 @@
 # Features
 
 ## Checking pull requests
-- Runs on macOS and Linux (Windows isn't supported). Shortcuts use ⌘ on macOS and Ctrl on Linux.
+- Runs on macOS ARM64 and Linux AMD64. Shortcuts use ⌘ on macOS and Ctrl on Linux.
 - Check a GitHub pull request from its link (⌘N), with Claude Code or Codex.
 - Check up to 5 related pull requests together, one per repository; split them back into separate checks at any time.
 - Before starting, confirm the provider, the branches and what will be shared, from fresh GitHub metadata.
@@ -48,7 +48,6 @@
 # Requirements
 
 ## Platform
-Only the following platforms are supported, ARM linux isn't supported for now.
-Intel Mac (x86_64) will never be supported.
-- MacOS ARM64
-- Linux x86_64
+Only the following platforms are supported.
+- macOS ARM64 (Apple Silicon)
+- Linux AMD64 (x86_64)

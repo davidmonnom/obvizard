@@ -1,4 +1,4 @@
-//go:build !darwin || !cgo
+//go:build (linux && amd64 && !android) || (darwin && arm64 && !ios && !cgo)
 
 package main
 

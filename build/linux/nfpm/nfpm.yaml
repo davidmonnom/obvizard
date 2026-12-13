@@ -4,7 +4,7 @@
 # The lines below are called `modelines`. See `:help modeline`
 
 name: "obvizard"
-arch: ${GOARCH}
+arch: amd64
 platform: "linux"
 version: "0.1.0"
 section: "default"
