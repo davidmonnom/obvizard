@@ -77,25 +77,16 @@ func main() {
 
 	// application.New handles updater helpers before any user data is moved.
 	moveFormerData()
-	window := obvizard.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Obvizard",
-		Width:            1320,
-		Height:           850,
-		MinWidth:         800,
-		MinHeight:        600,
-		BackgroundColour: application.NewRGB(250, 248, 255),
-		// On macOS the page draws its own 52 px bands under the native window
-		// buttons and marks them draggable with --wails-draggable. Linux keeps
-		// the native title bar, and the page folds those bands.
-		Mac: application.MacWindow{
-			TitleBar: application.MacTitleBarHiddenInset,
-		},
-		Linux: application.LinuxWindow{
-			Icon: icon,
-		},
-		URL: "/",
-	})
-	hideToolbarInFullScreen(window)
+	options := application.WebviewWindowOptions{
+		Title:     "Obvizard",
+		Width:     1320,
+		Height:    850,
+		MinWidth:  800,
+		MinHeight: 600,
+		URL:       "/",
+		Linux:     application.LinuxWindow{Icon: icon},
+	}
+	configureWindow(obvizard, options)
 
 	if err := obvizard.Run(); err != nil {
 		log.Fatal(err)

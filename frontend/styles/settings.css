@@ -142,6 +142,16 @@
   flex: none;
 }
 
+:root[data-theme="dark"] .gold-note {
+  border-color: transparent;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .gold-note svg {
+  color: var(--primary);
+}
+
 .field {
   display: grid;
   gap: 8px;

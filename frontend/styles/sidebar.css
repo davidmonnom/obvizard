@@ -12,6 +12,18 @@
   user-select: none;
 }
 
+/* Soften the desktop colours without hiding the native blur. */
+:root[data-platform="mac"] .sidebar {
+  --text-muted: color-mix(in srgb, var(--text) 92%, var(--sidebar));
+  background-color: color-mix(in srgb, var(--sidebar), transparent var(--edge-transparency));
+  box-shadow: inset -1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+:root[data-platform="mac"][data-fullscreen] .sidebar {
+  background-color: color-mix(in srgb, var(--sidebar) 38%, transparent);
+  background-image: linear-gradient(rgb(255 255 255 / 6%), transparent 120px);
+}
+
 /* The sidebar is a size container, so its footer adapts while it is being dragged. */
 .sidebar {
   container: sidebar / inline-size;
@@ -289,6 +301,14 @@
 
 .queue-row[aria-current="true"] {
   background: var(--selected-bg);
+}
+
+:root[data-platform="mac"] .queue-row:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+:root[data-platform="mac"] .queue-row[aria-current="true"] {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .queue-line {

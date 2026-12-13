@@ -42,6 +42,66 @@
   transition: grid-template-columns 180ms ease;
 }
 
+/* On macOS, theme the controls without painting over the native glass. */
+:root[data-platform="mac"] {
+  color-scheme: normal;
+  background: transparent;
+}
+
+:root[data-platform="mac"] body {
+  color-scheme: light;
+}
+
+:root[data-platform="mac"][data-theme="dark"] body {
+  color-scheme: dark;
+}
+
+/* Fade only within the outer 15% of the window. The centre stays opaque,
+   with no extra fade at the sidebar divider. */
+:root[data-platform="mac"]:not([data-fullscreen]) .shell {
+  --edge-transparency: 10%;
+  isolation: isolate;
+}
+
+:root[data-platform="mac"]:not([data-fullscreen]) .shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  --fade: transparent, black 15%, black 85%, transparent;
+  -webkit-mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
+  mask-composite: intersect;
+  transition: background-color var(--slow);
+}
+
+/* Keep a softer hint of the native glass in full screen. */
+:root[data-platform="mac"][data-fullscreen] .shell {
+  background-color: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+/* When Obvizard and macOS use opposite themes, tint the glass for contrast. */
+@media (prefers-color-scheme: dark) {
+  :root[data-platform="mac"][data-theme="light"] #root {
+    background: rgb(255 255 255 / 64%);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-platform="mac"][data-theme="dark"] #root {
+    background: rgb(0 0 0 / 70%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-platform="mac"][data-theme] #root {
+    background: var(--bg);
+  }
+}
+
 :root[data-resizing],
 :root[data-resizing] * {
   user-select: none !important;
@@ -63,6 +123,28 @@
   container-type: inline-size;
   --page-gutter: 48px;
   --panel-width: 100%;
+}
+
+:root[data-platform="mac"]:not([data-fullscreen]) .content {
+  background-color: color-mix(in srgb, var(--bg), transparent var(--edge-transparency));
+}
+
+/* In full screen the toolbar fades into the reading surface. */
+:root[data-platform="mac"][data-fullscreen] .content {
+  isolation: isolate;
+}
+
+:root[data-platform="mac"][data-fullscreen] .content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  --fade: linear-gradient(to bottom, rgb(0 0 0 / 52%), rgb(0 0 0 / 92%) 160px);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+  transition: background-color var(--slow);
 }
 
 @supports (width: 1cqw) {

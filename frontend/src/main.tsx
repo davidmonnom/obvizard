@@ -211,7 +211,7 @@ document.addEventListener(
 );
 
 // Full screen has no window buttons, so the page folds the band kept for them. The app
-// reports later changes (fullscreen_darwin.go); this covers a page loaded in full screen.
+// reports later changes (window_darwin.go); this covers a page loaded in full screen.
 void Window.IsFullscreen()
     .then((full) => {
         if (full) {
