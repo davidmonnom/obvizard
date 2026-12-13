@@ -11,25 +11,25 @@
   /* Only for the name next to the logo: the pixel look stays with the logo. */
   --font-logo: "Pixelify Sans", var(--font-sans);
 
-  --ink: #1B1230;           /* titles */
-  --text: #3E3358;          /* body */
-  --text-muted: #6B5E86;    /* secondary, 5.2:1 on the sidebar lavender */
-  --placeholder: #9C8FB5;
-  --bg: #FAF8FF;
-  --sidebar: #F5F1FC;
-  --sidebar-line: #E7DFF5;
+  --ink: #16171D;           /* titles */
+  --text: #3A3D46;          /* body */
+  --text-muted: #6B6F7B;
+  --placeholder: #8E929C;
+  --bg: #F7F7F9;
+  --sidebar: #F1F2F5;
+  --sidebar-line: #E4E5EA;
   --surface: #FFFFFF;
-  --surface-soft: #F3EEFC;
-  --border: #E7DFF5;
-  --border-strong: #D5C8EC;
-  /* The accent (Arcane by default): see "Accent palettes" below for the others. */
-  --primary: #7C3FD0;
-  --primary-hover: #6D37B7;
+  --surface-soft: #F1F2F5;
+  --border: #E4E5EA;
+  --border-strong: #D2D4DB;
+  /* The accent (Gold by default): see "Accent palettes" below for the others. */
+  --primary: #956400;
+  --primary-hover: #7D5400;
   --on-primary: #FFFFFF;
-  --tint-bg: #F2ECFA;       /* a tinted fill, under --tint-ink */
-  --tint-ink: #6634AB;
-  --hat: #B784F0;           /* the wizard's hat and its brim */
-  --hat-edge: #7C3FD0;
+  --tint-bg: #FFF5D6;       /* a tinted fill, under --tint-ink */
+  --tint-ink: #745000;
+  --hat: #E6AC31;           /* the wizard's hat and its brim */
+  --hat-edge: #956400;
   /* Everything below follows the accent. Links use the tinted ink in light, the accent in dark. */
   --link: var(--tint-ink);
   --link-hover: var(--primary-hover);
@@ -42,55 +42,55 @@
   --diff-focus: color-mix(in srgb, var(--hat) 28%, transparent);
   /* The selected row in the sidebar, and the active part of a toggle. */
   --selected-bg: #FFFFFF;
-  --selected-line: #E7DFF5;
-  --pill-track: #EAE3F8;
+  --selected-line: #E4E5EA;
+  --pill-track: #E8E9ED;
   /* Status in the sidebar: a dot and a word, no chip. */
   --status-fix: #B91C1C;
   --status-look: #B45309;
   --status-clear: #15803D;
-  --handle: #D3C6EA;
-  --finding-hover: #FAF8FF;
-  --icon-hover: #EAE3F8;
+  --handle: #D2D4DB;
+  --finding-hover: #F7F7F9;
+  --icon-hover: #E8E9ED;
   --sparkle-opacity: 1;
   --violet-light: #B784F0;
-  --track: #EAE3F8;
+  --track: #E8E9ED;
   --gold: #FFD66B;
   --gold-soft: #FFF7DC;
   --coral: #FF8A7A;
   --coral-soft: #FFEDE9;
-  --code-bg: #1B1230;
-  --code-text: #E9E3F7;
+  --code-bg: #16171D;
+  --code-text: #E6E7EB;
   --look-icon: #B45309;
   --error-line: #FCA5A5;
   --error-bg: #FEF2F2;
   --error-icon: #B91C1C;
-  --skeleton: #F3EEFC;
-  --skeleton-soft: #F7F3FD;
-  --toast-bg: #1B1230;
+  --skeleton: #F1F2F5;
+  --skeleton-soft: #F5F6F8;
+  --toast-bg: #16171D;
   --toast-text: #FFFFFF;
   --toast-done: #86EFAC;
-  --toast-action-bg: #3A2E57;
+  --toast-action-bg: #2E3039;
   --toast-action: #FFD66B;
 
   /* Severity: always a word with its colour. Text colours meet 4.5:1 on their background. */
   --fix: #B42318;     --fix-bg: #FEECEB;     --fix-line: #F5B5AE;
   --look: #8A5300;    --look-bg: #FFF7DC;    --look-line: #F0CF72;
   --clear: #1E7A46;   --clear-bg: #E9F8EF;   --clear-line: #A8DDBD;
-  --unchecked: #4E4466; --unchecked-bg: #F1EDF8; --unchecked-line: #DCD3EC;
+  --unchecked: #4A4D57; --unchecked-bg: #F1F2F5; --unchecked-line: #DCDDE3;
 
   --diff-add-bg: rgba(120, 220, 160, .14);
   --diff-del-bg: rgba(255, 138, 122, .16);
-  --code-dim: #A99CC6;
-  --code-keyword: #C9A2FF;
+  --code-dim: #8E929C;
+  --code-keyword: #FFD66B;
   --code-string: #9BE3B5;
   --code-number: #FFC58F;
   --code-symbol: #9CC8FF;
-  --code-comment: #9C8FB5;
+  --code-comment: #8E929C;
 
   /* Cards and panels are drawn with a 1px line. Only what floats (menus, toasts, dialogs) has a shadow. */
-  --shadow-float: 0 10px 30px rgba(27, 18, 48, .18);
-  --scrim: rgba(27, 18, 48, .36);
-  /* The focus ring: a gap in the surface colour, then 2px of violet. */
+  --shadow-float: 0 10px 30px rgba(22, 23, 29, .16);
+  --scrim: rgba(22, 23, 29, .36);
+  /* The focus ring: a gap in the surface colour, then 2px of the accent. */
   --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
 
   /* Two radii: 8px for anything boxed, a pill for buttons, badges, chips and toggles. Keys are the one exception. */
@@ -113,83 +113,59 @@
 }
 
 /* ---------- Tokens: dark theme ---------- */
-/* Near-neutral surfaces with a hint of violet; full violet only for what is active or interactive. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #F4F2F7;
-  --text: #C9C5D1;
-  --text-muted: #9A95A6;    /* 5.9:1 on the cards, 5.3:1 on a selected row */
-  --placeholder: #7D7889;
-  --bg: #121116;
-  --sidebar: #17151C;
-  --sidebar-line: #2C2934;
-  --surface: #1D1B23;
-  --surface-soft: #25222D;
-  --border: #2C2934;
-  --border-strong: #3A3445;
-  --primary: #B784F0;
-  --primary-hover: #C296F2;
-  --on-primary: #21182B;
-  --tint-bg: #392E48;
-  --tint-ink: #C296F2;
+  --ink: #F3F4F6;
+  --text: #C8CAD1;
+  --text-muted: #9599A4;
+  --placeholder: #767A85;
+  --bg: #121316;
+  --sidebar: #16171B;
+  --sidebar-line: #2A2C33;
+  --surface: #1C1D22;
+  --surface-soft: #24262C;
+  --border: #2A2C33;
+  --border-strong: #383A42;
+  --primary: #FFD66B;
+  --primary-hover: #FFE295;
+  --on-primary: #302308;
+  --tint-bg: #463B24;
+  --tint-ink: #FFE295;
   --link: var(--primary);
-  --selected-bg: #25222D;
-  --selected-line: #3A3445;
-  --pill-track: #1D1B23;
+  --selected-bg: #24262C;
+  --selected-line: #383A42;
+  --pill-track: #1C1D22;
   --status-fix: #FCA5A5;
   --status-look: #FCD34D;
   --status-clear: #4ADE80;
-  --handle: #3A3445;
-  --finding-hover: #25222D;
-  --icon-hover: #25222D;
+  --handle: #383A42;
+  --finding-hover: #24262C;
+  --icon-hover: #24262C;
   --sparkle-opacity: .7;
-  --track: #2C2934;
+  --track: #2A2C33;
   --gold-soft: #1D1B23;
   --coral-soft: #1D1B23;
-  --code-bg: #0E0D12;
-  --code-text: #E9E3F7;
+  --code-bg: #0D0E10;
+  --toast-bg: #2A2C33;
+  --toast-action-bg: #383A42;
   --look-icon: #FCD34D;
   --error-line: rgba(239, 68, 68, .35);
   --error-bg: rgba(239, 68, 68, .14);
   --error-icon: #FCA5A5;
-  --skeleton: #25222D;
-  --skeleton-soft: #2C2934;
+  --skeleton: #24262C;
+  --skeleton-soft: #2A2C33;
 
   /* Severity: tinted fills, never light chips. */
   --fix: #FCA5A5;     --fix-bg: rgba(239, 68, 68, .14);   --fix-line: rgba(239, 68, 68, .35);
   --look: #FCD34D;    --look-bg: rgba(245, 158, 11, .14); --look-line: rgba(245, 158, 11, .35);
   --clear: #4ADE80;   --clear-bg: #11261A;               --clear-line: #1F5135;
-  --unchecked: #C9C5D1; --unchecked-bg: #25222D;         --unchecked-line: #25222D;
+  --unchecked: #C8CAD1; --unchecked-bg: #24262C;         --unchecked-line: #24262C;
 
-  --shadow-float: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px #2C2934;
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px #2A2C33;
   --scrim: rgba(0, 0, 0, .6);
 }
 
 /* ---------- Accent palettes ---------- */
-/* Arcane is the default above. The other seven also switch the lavender surfaces to neutral ones,
-   so that only the accent carries colour. Every pair meets 4.5:1. Severity colours never change. */
-:root[data-accent]:not([data-accent="arcane"]) {
-  --ink: #16171D; --text: #3A3D46; --text-muted: #6B6F7B; --placeholder: #8E929C;
-  --bg: #F7F7F9; --sidebar: #F1F2F5; --sidebar-line: #E4E5EA; --surface: #FFFFFF; --surface-soft: #F1F2F5;
-  --border: #E4E5EA; --border-strong: #D2D4DB; --selected-bg: #FFFFFF; --selected-line: #E4E5EA;
-  --pill-track: #E8E9ED; --track: #E8E9ED; --handle: #D2D4DB; --icon-hover: #E8E9ED; --finding-hover: #F7F7F9;
-  --skeleton: #F1F2F5; --skeleton-soft: #F5F6F8;
-  --unchecked: #4A4D57; --unchecked-bg: #F1F2F5; --unchecked-line: #DCDDE3;
-  --code-bg: #16171D; --code-text: #E6E7EB; --code-dim: #8E929C; --code-comment: #8E929C;
-  --toast-bg: #16171D; --toast-action-bg: #2E3039;
-  --shadow-float: 0 10px 30px rgba(22, 23, 29, .16); --scrim: rgba(22, 23, 29, .36);
-}
-:root[data-theme="dark"][data-accent]:not([data-accent="arcane"]) {
-  --ink: #F3F4F6; --text: #C8CAD1; --text-muted: #9599A4; --placeholder: #767A85;
-  --bg: #121316; --sidebar: #16171B; --sidebar-line: #2A2C33; --surface: #1C1D22; --surface-soft: #24262C;
-  --border: #2A2C33; --border-strong: #383A42; --selected-bg: #24262C; --selected-line: #383A42;
-  --pill-track: #1C1D22; --track: #2A2C33; --handle: #383A42; --icon-hover: #24262C; --finding-hover: #24262C;
-  --skeleton: #24262C; --skeleton-soft: #2A2C33;
-  --unchecked: #C8CAD1; --unchecked-bg: #24262C; --unchecked-line: #24262C;
-  --code-bg: #0D0E10; --code-text: #E6E7EB; --code-dim: #8E929C; --code-comment: #8E929C;
-  --toast-bg: #2A2C33; --toast-action-bg: #383A42;
-  --shadow-float: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px #2A2C33; --scrim: rgba(0, 0, 0, .6);
-}
 /* Each palette: accent / hover / ink on the accent, tinted fill / its ink, the hat and its brim.
    Keywords in code use the light accent, readable on the dark code background in both modes. */
 :root[data-accent="midnight"] { --primary: #4F46E5; --primary-hover: #463ECA; --on-primary: #FFFFFF; --tint-bg: #EDECFC; --tint-ink: #4139BC; --hat: #8D87EE; --hat-edge: #4F46E5; --code-keyword: #A5B4FC; }

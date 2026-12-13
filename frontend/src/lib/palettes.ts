@@ -5,12 +5,12 @@
  */
 export const palettes = [
     {
-        id: "arcane",
-        name: "Arcane",
-        light: "#7C3FD0",
-        dark: "#B784F0",
-        hat: "#B784F0",
-        edge: "#7C3FD0",
+        id: "gold",
+        name: "Gold",
+        light: "#956400",
+        dark: "#FFD66B",
+        hat: "#E6AC31",
+        edge: "#956400",
     },
     {
         id: "midnight",
@@ -73,7 +73,7 @@ export const palettes = [
 export type Accent = (typeof palettes)[number]["id"];
 export type Mode = "light" | "dark" | "system";
 
-export const defaultAccent: Accent = "arcane";
+export const defaultAccent: Accent = "gold";
 
 export function isAccent(value: unknown): value is Accent {
     return palettes.some((palette) => palette.id === value);

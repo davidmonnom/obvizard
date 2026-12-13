@@ -24,7 +24,7 @@ const (
 
 // accents are the palettes the page offers (frontend/src/lib/palettes.ts).
 var accents = map[string]bool{
-	"arcane": true, "midnight": true, "ocean": true, "lagoon": true,
+	"gold": true, "midnight": true, "ocean": true, "lagoon": true,
 	"fuchsia": true, "rose": true, "mocha": true, "graphite": true,
 }
 
