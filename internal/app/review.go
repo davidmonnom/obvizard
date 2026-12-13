@@ -1,0 +1,250 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"obvizard/internal/addon"
+	"obvizard/internal/addon/odoo"
+	"obvizard/internal/agent"
+	"obvizard/internal/claude"
+	"obvizard/internal/codex"
+	"obvizard/internal/github"
+	"obvizard/internal/review"
+	"obvizard/internal/snapshot"
+	"obvizard/internal/sourcecache"
+)
+
+const reviewTimeout = 15 * time.Minute
+
+// addons are the repository families Obvizard knows about. The rest of the
+// code treats every repository the same way; add one here to adapt it.
+var addons = addon.Set{odoo.Addon{}}
+
+// ReviewApproval is specific to one check. It is never restored from a saved report.
+type ReviewApproval struct {
+	Agent agent.Kind         `json:"agent"`
+	Pulls []review.PullScope `json:"pulls"`
+	// IncludeContext adds the repository an addon suggested in the preview.
+	IncludeContext bool `json:"includeContext"`
+}
+
+// ReviewRequest starts a check from the frontend.
+type ReviewRequest struct {
+	// JobID tags the progress events of this check.
+	JobID     string          `json:"jobId"`
+	Primary   string          `json:"primary"`
+	Companion string          `json:"companion"`
+	Workspace WorkspaceConfig `json:"workspace"`
+	Approval  ReviewApproval  `json:"approval"`
+	Effort    review.Effort   `json:"effort,omitempty"`
+}
+
+// ReviewService runs checks, a few at a time. It owns each check from start
+// to end, so reloading the page doesn't stop it: the page asks for the checks
+// with ReviewJobs and follows them again.
+type ReviewService struct {
+	saved  *StorageService
+	slots  chan struct{}
+	cache  *sourcecache.Cache
+	events emitter
+	// ctx lives as long as the application: Wails cancels it at shutdown.
+	ctx  context.Context
+	jobs jobs
+}
+
+// NewReviewService runs up to concurrent checks at once, sharing cache.
+func NewReviewService(cache *sourcecache.Cache, concurrent int, saved *StorageService) *ReviewService {
+	return &ReviewService{slots: make(chan struct{}, concurrent), cache: cache, saved: saved, ctx: context.Background()}
+}
+
+// ServiceStartup connects the service to the application's events.
+func (s *ReviewService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	s.events = application.Get().Event
+	s.ctx = ctx
+	return nil
+}
+
+// PreviewReview reads PR metadata without fetching code or starting an assistant.
+func (s *ReviewService) PreviewReview(ctx context.Context, primary, companion string) (review.Preview, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return review.PreviewPulls(ctx, github.NewClient(github.Token(ctx), nil), addons, primary, companion)
+}
+
+// StartReview queues a check of one or two pull requests and returns at once.
+// Its progress and its end arrive as events, tagged with request.JobID.
+func (s *ReviewService) StartReview(request ReviewRequest) error {
+	if request.JobID == "" {
+		return errors.New("A check needs an identifier.")
+	}
+	approved := request.Approval
+	if approved.Agent != request.Workspace.Agent || (approved.Agent != agent.KindClaude && approved.Agent != agent.KindCodex) {
+		return errors.New("Confirm the selected assistant before starting the check.")
+	}
+	pulls, err := review.ParsePulls(request.Primary, request.Companion)
+	if err != nil {
+		return err
+	}
+	if err := review.ValidateScope(addons, pulls, approved.Pulls, approved.IncludeContext); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(s.ctx)
+	if request.Effort == "" {
+		request.Effort = review.EffortHigh
+	}
+	job, err := s.jobs.add(ctx, s.saved.store, request, cancel)
+	if err != nil {
+		cancel()
+		return err
+	}
+	s.emitState(job)
+	go s.execute(ctx, cancel, request, pulls)
+	return nil
+}
+
+// CancelReview waits for the worker to stop or returns the result if it finished first.
+func (s *ReviewService) CancelReview(ctx context.Context, jobID string) (ReviewJob, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return s.jobs.cancel(ctx, jobID)
+}
+
+// ReviewJobs lists the checks the page hasn't let go of yet, running or ended,
+// so a reloaded page can show them again.
+func (s *ReviewService) ReviewJobs() []ReviewJob {
+	return s.jobs.list()
+}
+
+// ForgetReview lets go of an ended check, once the page has saved its result.
+func (s *ReviewService) ForgetReview(jobID string) {
+	s.jobs.forget(jobID)
+}
+
+func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, request ReviewRequest, pulls []github.PullRequest) {
+	defer cancel()
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	case <-ctx.Done():
+		s.end(request.JobID, review.Report{}, stopped(ctx))
+		return
+	}
+	job, ok := s.jobs.start(request.JobID)
+	if !ok || job.Status == JobStopping {
+		s.end(request.JobID, review.Report{}, stopped(ctx))
+		return
+	}
+	s.emitState(job)
+	ctx, stop := context.WithTimeout(ctx, reviewTimeout)
+	defer stop()
+	report, err := s.run(ctx, request, pulls, progressEvents{ctx: ctx, events: s.events, jobID: request.JobID, journal: &s.jobs})
+	if ctx.Err() != nil {
+		err = stopped(ctx)
+	}
+	s.end(request.JobID, report, err)
+}
+
+func (s *ReviewService) end(jobID string, report review.Report, err error) {
+	if job, ok := s.jobs.end(jobID, report, err); ok {
+		s.emitState(job)
+	}
+}
+
+func (s *ReviewService) emitState(job ReviewJob) {
+	if s.events != nil {
+		s.events.Emit(EventReviewState, job)
+	}
+}
+
+func stopped(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return errors.New("Analysis exceeded the 15-minute timeout.")
+	}
+	return errors.New("Analysis canceled.")
+}
+
+func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []github.PullRequest, observe review.Observer) (review.Report, error) {
+	effort := request.Effort
+	if !review.ValidEffort(string(effort)) {
+		return review.Report{}, errors.New("Choose Low, Medium, or High effort.")
+	}
+	observe.Progress(review.StageSetup, "Checking repositories, review instructions and the assistant session")
+	assistant, err := newAgent(request.Workspace)
+	if err != nil {
+		return review.Report{}, err
+	}
+	instructions, err := review.LoadInstructions(request.Workspace.Instructions)
+	if err != nil {
+		return review.Report{}, err
+	}
+	if err := assistant.CheckLogin(ctx); err != nil {
+		return review.Report{}, err
+	}
+	gh := github.NewClient(github.Token(ctx), nil)
+	reviewer := review.Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: s.cache}, Agent: assistant, Addons: addons}
+	return reviewer.Run(ctx, review.Request{
+		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
+		Instructions: instructions, Effort: effort,
+	}, observe)
+}
+
+// agentName is the program name of the assistant chosen in Settings, shown
+// while the check waits for its turn.
+func agentName(kind agent.Kind) string {
+	if kind == agent.KindCodex {
+		return "Codex"
+	}
+	return "Claude Code"
+}
+
+// newAgent returns the assistant chosen in Settings, Claude Code by default.
+func newAgent(config WorkspaceConfig) (agent.Agent, error) {
+	switch config.Agent {
+	case agent.KindCodex:
+		path, err := codex.Resolve(config.Codex)
+		if err != nil {
+			return nil, err
+		}
+		return codex.New(path), nil
+	case agent.KindClaude, "":
+		path, err := claude.Resolve(config.Claude)
+		if err != nil {
+			return nil, err
+		}
+		return claude.New(claude.Sandboxed(path)), nil
+	default:
+		return nil, errors.New("Choose Claude Code or Codex in Settings.")
+	}
+}
+
+// progressEvents records a check's progress in its journal and sends it to
+// the frontend while it runs.
+type progressEvents struct {
+	ctx     context.Context
+	events  emitter
+	jobID   string
+	journal *jobs
+}
+
+func (p progressEvents) Progress(stage review.Stage, message string) {
+	if p.ctx.Err() != nil {
+		return
+	}
+	entry := JournalEntry{Stage: stage, Message: message, At: time.Now().UnixMilli()}
+	if p.journal != nil {
+		p.journal.record(p.jobID, entry)
+	}
+	if p.events != nil {
+		p.events.Emit(EventReviewProgress, ReviewProgress{JobID: p.jobID, JournalEntry: entry})
+	}
+}
+
+func (p progressEvents) Usage(usage agent.Usage) {
+	if p.ctx.Err() == nil && p.events != nil {
+		p.events.Emit(EventClaudeUsage, usage)
+	}
+}

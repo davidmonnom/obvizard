@@ -1,0 +1,56 @@
+name: macOS checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Generate the Wails bindings
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          wails3 generate bindings -f '-tags production -trimpath -buildvcs=false' -clean=true -ts -i
+      - name: Check and build the frontend
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npm run check
+          npm test
+          npm run build
+      - name: Test Go and verify the production toolchain
+        env:
+          CGO_CFLAGS: -mmacosx-version-min=12.0
+          CGO_LDFLAGS: -mmacosx-version-min=12.0
+          MACOSX_DEPLOYMENT_TARGET: '12.0'
+        run: |
+          go mod verify
+          go vet ./...
+          go test -race ./...
+          go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/obvizard .
+          expected=$(awk '$1 == "go" {print "go" $2}' go.mod)
+          actual=$(go version -m bin/obvizard | awk 'NR == 1 {print $NF}')
+          test "$actual" = "$expected"
+      - name: Check for known vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck -tags=production .
+          govulncheck -tags=production ./...

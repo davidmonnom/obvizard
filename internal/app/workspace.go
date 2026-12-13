@@ -1,0 +1,123 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"obvizard/internal/agent"
+	"obvizard/internal/claude"
+	"obvizard/internal/codex"
+	"obvizard/internal/review"
+)
+
+// WorkspaceConfig is what the user chose in Settings.
+type WorkspaceConfig struct {
+	// Instructions is the path to the check guidelines.
+	Instructions string `json:"instructions"`
+	// Agent is the assistant that reads the code: claude (the default) or codex.
+	Agent agent.Kind `json:"agent,omitempty"`
+	// Claude is the path to Claude Code, or "" to find it.
+	Claude string `json:"claude"`
+	// Codex is the path to Codex, or "" to find it.
+	Codex string `json:"codex,omitempty"`
+	// UI preference only. The review service still requires approval per check.
+	PreselectContext bool `json:"preselectContext,omitempty"`
+}
+
+// CheckResult says whether a setting is ready, in words for the user.
+type CheckResult struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+}
+
+// WorkspaceReport checks each setting.
+type WorkspaceReport struct {
+	Instructions CheckResult `json:"instructions"`
+	Claude       CheckResult `json:"claude"`
+	Codex        CheckResult `json:"codex"`
+}
+
+// WorkspaceService checks the settings and opens file pickers.
+type WorkspaceService struct{}
+
+// CodexUsage is the last rate limits Codex recorded on this Mac.
+type CodexUsage struct {
+	Usage agent.Usage `json:"usage"`
+	// RecordedAt is when Codex recorded them, in Unix milliseconds, or 0 when it never did.
+	RecordedAt int64 `json:"recordedAt"`
+}
+
+// CodexUsage asks Codex, at path or where it is usually installed, for the account's
+// current rate limits. When Codex can't answer (signed out, offline, an older
+// version), it falls back to the last limits recorded in the person's own Codex
+// session logs: checks run by Obvizard leave none.
+func (*WorkspaceService) CodexUsage(ctx context.Context, path string) (CodexUsage, error) {
+	if resolved, err := codex.Resolve(path); err == nil {
+		if usage, err := codex.New(resolved).LiveUsage(ctx); err == nil && (usage.FiveHour != nil || usage.SevenDay != nil) {
+			return CodexUsage{Usage: usage, RecordedAt: time.Now().UnixMilli()}, nil
+		}
+	}
+	usage, at, err := codex.LatestUsage(codex.Home())
+	if err != nil || at.IsZero() {
+		return CodexUsage{}, err
+	}
+	return CodexUsage{Usage: usage, RecordedAt: at.UnixMilli()}, nil
+}
+
+// ChoosePath asks for a file, or a folder, and returns "" when cancelled.
+func (*WorkspaceService) ChoosePath(directory bool) (string, error) {
+	title := "Choose a file"
+	if directory {
+		title = "Choose a folder"
+	}
+	return application.Get().Dialog.OpenFile().
+		CanChooseFiles(!directory).
+		CanChooseDirectories(directory).
+		SetTitle(title).
+		SetButtonText("Choose").
+		PromptForSingleSelection()
+}
+
+// CheckWorkspace checks that the guidelines and both assistants can be used.
+func (*WorkspaceService) CheckWorkspace(ctx context.Context, config WorkspaceConfig) WorkspaceReport {
+	return WorkspaceReport{
+		Instructions: checkInstructions(config.Instructions),
+		Claude:       checkClaude(ctx, config.Claude),
+		Codex:        checkCodex(ctx, config.Codex),
+	}
+}
+
+func checkInstructions(path string) CheckResult {
+	instructions, err := review.LoadInstructions(path)
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	return CheckResult{OK: true, Message: fmt.Sprintf("Ready. The assistant will follow %s.", instructions.Name)}
+}
+
+func checkClaude(ctx context.Context, path string) CheckResult {
+	path, err := claude.Resolve(path)
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	version, err := claude.Version(ctx, claude.Sandboxed(path))
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	return CheckResult{OK: true, Message: version + " · " + path}
+}
+
+func checkCodex(ctx context.Context, path string) CheckResult {
+	path, err := codex.Resolve(path)
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	version, err := codex.Version(ctx, codex.New(path))
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	return CheckResult{OK: true, Message: version + " · " + path}
+}

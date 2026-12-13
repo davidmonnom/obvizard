@@ -1,0 +1,12 @@
+{
+  "type":"object","additionalProperties":false,"required":["corrections"],
+  "properties":{"corrections":{"type":"array","maxItems":20,"items":{
+    "type":"object","additionalProperties":false,
+    "required":["id","pullRequest","repository","path","line","evidence"],
+    "properties":{
+      "id":{"type":"integer","minimum":1},"pullRequest":{"type":"string"},
+      "repository":{"type":"string"},"path":{"type":"string"},
+      "line":{"type":"integer","minimum":1},"evidence":{"type":"string"}
+    }
+  }}}
+}

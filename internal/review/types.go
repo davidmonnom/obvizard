@@ -1,0 +1,112 @@
+// Package review runs a check: it reads one or two pull requests from GitHub,
+// writes their code into a temporary folder, asks a coding assistant to look for
+// obvious problems, and keeps only the findings it can verify in the code.
+package review
+
+import "obvizard/internal/agent"
+
+// Effort is how thorough the assistant is asked to be.
+type Effort string
+
+const (
+	EffortLow    Effort = "low"
+	EffortMedium Effort = "medium"
+	EffortHigh   Effort = "high"
+)
+
+// ValidEffort reports whether s names an effort level.
+func ValidEffort(s string) bool {
+	switch Effort(s) {
+	case EffortLow, EffortMedium, EffortHigh:
+		return true
+	}
+	return false
+}
+
+// Stage is a step of a check, reported with each progress message.
+type Stage string
+
+const (
+	StageSetup   Stage = "setup"
+	StageGitHub  Stage = "github"
+	StageSources Stage = "sources"
+	StageClaude  Stage = "claude"
+	StageReport  Stage = "report"
+)
+
+// Observer receives progress while a check runs.
+type Observer interface {
+	Progress(stage Stage, message string)
+	Usage(agent.Usage)
+}
+
+// The JSON names below are stored in the database with each report: keep
+// them stable.
+
+// Report is the verified result of a check.
+type Report struct {
+	Language string `json:"language"`
+	// Agent is the assistant that wrote the report, such as "Codex".
+	Agent        string             `json:"agent,omitempty"`
+	Summary      string             `json:"summary"`
+	Complete     bool               `json:"complete"`
+	Findings     []Finding          `json:"findings"`
+	Sources      []Source           `json:"sources"`
+	Omitted      int                `json:"omitted"`
+	CoverageGaps []string           `json:"coverageGaps,omitempty"`
+	Omissions    []Omission         `json:"omissions,omitempty"`
+	Instructions *InstructionSource `json:"instructions,omitempty"`
+}
+
+// Finding is a point the assistant raised, with a citation verified in the code.
+type Finding struct {
+	PullRequest string     `json:"pullRequest"`
+	Repository  string     `json:"repository,omitempty"`
+	Kind        string     `json:"kind,omitempty"`
+	Severity    string     `json:"severity,omitempty"`
+	InDiff      bool       `json:"inDiff"`
+	Path        string     `json:"path"`
+	Line        int        `json:"line"`
+	Title       string     `json:"title"`
+	Scenario    string     `json:"scenario"`
+	Impact      string     `json:"impact"`
+	Excerpt     []CodeLine `json:"excerpt,omitempty"`
+}
+
+// CodeLine is one line of a finding's excerpt.
+type CodeLine struct {
+	Line int    `json:"line"`
+	Text string `json:"text"`
+	// Kind is added, removed or context.
+	Kind string `json:"kind"`
+}
+
+// Source is a repository snapshot the assistant read. PullURL is empty for a
+// repository added only as context.
+type Source struct {
+	Repository string `json:"repository"`
+	SHA        string `json:"sha"`
+	PullURL    string `json:"pullUrl,omitempty"`
+	BaseSHA    string `json:"baseSha,omitempty"`
+	// Branch is the branch the pull request goes into; HeadBranch is its own.
+	Branch     string `json:"branch,omitempty"`
+	HeadBranch string `json:"headBranch,omitempty"`
+	Title      string `json:"title,omitempty"`
+	Files      int    `json:"files,omitempty"`
+	Additions  int    `json:"additions,omitempty"`
+	Deletions  int    `json:"deletions,omitempty"`
+}
+
+// Omission is a finding left out because its citation couldn't be verified.
+type Omission struct {
+	Repository string `json:"repository,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Line       int    `json:"line,omitempty"`
+	Reason     string `json:"reason"`
+}
+
+// InstructionSource identifies the guidelines file used for a check.
+type InstructionSource struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
+}

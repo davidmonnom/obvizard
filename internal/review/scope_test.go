@@ -1,0 +1,144 @@
+package review
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"obvizard/internal/addon"
+	"obvizard/internal/agent"
+	"obvizard/internal/fixture"
+	"obvizard/internal/github"
+	"obvizard/internal/snapshot"
+	"obvizard/internal/sourcecache"
+)
+
+type scopeAgent struct {
+	task agent.Task
+}
+
+func (a *scopeAgent) Name() string                     { return "test" }
+func (a *scopeAgent) CheckLogin(context.Context) error { return nil }
+func (a *scopeAgent) Run(_ context.Context, task agent.Task, _ agent.Observer) (json.RawMessage, error) {
+	a.task = task
+	return json.RawMessage(`{"summary":"Checked.","complete":true,"findings":[]}`), nil
+}
+
+// contextAddon suggests acme/lib as context for a pull request in acme/app.
+type contextAddon struct{}
+
+func (contextAddon) ContextRepository(pulls []github.PullRequest) string {
+	if len(pulls) == 1 && pulls[0].FullName() == "acme/app" {
+		return "acme/lib"
+	}
+	return ""
+}
+func (contextAddon) CheckPulls([]addon.Pull) error { return nil }
+
+var testAddons = addon.Set{contextAddon{}}
+
+func TestRepositoryScope(t *testing.T) {
+	for _, tc := range []struct {
+		repo, optional string
+		optIn          bool
+	}{
+		{"acme/app", "acme/lib", false},
+		{"acme/app", "acme/lib", true},
+		{"acme/other", "", false},
+	} {
+		t.Run(fmt.Sprintf("%s/include=%t", tc.repo, tc.optIn), func(t *testing.T) {
+			pr, err := github.ParsePullRequest("https://github.com/" + tc.repo + "/pull/42")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sha, other := strings.Repeat("a", 40), strings.Repeat("b", 40)
+			previewing := true
+			metadata := "/repos/" + tc.repo + "/pulls/42"
+			gh := github.NewClient("", fixture.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				path := req.URL.Path
+				diff := req.Header.Get("Accept") == "application/vnd.github.diff"
+				if previewing && (path != metadata || diff) {
+					t.Fatalf("preview read code: %s", path)
+				}
+				switch {
+				case path == metadata && !diff:
+					data := fmt.Sprintf(`{"base":{"sha":"%s","ref":"19.0","repo":{"full_name":"%s"}},"head":{"sha":"%s","ref":"feature","repo":{"full_name":"%s"}}}`, other, tc.repo, sha, tc.repo)
+					return fixture.Response(200, strings.NewReader(data)), nil
+				case path == metadata:
+					return fixture.Response(200, strings.NewReader("diff --git a/a b/a\n")), nil
+				case path == "/repos/"+tc.repo+"/git/commits/"+sha:
+					return fixture.Response(200, strings.NewReader("{}")), nil
+				case tc.optIn && path == "/repos/"+tc.optional+"/commits/19.0":
+					return fixture.Response(200, strings.NewReader(`{"sha":"`+other+`"}`)), nil
+				case path == "/repos/"+tc.repo+"/tarball/"+sha, tc.optIn && path == "/repos/"+tc.optional+"/tarball/"+other:
+					return fixture.Response(200, bytes.NewReader(fixture.Archive(t, "root/a", "content"))), nil
+				default:
+					t.Fatalf("unexpected GitHub request %s", path)
+					return nil, nil
+				}
+			}))
+			preview, err := PreviewPulls(t.Context(), gh, testAddons, pr.URL(), "")
+			if err != nil || preview.ContextRepository != tc.optional || len(preview.Pulls) != 1 {
+				t.Fatalf("preview: %+v, %v", preview, err)
+			}
+			previewing = false
+			a := &scopeAgent{}
+			cache := sourcecache.New(filepath.Join(t.TempDir(), "cache"), sourcecache.DefaultLimit)
+			rv := Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: cache}, Agent: a, Addons: testAddons}
+			report, err := rv.Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, IncludeContext: tc.optIn, Effort: EffortMedium}, &recorder{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			count := 1
+			if tc.optIn {
+				count = 2
+			}
+			if len(report.Sources) != count || len(cache.Summary().Sources) != count {
+				t.Fatalf("sources: %+v, cache: %+v", report.Sources, cache.Summary())
+			}
+			otherRepo := "lib"
+			if strings.Contains(a.task.Input, `"repository":"`+otherRepo+`"`) != tc.optIn || strings.Contains(string(a.task.Schema), `"`+otherRepo+`"`) != tc.optIn {
+				t.Fatalf("wrong assistant scope: %s", a.task.Input)
+			}
+			if _, err := os.Stat(a.task.Dir); !os.IsNotExist(err) {
+				t.Fatal("temporary review folder still exists")
+			}
+		})
+	}
+}
+
+func TestChangedScopeStopsBeforeDiff(t *testing.T) {
+	pr, _ := github.ParsePullRequest("https://github.com/acme/app/pull/42")
+	sha := strings.Repeat("a", 40)
+	gh := github.NewClient("", fixture.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path != "/repos/acme/app/pulls/42" || req.Header.Get("Accept") == "application/vnd.github.diff" {
+			t.Fatal("read beyond metadata")
+		}
+		data := fmt.Sprintf(`{"base":{"sha":"%s","ref":"main","repo":{"full_name":"acme/app"}},"head":{"sha":"%s","repo":{"full_name":"acme-dev/app"}}}`, sha, sha)
+		return fixture.Response(200, strings.NewReader(data)), nil
+	}))
+	preview, err := PreviewPulls(t.Context(), gh, testAddons, pr.URL(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*PullScope){
+		func(p *PullScope) { p.Branch = "old" },
+		func(p *PullScope) { p.HeadBranch = "old" },
+		func(p *PullScope) { p.HeadRepository = "other/app" },
+		func(p *PullScope) { p.HeadSHA = strings.Repeat("b", 40) },
+	} {
+		previous := preview.Pulls[0]
+		change(&previous)
+		_, err := (Reviewer{GitHub: gh, Addons: testAddons}).Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: []PullScope{previous}, IncludeContext: true}, &recorder{})
+		if !errors.Is(err, errScopeChanged) {
+			t.Fatalf("expected changed scope, got %v", err)
+		}
+	}
+}

@@ -1,0 +1,37 @@
+{
+  "fill": {
+    "solid": "srgb:0.10588,0.07059,0.18824,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "obvizard_mark.svg",
+          "name": "obvizard_mark",
+          "position": {
+            "scale": 1.0,
+            "translation-in-points": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

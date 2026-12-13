@@ -1,0 +1,21 @@
+{
+  "type":"object","additionalProperties":false,"required":["summary","complete","coverageGaps","findings"],
+  "properties":{
+    "summary":{"type":"string","description":"Review summary in English"},
+    "complete":{"type":"boolean"},
+    "coverageGaps":{"type":"array","maxItems":10,"items":{"type":"string"},"description":"Material checks you could not complete, with the PR, file or behavior and the reason, in English. Empty if none."},
+    "findings":{"type":"array","maxItems":20,"items":{
+      "type":"object","additionalProperties":false,
+      "required":["pullRequest","repository","kind","severity","path","line","evidence","title","scenario","impact"],
+      "properties":{
+        "pullRequest":{"type":"string"},"repository":{"type":"string"},
+        "kind":{"type":"string","enum":["regression","test","preexisting","observation"]},"severity":{"type":"string","enum":["high","medium","low"]},
+        "path":{"type":"string"},"line":{"type":"integer","minimum":1},
+        "evidence":{"type":"string","description":"Exact code copied from the cited source line, without the tool's line number"},
+        "title":{"type":"string","description":"Finding title in English, as a plain sentence without emoji or severity prefix"},
+        "scenario":{"type":"string","description":"Trigger scenario in English"},
+        "impact":{"type":"string","description":"Observable impact in English"}
+      }
+    }}
+  }
+}

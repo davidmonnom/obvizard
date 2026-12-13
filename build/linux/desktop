@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Obvizard
+Comment=Préparation des reviews de pull requests
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/obvizard %u
+Terminal=false
+Type=Application
+Icon=obvizard
+Categories=Utility;
+StartupWMClass=obvizard
+
+ 

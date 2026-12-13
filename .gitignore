@@ -1,0 +1,64 @@
+# Private
+captures/
+TASK.md
+
+# Local settings, secrets and application data
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.p12
+*.pfx
+*.keystore
+*.jks
+/obvizard.db
+/obvizard.db-*
+*.log
+
+# macOS and editors
+.DS_Store
+._*
+.idea/
+*.swp
+*~
+xcuserdata/
+
+# Wails, Task and Go
+.task
+.wails
+/bin/
+/obvizard
+/obvizard.exe
+/wails_windows_*.syso
+*.test
+*.prof
+/coverage.out
+/coverage.html
+
+# Frontend dependencies and generated files
+node_modules/
+/frontend/dist/
+/frontend/bindings/
+/frontend/.vite/
+/frontend/coverage/
+*.tsbuildinfo
+
+# Generated platform assets only. The build directory contains source files.
+/build/darwin/Assets.car
+/build/darwin/icons.icns
+/build/windows/icon.ico
+/build/windows/nsis/*.exe
+/build/linux/obvizard.desktop
+/build/linux/appimage/build/
+/build/linux/appimage/obvizard
+/build/linux/appimage/obvizard.png
+/build/ios/xcode/
+/build/android/.gradle/
+/build/android/local.properties
+/build/android/build/
+/build/android/app/build/
+/build/android/gen/
+/build/android/overlay.json
+/build/android/app/src/main/jniLibs/*/libwails.so
+/build/android/app/src/main/jniLibs/*/libwails.h
