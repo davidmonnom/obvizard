@@ -85,8 +85,8 @@ func restrict() error {
 		access |= unix.LANDLOCK_ACCESS_FS_TRUNCATE
 	}
 	// Only the first field: older kernels don't know the others.
-	attr := unix.LandlockRulesetAttr{Access_fs: access}
-	ruleset, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr.Access_fs), 0)
+	attr := unix.LandlockRulesetAttr{Handled_access_fs: access}
+	ruleset, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr.Handled_access_fs), 0)
 	if errno != 0 {
 		return fmt.Errorf("create the ruleset: %w", errno)
 	}
