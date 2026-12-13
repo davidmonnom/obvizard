@@ -1,1 +1,45 @@
-# Obvizard
+<h1 align="center">
+  <img src="build/brand/obvizard-header.svg" width="292" alt="Obvizard">
+</h1>
+
+<p align="center">
+  <strong>Catch the obvious before code review.</strong><br>
+  Obvizard uses Claude Code or Codex to spot small mistakes in GitHub pull requests,<br>
+  like a typo or a call that still uses an old function name.
+</p>
+
+<p align="center">
+  Fix those early so your team can spend review time on design and behavior.<br>
+  After the last edits, run Obvizard again for a final check before merging.
+</p>
+
+<p align="center">
+  <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-darwin-arm64.zip"><img src="docs/images/macos.svg" width="220" alt="Download for macOS · Apple Silicon · ZIP"></a>
+  &nbsp;
+  <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz"><img src="docs/images/linux.svg" width="220" alt="Download for Linux · AMD64 · TAR.GZ"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/davidmonnom/obvizard/releases">All releases</a> ·
+  <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/SHA256SUMS">Checksums</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png">
+  <img src="docs/images/review-light.png" alt="Example review in Obvizard. A zero shipping quote triggers the standard fee. The finding highlights the fallback on line 42 of shipping.ts.">
+</picture>
+
+## ✦ Features
+
+- **Three check levels** — choose Quick, Standard or Thorough.
+- **Linked pull requests** — check up to five related PRs together, one per repository.
+- **Code references** — each finding points to a line verified against the exact commit.
+- **Local history** — search past checks and copy a report as Markdown.
+
+## ✦ Your first check
+
+1. **Set your ground rules.** Sign in to Claude Code or Codex on your computer. In Obvizard, choose a Markdown file with your review guidelines.
+2. **Start a check.** Press <kbd>⌘ N</kbd> on macOS or <kbd>Ctrl + N</kbd> on Linux and paste a PR link.
+3. **Explore the findings.** Use <kbd>A</kbd> and <kbd>Z</kbd> to move between findings. Select **Open on GitHub** to inspect the code.
+
+**What the AI sees.** When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider (Anthropic for Claude Code, OpenAI for Codex). Obvizard only reads from GitHub and saves reports locally.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="62" viewBox="0 0 220 62">
+  <title>Download Obvizard for macOS · Apple Silicon · ZIP</title>
+  <rect x="1" y="1" width="218" height="60" rx="13" fill="#211935" stroke="#584379" stroke-width="2"/>
+  <!-- A spellbook bound in violet with a gold clasp. -->
+  <g transform="translate(14 13) scale(2)" shape-rendering="crispEdges">
+    <path fill="#100D1C" d="M3 1h12v1h1v14H3v-1H2V2h1z"/>
+    <path fill="#9163D9" d="M3 1h12v11H4v1H2V2h1zM3 15h12v1H3z"/>
+    <path fill="#B995FA" d="M4 1h11v1H4zM2 3h1v8H2z"/>
+    <path fill="#5B3D94" d="M4 2h1v10H4zM14 2h1v10h-1zM3 12h1v1H3z"/>
+    <path fill="#FAE5C1" d="M4 12h10v3H4v-1H3v-1h1z"/>
+    <path fill="#C68B65" d="M5 13h8v1H5z"/>
+    <path fill="#FF8A7A" d="M6 13h2v4H7v-1H6z"/>
+    <path fill="#FFD66B" d="M9 3h1v2h1v1h2v1h-2v1h-1v2H9V8H8V7H6V6h2V5h1zM14 8h2v3h-2z"/>
+    <path fill="#FFF6CE" d="M9 6h1v1H9zM0 0h1v1H0zM17 3h1v1h-1z"/>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <text x="60" y="27" fill="#FAF7FF" font-size="17" font-weight="650">macOS</text>
+    <text x="60" y="45" fill="#D4C1F5" font-size="12">Apple Silicon · ZIP</text>
+  </g>
+  <path fill="none" stroke="#D4ACFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M193 22v12m-5-5 5 5 5-5m-12 7v3h14v-3"/>
+</svg>

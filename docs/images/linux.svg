@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="62" viewBox="0 0 220 62">
+  <title>Download Obvizard for Linux · AMD64 · TAR.GZ</title>
+  <rect x="1" y="1" width="218" height="60" rx="13" fill="#15292F" stroke="#326066" stroke-width="2"/>
+  <!-- A corked glass flask of mint potion. -->
+  <g transform="translate(14 13) scale(2)" shape-rendering="crispEdges">
+    <path fill="#BE7755" d="M6 0h6v1h-1v2H7V1H6z"/>
+    <path fill="#FFD79E" d="M6 0h6v1H6z"/>
+    <path fill="#BBE6EF" d="M5 2h8v2h-1v2h1v1h1v1h1v2h1v4h-1v1h-1v1h-2v1H6v-1H4v-1H3v-1H2v-4h1V8h1V7h1V6h1V4H5z"/>
+    <path fill="#365561" d="M7 4h4v3h1v1h1v1h1v1h1v4h-1v1h-2v1H6v-1H4v-1H3v-4h1V9h1V8h1V7h1z"/>
+    <path fill="#32BAAA" d="M4 9h4v1h3V9h3v1h1v4h-1v1h-2v1H6v-1H4v-1H3v-4h1z"/>
+    <path fill="#82F4D1" d="M4 9h4v1h3V9h3v2h-4v1H7v-1H4zM7 13h2v1H7zM11 12h1v1h-1z"/>
+    <path fill="#FFFFFF" d="M5 2h5v1H5zM5 8h1v1H5zM4 10h1v3H4z"/>
+    <path fill="#FFD66B" d="M2 1h1v1h1v1H3v1H2V3H1V2h1zM15 5h1v1h-1z"/>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <text x="60" y="27" fill="#F4FFFD" font-size="17" font-weight="650">Linux</text>
+    <text x="60" y="45" fill="#B1DEDB" font-size="12">AMD64 · TAR.GZ</text>
+  </g>
+  <path fill="none" stroke="#86E9D4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M193 22v12m-5-5 5 5 5-5m-12 7v3h14v-3"/>
+</svg>
