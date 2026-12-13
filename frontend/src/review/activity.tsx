@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
     countCalls,
     currentActivity,
@@ -121,14 +121,61 @@ function LogText({ message }: { message: string }) {
     );
 }
 
+// Several events can share a timestamp. Number them in arrival order so prepending
+// a row in the UI doesn't change the keys of the rows already on screen.
+function entryKeys(entries: JournalEntry[]) {
+    const counts = new Map<number, number>();
+    const keys = new Map<JournalEntry, string>();
+    for (const entry of entries) {
+        const index = counts.get(entry.at) ?? 0;
+        keys.set(entry, `${entry.at}:${index}`);
+        counts.set(entry.at, index + 1);
+    }
+    return keys;
+}
+
+function useLogList() {
+    const list = useRef<HTMLOListElement>(null);
+    const first = useRef<Element | null>(null);
+
+    useLayoutEffect(() => {
+        const previous = first.current;
+        const current = list.current?.firstElementChild ?? null;
+        first.current = current;
+        // Opening a tab or replacing a live summary shouldn't replay the log.
+        if (!previous || previous === current || previous.parentElement !== list.current) {
+            return;
+        }
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return;
+        }
+
+        // Each new row makes room for itself, even when it wraps or arrives mid-animation.
+        for (let row = current; row && row !== previous; row = row.nextElementSibling) {
+            const height = row.getBoundingClientRect().height;
+            row.animate(
+                [
+                    { marginTop: `-${height}px`, opacity: 0 },
+                    { marginTop: "0px", opacity: 1 },
+                ],
+                { duration: 260, easing: "cubic-bezier(.22, 1, .36, 1)" }
+            );
+        }
+    });
+
+    return list;
+}
+
 function Log({ entries }: { entries: JournalEntry[] }) {
+    const list = useLogList();
+    const keys = entryKeys(entries);
     return (
-        <ol className="log-list">
+        <ol className="log-list" ref={list}>
             {logGroups(entries).map((group) => {
                 const newest = group[0]!;
                 const oldest = group.at(-1)!;
                 const time = <time>{timeFormat.format(newest.at)}</time>;
-                const key = oldest.at + oldest.message;
+                const key = keys.get(oldest);
                 if (group.length === 1) {
                     return (
                         <li className="log-line" key={key}>
@@ -159,8 +206,8 @@ function Log({ entries }: { entries: JournalEntry[] }) {
                                 </span>
                             </summary>
                             <ol className="log-children">
-                                {group.map((entry, index) => (
-                                    <li className="log-line" key={index}>
+                                {group.map((entry) => (
+                                    <li className="log-line" key={keys.get(entry)}>
                                         <time>{timeFormat.format(entry.at)}</time>
                                         <LogText message={entry.message} />
                                     </li>
@@ -175,6 +222,7 @@ function Log({ entries }: { entries: JournalEntry[] }) {
 }
 
 function Timeline({ run, repositories }: Props) {
+    const list = useLogList();
     const running = run.status === "running";
     const last = run.entries.at(-1);
     if (!last) {
@@ -188,6 +236,7 @@ function Timeline({ run, repositories }: Props) {
     }
 
     const start = startOf(run) ?? last.at;
+    const keys = entryKeys(run.entries);
     const entries = run.entries.filter((entry) => !toolCall(entry.message)).reverse();
     if (running && toolCall(last.message)) {
         const { reads, searches } = countCalls(run.entries);
@@ -204,10 +253,10 @@ function Timeline({ run, repositories }: Props) {
     }
 
     return (
-        <ol className="timeline">
+        <ol className="timeline" ref={list}>
             {entries.map((entry, index) => (
                 <li
-                    key={index}
+                    key={keys.get(entry) ?? "live-tools"}
                     className="timeline-row"
                     aria-current={running && index === 0 ? "step" : undefined}
                 >

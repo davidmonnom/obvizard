@@ -185,8 +185,8 @@
   padding: 12px 24px;
 }
 
-.timeline-row+.timeline-row {
-  border-top: 1px solid var(--border);
+.timeline-row:not(:last-child) {
+  border-bottom: 1px solid var(--border);
 }
 
 .timeline-row[aria-current="step"] {
@@ -228,6 +228,8 @@
 
 .log-list {
   list-style: none;
+  display: grid;
+  overflow: hidden;
   margin: 0;
   padding: 8px 0;
   border-radius: var(--radius);
