@@ -201,16 +201,21 @@ function Queue() {
 
 function ThemeSwitch() {
     const preferences = useContext(AppContext)?.preferences;
-    const theme = preferences?.theme ?? "light";
-    const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+    const dark = preferences?.theme === "dark";
     return (
         <button
-            className="track-button icon-only theme-switch"
-            aria-label={label}
-            title={label}
-            onClick={() => preferences?.changeTheme(theme === "dark" ? "light" : "dark")}
+            type="button"
+            className="theme-switch"
+            role="switch"
+            aria-label="Dark theme"
+            aria-checked={dark}
+            title={dark ? "Switch to light theme" : "Switch to dark theme"}
+            onClick={() => preferences?.changeTheme(dark ? "light" : "dark")}
         >
-            <Icon name={theme === "dark" ? "moon" : "sun"} />
+            <span className="theme-thumb">
+                <Icon name="sun" size={18} />
+                <Icon name="moon" size={18} />
+            </span>
         </button>
     );
 }
@@ -239,7 +244,7 @@ export function Sidebar({ usage }: { usage?: string }) {
                     />
                 )}
                 <div className="footer-controls">
-                    <div className="pill-track settings-track">
+                    <div className="settings-track">
                         <button
                             id="nav-settings"
                             className="track-button"
@@ -252,26 +257,7 @@ export function Sidebar({ usage }: { usage?: string }) {
                             <Kbd>{shortcut("Comma")}</Kbd>
                         </button>
                     </div>
-                    <div className="pill-track" role="group" aria-label="Theme">
-                        {(["light", "dark"] as const).map((value) => {
-                            const label = value === "light" ? "Light theme" : "Dark theme";
-                            return (
-                                <button
-                                    key={value}
-                                    className="track-button icon-only"
-                                    data-set-theme={value}
-                                    aria-pressed={app?.preferences.theme === value}
-                                    aria-label={label}
-                                    title={label}
-                                    onClick={() => app?.preferences.changeTheme(value)}
-                                >
-                                    <Icon name={value === "light" ? "sun" : "moon"} />
-                                </button>
-                            );
-                        })}
-                        {/* Below 264px, the two choices become one round button that swaps them. */}
-                        <ThemeSwitch />
-                    </div>
+                    <ThemeSwitch />
                 </div>
             </footer>
         </aside>

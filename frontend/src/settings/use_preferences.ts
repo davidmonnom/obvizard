@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { Effort } from "../../bindings/obvizard/internal/review";
@@ -125,6 +125,7 @@ function useAppearance(saved: Partial<Record<string, string>>) {
     );
     const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
     const theme = mode === "system" ? (dark ? "dark" : "light") : mode;
+    const previousTheme = useRef(theme);
 
     useLayoutEffect(() => {
         const media = matchMedia("(prefers-color-scheme: dark)");
@@ -136,9 +137,24 @@ function useAppearance(saved: Partial<Record<string, string>>) {
     useLayoutEffect(() => {
         const root = document.documentElement;
         root.dataset.theme = theme;
-        root.dataset.accent = accent;
+        // Only animate a change of theme, never the initial preference load.
+        if (previousTheme.current === theme) {
+            return;
+        }
+        previousTheme.current = theme;
+        root.classList.add("theme-changing");
+        const clear = () => root.classList.remove("theme-changing");
+        const timer = window.setTimeout(clear, 300);
+        return () => {
+            window.clearTimeout(timer);
+            clear();
+        };
+    }, [theme]);
+
+    useLayoutEffect(() => {
+        document.documentElement.dataset.accent = accent;
         rememberEarly(mode, accent);
-    }, [theme, mode, accent]);
+    }, [mode, accent]);
     return {
         theme,
         mode,

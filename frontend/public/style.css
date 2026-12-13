@@ -374,33 +374,35 @@ code { font-family: var(--font-mono); font-size: .92em; }
 #usage-note { font-size: 12px; line-height: 20px; color: var(--text-muted); }
 #usage-note:empty { display: none; }
 
-/* Settings and the theme: two identical pill tracks. The active part is a white chip with a violet icon. */
+/* Settings and theme switch */
 .footer-controls { display: flex; gap: 8px; }
-.pill-track { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--pill-track); }
-.settings-track { flex: 1; min-width: 0; }
-.footer-controls > .pill-track:not(.settings-track) { flex: none; }
+.settings-track { display: flex; flex: 1; min-width: 0; padding: 2px; border-radius: var(--radius-pill); background: var(--pill-track); }
 .track-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.track-button { flex: 1; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: 500 14px/1 var(--font-sans); transition: background-color var(--fast), color var(--fast); }
-.track-button.icon-only { width: 32px; flex: none; padding: 0; }
+.track-button { flex: 1; min-width: 0; min-height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: 500 14px/1 var(--font-sans); transition: background-color var(--fast), color var(--fast); }
 .track-button svg { flex: none; }
-#nav-settings { min-width: 0; justify-content: flex-start; padding: 0 16px; }
-#nav-settings .kbd-hint { margin-left: auto; }
+.track-button .kbd-hint { margin-left: auto; }
 .track-button:hover { color: var(--ink); }
-/* The active part: a white chip with a 1px line, inside the track's 2px padding (36px in all). */
-.track-button[aria-pressed="true"], .track-button[aria-current="page"] { background: var(--selected-bg); color: var(--primary); box-shadow: inset 0 0 0 1px var(--selected-line); }
-.track-button[aria-pressed="true"]:focus-visible, .track-button[aria-current="page"]:focus-visible { box-shadow: inset 0 0 0 1px var(--selected-line), var(--ring); }
-.track-button[aria-current="page"] { color: var(--ink); }
+.track-button[aria-current="page"] { background: var(--selected-bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--selected-line); }
+.track-button[aria-current="page"]:focus-visible { box-shadow: inset 0 0 0 1px var(--selected-line), var(--ring); }
 .track-button[aria-current="page"] svg { color: var(--primary); }
-/* Narrow sidebars. The container is the sidebar's content box: its width minus 32px of padding and the 1px edge. */
-.theme-switch { display: none; background: var(--selected-bg); color: var(--primary); box-shadow: inset 0 0 0 1px var(--selected-line); }
-.theme-switch:focus-visible { box-shadow: inset 0 0 0 1px var(--selected-line), var(--ring); }
-@container sidebar (max-width: 254.98px) {           /* sidebar under 288px */
-  #nav-settings .kbd-hint { display: none; }
+@container sidebar (max-width: 254.98px) { /* sidebar under 288px */
+  .track-button .kbd-hint { display: none; }
 }
-@container sidebar (max-width: 230.98px) {           /* sidebar under 264px */
-  .track-button[data-set-theme] { display: none; }
-  .theme-switch { display: inline-flex; }
+
+.theme-switch {
+  display: flex; align-items: center; flex: none; width: 64px; height: 36px; padding: 3px; border: 0; border-radius: var(--radius-pill);
+  background: var(--pill-track); color: var(--primary); transition: background-color var(--slow), color var(--slow);
 }
+.theme-switch:hover { background: var(--border-strong); }
+.theme-thumb {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--selected-bg); box-shadow: inset 0 0 0 1px var(--selected-line), 0 1px 3px rgb(0 0 0 / 16%);
+  transition: transform var(--slow) cubic-bezier(.2, .8, .2, 1), background-color var(--slow);
+}
+.theme-switch[aria-checked="true"] .theme-thumb { transform: translateX(28px); }
+.theme-thumb svg { grid-area: 1 / 1; transition: transform var(--slow), opacity var(--fast); }
+.theme-switch[aria-checked="true"] .theme-thumb svg:first-child { opacity: 0; transform: rotate(60deg) scale(.5); }
+.theme-switch[aria-checked="false"] .theme-thumb svg:last-child { opacity: 0; transform: rotate(-60deg) scale(.5); }
 
 /* ---------- Main ---------- */
 .content { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -850,6 +852,10 @@ dialog form { display: grid; gap: 16px; }
 @keyframes skeleton-pulse { to { opacity: .6; } }
 
 /* ---------- Motion and sizes ---------- */
+/* Keep existing control transitions, including the sliding theme thumb. */
+:where(.theme-changing, .theme-changing *) {
+  transition: background-color var(--slow), border-color var(--slow), color var(--slow), box-shadow var(--slow);
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
 }
