@@ -75,7 +75,7 @@ func Version(ctx context.Context, claude Command) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	output, err := claude(ctx, "--version").CombinedOutput()
-	if err != nil && sandbox.Failed(string(output)) {
+	if errors.Is(err, ErrSandbox) || (err != nil && sandbox.Failed(string(output))) {
 		return "", ErrSandbox
 	}
 	if err != nil || !strings.Contains(string(output), "Claude Code") {
@@ -100,7 +100,7 @@ func (c Claude) CheckLogin(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if output, err := c.command(ctx, "auth", "status").CombinedOutput(); err != nil {
-		if sandbox.Failed(string(output)) {
+		if errors.Is(err, ErrSandbox) || sandbox.Failed(string(output)) {
 			return ErrSandbox
 		}
 		return errors.New("Claude Code session is unavailable. Run claude auth login in a terminal.")

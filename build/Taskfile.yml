@@ -238,6 +238,8 @@ tasks:
 
   build:server:
     summary: Builds the application in server mode (no GUI, HTTP server only)
+    env:
+      CGO_ENABLED: "1"
     desc: |
       Builds a production server binary by default: -tags server,production,
       -trimpath and a stripped binary, mirroring the desktop `build` task.
@@ -277,12 +279,9 @@ tasks:
     summary: Builds a Docker image for server mode deployment
     desc: |
       Creates a minimal Docker image containing the production server binary.
-      Defaults to a pure-Go static binary on a distroless/static base. The
-      production frontend is built first so the embedded assets are current.
+      SQLite requires CGO. Keep the builder and runtime libc versions compatible.
 
-      Usage: task build:docker [TAG=myapp:latest] [CGO_ENABLED=1] [GO_IMAGE=...] [RUNTIME_IMAGE=...]
-      For CGO apps, set CGO_ENABLED=1 with libc-compatible builder/runtime images, e.g.:
-        task build:docker CGO_ENABLED=1 GO_IMAGE=golang:bookworm RUNTIME_IMAGE=gcr.io/distroless/base-debian12
+      Usage: task build:docker [TAG=myapp:latest] [GO_IMAGE=...] [RUNTIME_IMAGE=...]
     deps:
       # Build the production frontend so frontend/dist (embedded by the Go build
       # inside the image) is present and current in the Docker build context.
@@ -294,9 +293,8 @@ tasks:
     cmds:
       - >-
         docker build
-        --build-arg CGO_ENABLED={{.CGO_ENABLED | default "0"}}
-        --build-arg GO_IMAGE={{.GO_IMAGE | default "golang:alpine"}}
-        --build-arg RUNTIME_IMAGE={{.RUNTIME_IMAGE | default "gcr.io/distroless/static-debian12"}}
+        {{if .GO_IMAGE}}--build-arg GO_IMAGE={{.GO_IMAGE}}{{end}}
+        {{if .RUNTIME_IMAGE}}--build-arg RUNTIME_IMAGE={{.RUNTIME_IMAGE}}{{end}}
         -t {{.TAG | default (printf "%s:latest" .APP_NAME)}}
         -f build/docker/Dockerfile.server .
     vars:

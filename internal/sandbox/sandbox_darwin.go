@@ -3,7 +3,10 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"time"
 )
 
 const executable = "/usr/bin/sandbox-exec"
@@ -24,11 +27,65 @@ const failureMarker = "sandbox-exec:"
 var ErrUnavailable = errors.New("The macOS sandbox is unavailable. Claude Code requires read-only execution.")
 
 func command(ctx context.Context, binary string, args []string) *exec.Cmd {
-	return exec.CommandContext(ctx, executable, append([]string{"-p", profile, binary}, args...)...)
+	return verifiedCommand(ctx, profile, binary, args)
 }
 
 func check() error {
-	if _, err := exec.LookPath(executable); err != nil {
+	return verifyReadOnly(context.Background(), profile)
+}
+
+func verifiedCommand(ctx context.Context, policy, binary string, args []string) *exec.Cmd {
+	// A review can outlive the initial settings check and launch several processes.
+	if err := verifyReadOnly(ctx, policy); err != nil {
+		return &exec.Cmd{Err: err}
+	}
+	return sandboxedCommand(ctx, policy, binary, args...)
+}
+
+func sandboxedCommand(ctx context.Context, policy, binary string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, executable, append([]string{"-p", policy, binary}, args...)...)
+}
+
+// Each shell must read the marker and fail both writes. A failed launch or a
+// shell that exits on the first denied redirection must never count as success.
+const probe = `
+IFS= read -r value < existing && [ "$value" = before ] || exit 1
+if printf changed > existing; then exit 1; fi
+if printf created > "$0"; then exit 1; fi
+printf 'verified\n'
+`
+
+func verifyReadOnly(ctx context.Context, policy string) error {
+	dir, err := os.MkdirTemp("", "obvizard-sandbox-")
+	if err != nil {
+		return ErrUnavailable
+	}
+	defer os.RemoveAll(dir)
+	existing := filepath.Join(dir, "existing")
+	if err := os.WriteFile(existing, []byte("before\n"), 0o600); err != nil {
+		return ErrUnavailable
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	// Keep the parent alive until the second shell finishes to test inheritance.
+	const script = probe + `
+/bin/sh -c "$1" child || exit 1
+exit 0
+`
+	cmd := sandboxedCommand(ctx, policy, "/bin/sh", "-c", script, "parent", probe)
+	cmd.Dir = dir
+	cmd.Env = []string{"LC_ALL=C"}
+	cmd.WaitDelay = time.Second
+	output, err := cmd.Output()
+	if err != nil || string(output) != "verified\nverified\n" {
+		return ErrUnavailable
+	}
+	data, err := os.ReadFile(existing)
+	if err != nil || string(data) != "before\n" {
+		return ErrUnavailable
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
 		return ErrUnavailable
 	}
 	return nil

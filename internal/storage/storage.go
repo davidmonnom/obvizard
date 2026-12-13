@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/mattn/go-sqlite3"
 
 	"obvizard/internal/formername"
 )
@@ -92,8 +92,8 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	// Several windows share the file: wait for locks, and take the write lock
 	// when a transaction starts so read-then-write transactions don't deadlock.
-	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "_pragma=busy_timeout(5000)&_txlock=immediate"}
-	db, err := sql.Open("sqlite", dsn.String())
+	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "_busy_timeout=5000&_txlock=immediate"}
+	db, err := sql.Open("sqlite3", dsn.String())
 	if err != nil {
 		return nil, err
 	}

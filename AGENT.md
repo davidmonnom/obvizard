@@ -44,3 +44,11 @@
 ## Privacy
 - Only reads from GitHub; private repositories use `gh auth login`, `GH_TOKEN` or `GITHUB_TOKEN`.
 - Reports, preferences and downloaded code stay on the computer.
+
+# Requirements
+
+## Platform
+Only the following platforms are supported, ARM linux isn't supported for now.
+Intel Mac (x86_64) will never be supported.
+- MacOS ARM64
+- Linux x86_64

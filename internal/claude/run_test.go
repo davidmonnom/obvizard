@@ -1,11 +1,30 @@
 package claude
 
 import (
+	"context"
+	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
 	"obvizard/internal/agent"
 )
+
+func TestFailedSandboxCheckStopsEveryClaudeCommand(t *testing.T) {
+	blocked := func(context.Context, ...string) *exec.Cmd {
+		return &exec.Cmd{Err: ErrSandbox}
+	}
+	assistant := New(blocked)
+	if _, err := Version(t.Context(), blocked); !errors.Is(err, ErrSandbox) {
+		t.Fatalf("version: %v", err)
+	}
+	if err := assistant.CheckLogin(t.Context()); !errors.Is(err, ErrSandbox) {
+		t.Fatalf("login: %v", err)
+	}
+	if _, err := assistant.Run(t.Context(), agent.Task{}, &recorder{}); !errors.Is(err, ErrSandbox) {
+		t.Fatalf("review: %v", err)
+	}
+}
 
 type recorder struct {
 	activity []string

@@ -11,10 +11,8 @@ tasks:
   build:
     summary: Builds the application
     cmds:
-      # The experimental CGO-free backend (-tags purego, or WAILS_PUREGO=1) needs
-      # no C toolchain, so it builds natively on every host; cgo builds
-      # cross-compile through Docker.
-      - task: '{{if or (eq OS "darwin") (has "purego" (splitList "," (.EXTRA_TAGS | default "")))}}build:native{{else}}build:docker{{end}}'
+      # SQLite requires a C toolchain even when Wails uses its purego backend.
+      - task: '{{if eq OS "darwin"}}build:native{{else}}build:docker{{end}}'
         vars:
           ARCH: '{{.ARCH}}'
           DEV: '{{.DEV}}'
@@ -27,7 +25,7 @@ tasks:
       OUTPUT: '{{ .OUTPUT | default .DEFAULT_OUTPUT }}'
 
   build:native:
-    summary: Builds the application natively (on macOS, or anywhere with -tags purego)
+    summary: Builds the application natively on macOS
     internal: true
     deps:
       - task: common:go:mod:tidy
@@ -52,7 +50,7 @@ tasks:
       OUTPUT: '{{ .OUTPUT | default .DEFAULT_OUTPUT }}'
     env:
       GOOS: darwin
-      CGO_ENABLED: '{{if (has "purego" (splitList "," (.EXTRA_TAGS | default "")))}}0{{else}}1{{end}}'
+      CGO_ENABLED: "1"
       GOARCH: '{{.ARCH | default ARCH}}'
       CGO_CFLAGS: "-mmacosx-version-min=12.0"
       CGO_LDFLAGS: "-mmacosx-version-min=12.0"

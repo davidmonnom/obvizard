@@ -38,6 +38,9 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, ErrSandbox) {
+			return nil, ErrSandbox
+		}
 		return nil, fmt.Errorf("Could not start Claude Code: %w", err)
 	}
 	result, streamErr := readStream(stdout, task.Dir, observer)

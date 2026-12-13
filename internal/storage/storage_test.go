@@ -2,8 +2,11 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 func openAt(t *testing.T, path string) *Store {
@@ -23,6 +26,33 @@ func load(t *testing.T, store *Store) State {
 		t.Fatal(err)
 	}
 	return state
+}
+
+func TestOpenReservesWriteLockAtBegin(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.db")
+	first, second := openAt(t, path), openAt(t, path)
+	var timeout int
+	if err := second.db.QueryRowContext(t.Context(), "PRAGMA busy_timeout").Scan(&timeout); err != nil || timeout != 5000 {
+		t.Fatalf("busy_timeout = %d, %v", timeout, err)
+	}
+	// Fail immediately instead of waiting for the first window to release its lock.
+	if _, err := second.db.ExecContext(t.Context(), "PRAGMA busy_timeout = 0"); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := first.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	other, err := second.db.BeginTx(t.Context(), nil)
+	if err == nil {
+		other.Rollback()
+		t.Fatal("two windows acquired the write lock")
+	}
+	var sqliteError sqlite3.Error
+	if !errors.As(err, &sqliteError) || sqliteError.Code != sqlite3.ErrBusy {
+		t.Fatalf("expected a busy database, got %v", err)
+	}
 }
 
 func TestStorageSharedQueue(t *testing.T) {
