@@ -8,6 +8,7 @@
 # Features
 
 ## Checking pull requests
+- Runs on macOS and Linux (Windows isn't supported). Shortcuts use ⌘ on macOS and Ctrl on Linux.
 - Check a GitHub pull request from its link (⌘N), with Claude Code or Codex.
 - Check up to 5 related pull requests together, one per repository; split them back into separate checks at any time.
 - Before starting, confirm the provider, the branches and what will be shared, from fresh GitHub metadata.
@@ -17,7 +18,7 @@
 - No clone: the code is downloaded from GitHub at the exact commit, and the check stops if the pull request moves meanwhile.
 
 ## Trustworthy findings
-- The assistant runs read-only: in the macOS sandbox for Claude Code, in Codex's own read-only sandbox for Codex, without GitHub or provider tokens.
+- The assistant runs read-only: in the macOS sandbox or Linux Landlock (5.13 or newer) for Claude Code, in Codex's own read-only sandbox for Codex, without GitHub or provider tokens.
 - Every finding cites a line that is checked against the commit under review; the assistant gets one chance to fix a wrong citation, otherwise the finding is left out.
 - Each finding has a severity (to fix, to look at, nothing blocking), a kind, its file and line, why it matters and the code around it.
 - The report also lists what the check couldn't verify.
@@ -42,4 +43,4 @@
 
 ## Privacy
 - Only reads from GitHub; private repositories use `gh auth login`, `GH_TOKEN` or `GITHUB_TOKEN`.
-- Reports, preferences and downloaded code stay on the Mac.
+- Reports, preferences and downloaded code stay on the computer.

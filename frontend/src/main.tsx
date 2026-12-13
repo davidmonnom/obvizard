@@ -220,7 +220,7 @@ void Window.IsFullscreen()
     })
     .catch(() => undefined);
 
-// Native IPC remains available when the Mac is offline.
+// Native IPC remains available when the computer is offline.
 const client = new QueryClient({
     defaultOptions: {
         queries: { networkMode: "always", retry: false, refetchOnWindowFocus: false },

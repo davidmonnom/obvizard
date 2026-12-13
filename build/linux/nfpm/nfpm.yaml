@@ -10,9 +10,9 @@ version: "0.1.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "Préparation des reviews de pull requests"
-vendor: "My Company"
-homepage: "https://wails.io"
+description: "Catch the obvious before you review: a first pass at GitHub pull requests with Claude Code or Codex."
+vendor: "Obvizard"
+homepage: "https://github.com/davidmonnom/obvizard"
 license: "MIT"
 release: "1"
 

@@ -1,8 +1,8 @@
 // Package codex runs the OpenAI Codex CLI read-only.
 //
 // Codex reads files by running shell commands. Every command runs in Codex's
-// own macOS sandbox in read-only mode, which also blocks the network. The
-// run ignores the user's Codex configuration (plugins, MCP servers, notify
+// own sandbox (Seatbelt on macOS, its Linux sandbox elsewhere) in read-only
+// mode, which also blocks the network. The run ignores the user's Codex configuration (plugins, MCP servers, notify
 // hooks), project rules and AGENTS.md files, turns off the tools that act
 // outside the sandbox, keeps no session, and gets a minimal environment
 // without GitHub or OpenAI tokens.
@@ -51,7 +51,7 @@ func Resolve(path string) (string, error) {
 		path = defaultExecutable()
 	}
 	if path == "" {
-		return "", errors.New("Codex wasn't found on this Mac. Install it, or enter the path to the codex program.")
+		return "", errors.New("Codex wasn't found on this computer. Install it, or enter the path to the codex program.")
 	}
 	if !filepath.IsAbs(path) {
 		return "", errors.New("Enter the absolute path to the Codex executable.")
@@ -69,6 +69,8 @@ func defaultExecutable() string {
 	candidates := []string{
 		"/opt/homebrew/bin/codex",
 		"/usr/local/bin/codex",
+		"/usr/bin/codex",
+		"/home/linuxbrew/.linuxbrew/bin/codex",
 		"/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
 	}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -88,7 +90,7 @@ func Version(ctx context.Context, c Codex) (string, error) {
 	defer cancel()
 	output, err := c.command(ctx, "--version").CombinedOutput()
 	if err != nil || !strings.Contains(strings.ToLower(string(output)), "codex") {
-		return "", errors.New("Codex wasn't found on this Mac, or didn't respond.")
+		return "", errors.New("Codex wasn't found on this computer, or didn't respond.")
 	}
 	return strings.TrimSpace(string(output)), nil
 }
@@ -98,7 +100,7 @@ func (c Codex) CheckLogin(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := c.command(ctx, "login", "status").Run(); err != nil {
-		return errors.New("Codex session is unavailable. Run codex login in Terminal.")
+		return errors.New("Codex session is unavailable. Run codex login in a terminal.")
 	}
 	return nil
 }

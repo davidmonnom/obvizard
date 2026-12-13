@@ -384,7 +384,7 @@ export class ReviewQueue {
                 }
                 this.runs.set(key, run);
                 this.changed();
-                this.warn("The report is ready, but Obvizard couldn't save it on this Mac.");
+                this.warn("The report is ready, but Obvizard couldn't save it on this computer.");
                 // Keep the result in Go for a retry on reload.
                 return;
             }

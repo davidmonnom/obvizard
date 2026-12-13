@@ -11,6 +11,7 @@ import (
 
 	"obvizard/internal/app"
 	"obvizard/internal/formername"
+	"obvizard/internal/sandbox"
 	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
 )
@@ -18,10 +19,17 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// icon is the window icon on Linux; macOS takes it from the app bundle.
+//
+//go:embed build/appicon.png
+var icon []byte
+
 // concurrentReviews is how many checks run at once.
 const concurrentReviews = 2
 
 func main() {
+	// Obvizard also starts itself as the read-only sandbox helper on Linux.
+	sandbox.RunIfRequested()
 	moveFormerData()
 	cacheRoot, err := sourcecache.DefaultRoot()
 	if err != nil {
@@ -58,10 +66,14 @@ func main() {
 		MinWidth:         800,
 		MinHeight:        600,
 		BackgroundColour: application.NewRGB(250, 248, 255),
-		// The page draws its own 52 px bands under the native window buttons and
-		// marks them draggable with --wails-draggable.
+		// On macOS the page draws its own 52 px bands under the native window
+		// buttons and marks them draggable with --wails-draggable. Linux keeps
+		// the native title bar, and the page folds those bands.
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHiddenInset,
+		},
+		Linux: application.LinuxWindow{
+			Icon: icon,
 		},
 		URL: "/",
 	})

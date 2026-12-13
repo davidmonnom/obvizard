@@ -29,13 +29,14 @@ func Token(ctx context.Context) string {
 	return strings.TrimSpace(string(output))
 }
 
-// ghExecutable finds gh on PATH, or in Homebrew's folders: apps started from
-// the Finder don't inherit the shell's PATH.
+// ghExecutable finds gh on PATH, or where Homebrew and the usual packages put
+// it: apps started from the Finder or a desktop launcher don't inherit the
+// shell's PATH.
 func ghExecutable() string {
 	if path, err := exec.LookPath("gh"); err == nil {
 		return path
 	}
-	for _, path := range []string{"/opt/homebrew/bin/gh", "/usr/local/bin/gh"} {
+	for _, path := range []string{"/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh", "/snap/bin/gh"} {
 		if _, err := exec.LookPath(path); err == nil {
 			return path
 		}

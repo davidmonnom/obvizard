@@ -115,7 +115,7 @@ function useSidebarLayout(saved: Partial<Record<string, string>>) {
     };
 }
 
-/** Two independent settings: the mode (light, dark or following macOS) and the accent colour. */
+/** Two independent settings: the mode (light, dark or following the system) and the accent colour. */
 function useAppearance(saved: Partial<Record<string, string>>) {
     const stored = saved[Preference.appearance];
     const [mode, setMode] = useState<Mode>(isMode(stored) ? stored : "system");

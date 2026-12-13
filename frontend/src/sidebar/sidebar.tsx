@@ -11,6 +11,7 @@ import { runningStep } from "../lib/groups";
 import { clampWidth, sidebarWidths } from "../settings/use_preferences";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { UsagePanel, UsageView } from "./usage";
+import { ariaShortcut, shortcut } from "../lib/platform";
 
 const partialTitle = "Partial check: some parts couldn't be checked";
 
@@ -134,7 +135,7 @@ function Queue() {
 
     return (
         <>
-            {/* One line: the search, then the button that adds a check (the same as ⌘N). */}
+            {/* One line: the search, then the button that adds a check (the same as ⌘N or Ctrl+N). */}
             <div className="queue-tools">
                 <div className="queue-search" role="search">
                     <label htmlFor="queue-search" className="visually-hidden">
@@ -147,22 +148,22 @@ function Queue() {
                         spellCheck={false}
                         autoComplete="off"
                         placeholder="Find a check"
-                        aria-keyshortcuts="Meta+K"
+                        aria-keyshortcuts={ariaShortcut("K")}
                         title="Search by title, repository, branch, link or number"
                         value={search}
                         onChange={(event) => checks?.setSearch(event.target.value)}
                         onKeyDown={onKeydown}
                     />
                     <kbd className="kbd" aria-hidden="true">
-                        ⌘K
+                        {shortcut("K")}
                     </kbd>
                 </div>
                 <button
                     id="new-review"
                     className="new-review"
                     aria-label="Check a pull request"
-                    title="Check a pull request ⌘N"
-                    aria-keyshortcuts="Meta+N"
+                    title={"Check a pull request " + shortcut("N")}
+                    aria-keyshortcuts={ariaShortcut("N")}
                     onClick={() => app?.compose()}
                 >
                     <Icon name="plus" size={16} />
@@ -241,13 +242,13 @@ export function Sidebar({ usage }: { usage?: string }) {
                         <button
                             id="nav-settings"
                             className="track-button"
-                            aria-keyshortcuts="Meta+Comma"
+                            aria-keyshortcuts={ariaShortcut("Comma")}
                             aria-current={app?.settings ? "page" : undefined}
                             onClick={() => app?.setSettings(!app.settings)}
                         >
                             <Icon name="sliders" />
                             <span className="track-label">Settings</span>
-                            <Kbd>⌘,</Kbd>
+                            <Kbd>{shortcut("Comma")}</Kbd>
                         </button>
                     </div>
                     <div className="pill-track" role="group" aria-label="Theme">

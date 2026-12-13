@@ -1,24 +1,31 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>
-    // Apply the mode and accent before the first paint, from the copy the app keeps in
-    // localStorage (src/lib/palettes.ts), so the page never flashes the wrong colours.
-    try {
-      var mode = localStorage.getItem("obvizard.mode");
-      var accent = localStorage.getItem("obvizard.accent");
-      var dark = mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-      if (accent && /^[a-z]+$/.test(accent)) document.documentElement.dataset.accent = accent;
-    } catch (error) {}
-  </script>
-  <link rel="stylesheet" href="/style.css">
-  <title>Obvizard</title>
-</head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script>
+            // macOS draws its window buttons over the page; Linux keeps a native title bar.
+            document.documentElement.dataset.platform = /Mac/.test(navigator.userAgent)
+                ? "mac"
+                : "linux";
+            // Apply the mode and accent before the first paint, from the copy the app keeps in
+            // localStorage (src/lib/palettes.ts), so the page never flashes the wrong colours.
+            try {
+                var mode = localStorage.getItem("obvizard.mode");
+                var accent = localStorage.getItem("obvizard.accent");
+                var dark =
+                    mode === "dark" ||
+                    (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.dataset.theme = dark ? "dark" : "light";
+                if (accent && /^[a-z]+$/.test(accent))
+                    document.documentElement.dataset.accent = accent;
+            } catch (error) {}
+        </script>
+        <link rel="stylesheet" href="/style.css" />
+        <title>Obvizard</title>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
 </html>

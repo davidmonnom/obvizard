@@ -1,6 +1,7 @@
 import { useApp } from "./app";
 import { assistantName, assistantShortName } from "./lib/assistant";
 import { Kbd } from "./ui/common";
+import { ariaShortcut, shortcut } from "./lib/platform";
 
 export function Welcome() {
     const { preferences, compose, setSettings, feedback } = useApp();
@@ -16,7 +17,7 @@ export function Welcome() {
         [
             agent,
             `${reader} is connected`,
-            `Obvizard uses the ${assistantName(agent)} app signed in on this Mac.`,
+            `Obvizard uses the ${assistantName(agent)} app signed in on this computer.`,
         ],
     ] as const;
     const current = steps.findIndex(([field]) => report && !report[field].ok);
@@ -28,10 +29,10 @@ export function Welcome() {
                 <p>Paste a pull request link or number to get your first review.</p>
                 <button
                     className="button primary"
-                    aria-keyshortcuts="Meta+N"
+                    aria-keyshortcuts={ariaShortcut("N")}
                     onClick={() => compose()}
                 >
-                    Check a pull request<Kbd>⌘N</Kbd>
+                    Check a pull request<Kbd>{shortcut("N")}</Kbd>
                 </button>
             </div>
         );

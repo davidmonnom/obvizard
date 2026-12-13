@@ -12,7 +12,7 @@ import (
 	"obvizard/internal/agent"
 )
 
-// The session logs only move when Codex runs on this Mac, while the plan's
+// The session logs only move when Codex runs on this computer, while the plan's
 // limits are shared with other OpenAI tools. LiveUsage asks Codex itself for
 // the current limits, through the app server the Codex apps use: it starts
 // `codex app-server`, sends `account/rateLimits/read` and stops it. This is

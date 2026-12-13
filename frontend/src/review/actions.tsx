@@ -8,6 +8,7 @@ import { reportMarkdown } from "../lib/report";
 import { isActive } from "../lib/reviews";
 import { Kbd } from "../ui/common";
 import { Icon } from "../ui/icon";
+import { ariaShortcut, shortcut } from "../lib/platform";
 
 function Menu({ summary, children }: { summary?: string; children: ReactNode }) {
     const [open, setOpen] = useState(false);
@@ -163,9 +164,9 @@ export function Actions({ draft }: { draft: Draft }) {
                 <button
                     className="check-button-start"
                     disabled={saving}
-                    aria-keyshortcuts="Meta+Enter"
+                    aria-keyshortcuts={ariaShortcut("Enter")}
                     // The shortcut lives in the tooltip, as on the other buttons.
-                    title={`${again ? "Check again" : run ? "Try again" : "Start the check"}  ⌘↵`}
+                    title={`${again ? "Check again" : run ? "Try again" : "Start the check"}  ${shortcut("Enter")}`}
                     onClick={() => start(draft)}
                 >
                     {again && <Icon name="rerun" />}

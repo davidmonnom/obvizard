@@ -1,8 +1,8 @@
 // Package claude runs the Claude Code CLI read-only.
 //
-// Every process starts inside the macOS sandbox with a profile that denies
-// all file writes, gets a minimal environment without GitHub or Anthropic
-// credentials, and may only use the Read, Glob and Grep tools.
+// Every process starts inside the read-only sandbox (internal/sandbox), which
+// denies all file writes, gets a minimal environment without GitHub or
+// Anthropic credentials, and may only use the Read, Glob and Grep tools.
 package claude
 
 import (
@@ -15,32 +15,22 @@ import (
 	"time"
 
 	"obvizard/internal/agent"
+	"obvizard/internal/sandbox"
 	"obvizard/internal/userpath"
 )
 
-const sandboxExecutable = "/usr/bin/sandbox-exec"
-
-// The policy applies to Claude Code and every process it starts. The caller
-// prepares inputs outside the sandbox and reads results from stdout.
-const sandboxProfile = `(version 1)
-(allow default)
-(deny file-write*)
-(deny appleevent-send)
-(deny lsopen)
-(deny job-creation)
-`
-
-// ErrSandbox reports that the macOS sandbox can't be used.
-var ErrSandbox = errors.New("The macOS sandbox is unavailable. Claude Code requires read-only execution.")
+// ErrSandbox reports that the read-only sandbox can't be used.
+var ErrSandbox = sandbox.ErrUnavailable
 
 // Command builds a Claude Code process with the given arguments.
 type Command func(ctx context.Context, args ...string) *exec.Cmd
 
 // Sandboxed returns a Command that runs binary inside the read-only sandbox.
+// The sandbox applies to Claude Code and every process it starts: the caller
+// prepares inputs outside it and reads results from stdout.
 func Sandboxed(binary string) Command {
 	return func(ctx context.Context, args ...string) *exec.Cmd {
-		arguments := append([]string{"-p", sandboxProfile, binary}, args...)
-		cmd := exec.CommandContext(ctx, sandboxExecutable, arguments...)
+		cmd := sandbox.Command(ctx, binary, args...)
 		cmd.Env = Environment()
 		return cmd
 	}
@@ -54,8 +44,8 @@ func Environment() []string {
 // Resolve finds the Claude Code executable: the given path, or claude on PATH,
 // or the installer's default location.
 func Resolve(path string) (string, error) {
-	if _, err := exec.LookPath(sandboxExecutable); err != nil {
-		return "", ErrSandbox
+	if err := sandbox.Check(); err != nil {
+		return "", err
 	}
 	path = userpath.Expand(path)
 	if path == "" {
@@ -85,11 +75,11 @@ func Version(ctx context.Context, claude Command) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	output, err := claude(ctx, "--version").CombinedOutput()
-	if err != nil && strings.Contains(string(output), "sandbox-exec:") {
+	if err != nil && sandbox.Failed(string(output)) {
 		return "", ErrSandbox
 	}
 	if err != nil || !strings.Contains(string(output), "Claude Code") {
-		return "", errors.New("Claude Code wasn't found on this Mac, or didn't respond.")
+		return "", errors.New("Claude Code wasn't found on this computer, or didn't respond.")
 	}
 	return strings.TrimSpace(string(output)), nil
 }
@@ -110,10 +100,10 @@ func (c Claude) CheckLogin(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if output, err := c.command(ctx, "auth", "status").CombinedOutput(); err != nil {
-		if strings.Contains(string(output), "sandbox-exec:") {
+		if sandbox.Failed(string(output)) {
 			return ErrSandbox
 		}
-		return errors.New("Claude Code session is unavailable. Run claude auth login in Terminal.")
+		return errors.New("Claude Code session is unavailable. Run claude auth login in a terminal.")
 	}
 	return nil
 }

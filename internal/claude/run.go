@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"obvizard/internal/agent"
+	"obvizard/internal/sandbox"
 )
 
 // Run executes Claude Code read-only and returns its structured output.
@@ -55,10 +56,10 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 func explainFailure(output string) error {
 	detail := strings.ToLower(output)
 	switch {
-	case strings.Contains(detail, "sandbox-exec:"):
+	case sandbox.Failed(detail):
 		return ErrSandbox
 	case strings.Contains(detail, "login") || strings.Contains(detail, "authenticated"):
-		return errors.New("Claude Code is signed out. Run claude auth login in Terminal.")
+		return errors.New("Claude Code is signed out. Run claude auth login in a terminal.")
 	case strings.Contains(detail, "rate limit") || strings.Contains(detail, "usage limit") || strings.Contains(detail, "hit your limit"):
 		return errors.New("Claude Code usage limit reached.")
 	case strings.Contains(detail, "unknown option"):

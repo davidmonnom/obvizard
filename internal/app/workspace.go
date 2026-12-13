@@ -43,7 +43,7 @@ type WorkspaceReport struct {
 // WorkspaceService checks the settings and opens file pickers.
 type WorkspaceService struct{}
 
-// CodexUsage is the last rate limits Codex recorded on this Mac.
+// CodexUsage is the last rate limits Codex recorded on this computer.
 type CodexUsage struct {
 	Usage agent.Usage `json:"usage"`
 	// RecordedAt is when Codex recorded them, in Unix milliseconds, or 0 when it never did.

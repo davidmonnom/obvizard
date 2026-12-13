@@ -301,8 +301,9 @@ code { font-family: var(--font-mono); font-size: .92em; }
 .sidebar { container: sidebar / inline-size; }
 /* The band under the window buttons: the logo starts 4px below its end (56px from the top). */
 .sidebar-top { display: flex; align-items: center; justify-content: flex-end; margin-bottom: -12px; padding: 0 16px; }
-/* In full screen there are no window buttons: the band folds and the logo moves to the top. */
-:root[data-fullscreen] .sidebar-top { height: 16px; margin-bottom: 0; }
+/* In full screen, and on Linux where the window keeps its own title bar, there are no window
+   buttons over the page: the band folds and the logo moves to the top. */
+:root[data-fullscreen] .sidebar-top, :root[data-platform="linux"] .sidebar-top { height: 16px; margin-bottom: 0; }
 .brand { position: relative; display: flex; align-items: center; gap: 12px; }
 /* The pixel logo sits on the surface itself, at whole multiples of its 16px grid only. */
 .brand-mark { flex: none; width: 48px; height: 48px; image-rendering: pixelated; }
@@ -320,6 +321,8 @@ code { font-family: var(--font-mono); font-size: .92em; }
 /* The search, the "+", Settings and the theme toggle share one height: 32px. */
 .queue-search input { height: 32px; padding: 0 44px 0 29px; border-color: var(--border); border-radius: 6px; background: var(--surface); font-size: 13px; }
 .queue-search input::placeholder { color: var(--text-muted); }
+/* "Ctrl+K" is wider than "⌘K". */
+:root[data-platform="linux"] .queue-search input { padding-right: 56px; }
 .queue-search-icon { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 /* Adding a check: a 32px square, the same shape and height as the search, not a pill. */
 .new-review { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: var(--primary); color: var(--on-primary); transition: background-color var(--fast); }

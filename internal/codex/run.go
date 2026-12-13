@@ -113,7 +113,7 @@ func explainFailure(output string) error {
 	case strings.Contains(detail, "usage limit") || strings.Contains(detail, "rate limit") || strings.Contains(detail, "429"):
 		return errors.New("Codex usage limit reached.")
 	case strings.Contains(detail, "login") || strings.Contains(detail, "unauthorized") || strings.Contains(detail, "401"):
-		return errors.New("Codex is signed out. Run codex login in Terminal.")
+		return errors.New("Codex is signed out. Run codex login in a terminal.")
 	default:
 		return errors.New("Codex did not complete the analysis.")
 	}
