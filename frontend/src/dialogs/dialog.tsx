@@ -67,7 +67,7 @@ export function Confirmation() {
                     <button
                         type="button"
                         id="confirm-review-action"
-                        className="button danger"
+                        className={`button ${question.tone}`}
                         onClick={() => answer(true)}
                     >
                         {question.action}

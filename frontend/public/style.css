@@ -309,8 +309,13 @@ code { font-family: var(--font-mono); font-size: .92em; }
 .brand-mark { flex: none; width: 48px; height: 48px; image-rendering: pixelated; }
 .brand-text { min-width: 0; display: grid; gap: 2px; }
 .brand-name { font: 500 26px/28px var(--font-logo); letter-spacing: .01em; color: var(--ink); }
-/* The version, in the same pixel face as the name, quieter. */
-.brand-version { font: 500 12px/16px var(--font-logo); letter-spacing: .04em; color: var(--text-muted); }
+.brand-release { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; font: 500 12px/16px var(--font-logo); color: var(--text-muted); }
+.brand-version { display: flex; align-items: center; gap: 4px; }
+.brand-version:has(+ .brand-update)::after { content: ""; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.brand-update { padding: 4px 0; margin: -4px 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; }
+.brand-update:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.brand-update[data-available="true"] { color: var(--clear); font-weight: 600; }
+.brand-update[data-available="true"]:hover { color: var(--clear); }
 .brand-sparkles { position: absolute; top: -10px; right: 4px; width: 40px; height: 36px; }
 .brand-sparkles .sparkle:first-child { top: 0; right: 0; width: 14px; }
 .brand-sparkles .sparkle-dot { top: 22px; left: 4px; width: 6px; }

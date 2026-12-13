@@ -10,6 +10,7 @@ import { Icon } from "../ui/icon";
 import { runningStep } from "../lib/groups";
 import { clampWidth, sidebarWidths } from "../settings/use_preferences";
 import { Kind } from "../../bindings/obvizard/internal/agent";
+import { UpdateButton } from "./update_button";
 import { UsagePanel, UsageView } from "./usage";
 import { ariaShortcut, shortcut } from "../lib/platform";
 
@@ -220,7 +221,7 @@ export function Sidebar({ usage }: { usage?: string }) {
     return (
         <aside id="sidebar" className="sidebar" aria-label="Checks" inert={!app}>
             <div className="titlebar-space sidebar-top" aria-hidden="true" />
-            <Brand />
+            <Brand>{app && <UpdateButton />}</Brand>
             <Queue />
             <footer className="sidebar-footer">
                 {app ? (

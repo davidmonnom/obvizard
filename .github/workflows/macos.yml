@@ -1,6 +1,7 @@
 name: macOS checks
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -27,6 +28,8 @@ jobs:
       - name: Generate the Wails bindings
         run: |
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          mkdir -p frontend/dist
+          touch frontend/dist/.keep
           wails3 generate bindings -f '-tags production -trimpath -buildvcs=false' -clean=true -ts -i
       - name: Check and build the frontend
         working-directory: frontend
@@ -54,3 +57,21 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           govulncheck -tags=production .
           govulncheck -tags=production ./...
+      - name: Package the Apple Silicon app
+        run: |
+          test "$(lipo -archs bin/obvizard)" = arm64
+          wails3 task common:generate:icons
+          wails3 task darwin:create:app:bundle
+          cd bin
+          COPYFILE_DISABLE=1 zip -qry obvizard-darwin-arm64.zip obvizard.app
+      - name: Verify the packaged update with Wails
+        env:
+          OBVIZARD_UPDATE_ARCHIVE: ${{ github.workspace }}/bin/obvizard-darwin-arm64.zip
+        run: go test -count=1 -run '^TestPackagedUpdate$' -v ./internal/app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obvizard-darwin-arm64.zip
+          path: bin/obvizard-darwin-arm64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

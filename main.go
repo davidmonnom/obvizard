@@ -6,6 +6,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"regexp"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -19,6 +20,18 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/config.yml
+var buildConfig string
+
+// Use the same version as the sidebar, including for local production builds.
+func appVersion() string {
+	match := regexp.MustCompile(`(?ms)^info:.*?^  version: "([^"]+)"`).FindStringSubmatch(buildConfig)
+	if len(match) != 2 {
+		return ""
+	}
+	return match[1]
+}
+
 // icon is the window icon on Linux; macOS takes it from the app bundle.
 //
 //go:embed build/appicon.png
@@ -30,7 +43,6 @@ const concurrentReviews = 2
 func main() {
 	// Obvizard also starts itself as the read-only sandbox helper on Linux.
 	sandbox.RunIfRequested()
-	moveFormerData()
 	cacheRoot, err := sourcecache.DefaultRoot()
 	if err != nil {
 		log.Fatal(err)
@@ -41,6 +53,7 @@ func main() {
 	}
 	cache := sourcecache.New(cacheRoot, sourcecache.DefaultLimit)
 	saved := app.NewStorageService(databasePath)
+	reviews := app.NewReviewService(cache, concurrentReviews, saved)
 
 	obvizard := application.New(application.Options{
 		Name:        "Obvizard",
@@ -49,7 +62,8 @@ func main() {
 			application.NewService(&app.WorkspaceService{}),
 			application.NewService(saved),
 			application.NewService(app.NewSourceCacheService(cache)),
-			application.NewService(app.NewReviewService(cache, concurrentReviews, saved)),
+			application.NewService(reviews),
+			application.NewService(app.NewUpdateService(appVersion(), reviews)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -59,6 +73,8 @@ func main() {
 		},
 	})
 
+	// application.New handles updater helpers before any user data is moved.
+	moveFormerData()
 	window := obvizard.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Obvizard",
 		Width:            1320,

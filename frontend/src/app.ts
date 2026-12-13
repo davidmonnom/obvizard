@@ -14,6 +14,7 @@ interface Question {
     title: string;
     description: string;
     action: string;
+    tone: "danger" | "primary";
     resolve: (confirmed: boolean) => void;
 }
 
@@ -36,9 +37,14 @@ export function useController(initial: State) {
         }
     }
 
-    function confirm(title: string, description: string, action: string) {
+    function confirm(
+        title: string,
+        description: string,
+        action: string,
+        tone: Question["tone"] = "danger"
+    ) {
         return new Promise<boolean>((resolve) =>
-            setQuestion({ title, description, action, resolve })
+            setQuestion({ title, description, action, tone, resolve })
         );
     }
 

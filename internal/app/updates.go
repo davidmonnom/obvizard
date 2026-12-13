@@ -1,0 +1,191 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"net/http"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/updater"
+	releases "github.com/wailsapp/wails/v3/pkg/updater/providers/github"
+
+	"obvizard/internal/github"
+)
+
+const releaseRepo = "davidmonnom/obvizard"
+
+func archiveName(platform, arch string) string {
+	switch platform + "/" + arch {
+	case "darwin/arm64":
+		return "obvizard-darwin-arm64.zip"
+	case "linux/amd64":
+		return "obvizard-linux-amd64.tar.gz"
+	default:
+		return ""
+	}
+}
+
+func matchArchive(req updater.CheckRequest, assets []releases.ReleaseAsset) int {
+	name := archiveName(req.Platform, req.Arch)
+	for i, asset := range assets {
+		if name != "" && asset.Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// Resolve credentials at request time so signing in with gh works without
+// restarting. Never forward a token to the storage host on a release redirect.
+type releaseTransport struct {
+	base http.RoundTripper
+}
+
+func (t releaseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Scheme != "https" || req.URL.User != nil || req.Method != http.MethodGet {
+		return nil, errors.New("invalid release request")
+	}
+	req = req.Clone(req.Context())
+	req.Header.Del("Authorization")
+	if req.URL.Host == "api.github.com" && strings.HasPrefix(req.URL.Path, "/repos/"+releaseRepo+"/releases/") {
+		if token := github.Token(req.Context()); token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	} else if !strings.HasSuffix(req.URL.Host, ".githubusercontent.com") {
+		return nil, errors.New("unexpected release host")
+	}
+	resp, err := t.base.RoundTrip(req)
+	// GitHub returns 404 both before the first stable release and when the
+	// token lacks access. Only let Wails report "up to date" in the first case.
+	if err == nil && resp.StatusCode == http.StatusNotFound {
+		if req.URL.Host == "api.github.com" && req.URL.Path == "/repos/"+releaseRepo+"/releases/latest" {
+			list := req.Clone(req.Context())
+			list.URL.Path = "/repos/" + releaseRepo + "/releases"
+			list.URL.RawQuery = "per_page=1"
+			list.Header.Set("Accept", "application/vnd.github+json")
+			if access, err := t.base.RoundTrip(list); err == nil {
+				access.Body.Close()
+				if access.StatusCode == http.StatusOK {
+					return resp, nil
+				}
+			}
+		}
+		resp.Body.Close()
+		return nil, errors.New("release unavailable")
+	}
+	return resp, err
+}
+
+func releaseProvider(base http.RoundTripper) (updater.Provider, error) {
+	return releases.New(releases.Config{
+		Repository:    releaseRepo,
+		AssetMatcher:  matchArchive,
+		ChecksumAsset: "SHA256SUMS",
+		HTTPClient:    &http.Client{Transport: releaseTransport{base}, Timeout: 5 * time.Minute},
+	})
+}
+
+type updateEngine interface {
+	Check(context.Context) (*updater.Release, error)
+	DownloadAndInstall(context.Context) error
+	Restart(context.Context) error
+}
+
+// UpdateService keeps the release and its verification data on the Go side.
+// Only the version the user actually saw can be installed.
+type UpdateService struct {
+	current   string
+	jobs      *jobs
+	engine    updateEngine
+	mu        sync.Mutex
+	available string
+}
+
+func NewUpdateService(version string, reviews *ReviewService) *UpdateService {
+	return &UpdateService{current: version, jobs: &reviews.jobs}
+}
+
+func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptions) error {
+	app := application.Get()
+	if !application.System.IsDesktop() || app.Env.Info().Debug || archiveName(runtime.GOOS, runtime.GOARCH) == "" {
+		return nil
+	}
+	// The macOS payload replaces a whole bundle, never a standalone executable.
+	if runtime.GOOS == "darwin" {
+		exe, err := os.Executable()
+		if err != nil || !strings.HasSuffix(exe, ".app/Contents/MacOS/obvizard") {
+			return nil
+		}
+	}
+	provider, err := releaseProvider(http.DefaultTransport)
+	if err != nil {
+		return err
+	}
+	if err := app.Updater.Init(updater.Config{
+		CurrentVersion: s.current,
+		Providers:      []updater.Provider{provider},
+		Window:         updater.WindowNone,
+	}); err != nil {
+		return err
+	}
+	s.engine = app.Updater
+	return nil
+}
+
+// CheckForUpdates checks stable releases without downloading the app.
+func (s *UpdateService) CheckForUpdates(ctx context.Context) (string, error) {
+	if !s.mu.TryLock() {
+		return "", errors.New("An update is already in progress.")
+	}
+	defer s.mu.Unlock()
+	if s.engine == nil {
+		return "", errors.New("Updates are available in the packaged desktop app.")
+	}
+	s.available = ""
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	release, err := s.engine.Check(ctx)
+	if err != nil {
+		return "", errors.New("Could not check GitHub Releases. Check your connection, repository access and gh auth status.")
+	}
+	if release == nil {
+		return "", nil
+	}
+	// Wails accepts missing checksum sidecars by default. Our releases require one.
+	v := release.Verification
+	if v == nil || v.DigestAlgo != "sha256" || len(v.Digest) != sha256.Size {
+		return "", errors.New("The release is missing a valid SHA-256 checksum.")
+	}
+	s.available = release.Version
+	return s.available, nil
+}
+
+// InstallUpdate downloads, verifies and hands the swap to Wails' restart helper.
+func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error {
+	if !s.mu.TryLock() {
+		return errors.New("An update is already in progress.")
+	}
+	defer s.mu.Unlock()
+	if version == "" || version != s.available || s.engine == nil {
+		return errors.New("Check for updates again before installing.")
+	}
+	if !s.jobs.beginUpdate() {
+		return errors.New("Finish or stop all checks before updating.")
+	}
+	if err := s.engine.DownloadAndInstall(ctx); err != nil {
+		s.jobs.cancelUpdate()
+		return errors.New("Could not download or verify the update. Check your GitHub access and that the installation folder is writable.")
+	}
+	if err := s.engine.Restart(ctx); err != nil {
+		s.jobs.cancelUpdate()
+		return errors.New("Could not start the update helper. Reopen Obvizard and try again.")
+	}
+	s.available = ""
+	return nil
+}

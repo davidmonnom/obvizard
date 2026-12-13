@@ -1,0 +1,65 @@
+name: Desktop release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the release version
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, plistlib, re
+          config = pathlib.Path("build/config.yml").read_text()
+          version = re.search(r'^info:.*?^  version: "([^"]+)"', config, re.M | re.S).group(1)
+          if not re.fullmatch(r'(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}', version):
+              raise SystemExit("Expected a stable version in build/config.yml")
+          if os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF_NAME"] != "v" + version:
+              raise SystemExit(f"Tag must match v{version} in build/config.yml")
+          plist = plistlib.loads(pathlib.Path("build/darwin/Info.plist").read_bytes(), fmt=plistlib.FMT_XML)
+          if any(plist[k] != version for k in ("CFBundleVersion", "CFBundleShortVersionString")):
+              raise SystemExit("Update the bundle versions in build/darwin/Info.plist")
+          PY
+
+  macos:
+    needs: version
+    uses: ./.github/workflows/macos.yml
+
+  linux:
+    needs: version
+    uses: ./.github/workflows/linux.yml
+
+  publish:
+    needs: [macos, linux]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: obvizard-*
+          merge-multiple: true
+          path: release
+      - name: Publish both archives and their checksums together
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mac=obvizard-darwin-arm64.zip
+          linux=obvizard-linux-amd64.tar.gz
+          unzip -tq "$mac"
+          test "$(tar -tzf "$linux")" = obvizard
+          sha256sum "$mac" "$linux" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Obvizard $GITHUB_REF_NAME" "$mac" "$linux" SHA256SUMS

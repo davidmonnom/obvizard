@@ -65,13 +65,17 @@ type jobEntry struct {
 
 // jobs keeps the checks of the service until the page lets go of them.
 type jobs struct {
-	mu      sync.Mutex
-	entries map[string]*jobEntry
+	mu       sync.Mutex
+	entries  map[string]*jobEntry
+	updating bool
 }
 
 func (j *jobs) add(ctx context.Context, store *storage.Store, request ReviewRequest, cancel context.CancelFunc) (ReviewJob, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.updating {
+		return ReviewJob{}, errors.New("Wait for Obvizard to finish updating before starting a check.")
+	}
 	if j.entries == nil {
 		j.entries = map[string]*jobEntry{}
 	}
@@ -189,4 +193,27 @@ func (j *jobs) forget(jobID string) {
 func (job ReviewJob) copy() ReviewJob {
 	job.Entries = slices.Clone(job.Entries)
 	return job
+}
+
+// Reserve the idle queue under the same lock as add, so a new review cannot
+// start between checking for work and handing the restart to Wails.
+func (j *jobs) beginUpdate() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.updating {
+		return false
+	}
+	for _, entry := range j.entries {
+		if !entry.job.ended() {
+			return false
+		}
+	}
+	j.updating = true
+	return true
+}
+
+func (j *jobs) cancelUpdate() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.updating = false
 }

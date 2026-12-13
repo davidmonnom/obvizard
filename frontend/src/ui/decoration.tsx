@@ -1,17 +1,23 @@
+import type { ReactNode } from "react";
 import { Wizard } from "./wizard";
 
-export function Brand() {
+export function Brand({ children }: { children?: ReactNode }) {
     return (
-        <div className="brand" title="Obvizard: catch the obvious before you review.">
+        <div className="brand">
             <Wizard size={48} className="brand-mark" />
             <span className="brand-text">
-                <span className="brand-name">Obvizard</span>
+                <span className="brand-name" title="Obvizard: catch the obvious before you review.">
+                    Obvizard
+                </span>
                 {/* From build/config.yml, read when the frontend is built: see VERSION.md. */}
-                {__APP_VERSION__ && (
-                    <span className="brand-version" aria-label={`Version ${__APP_VERSION__}`}>
-                        v{__APP_VERSION__}
-                    </span>
-                )}
+                <span className="brand-release">
+                    {__APP_VERSION__ && (
+                        <span className="brand-version" aria-label={`Version ${__APP_VERSION__}`}>
+                            v{__APP_VERSION__}
+                        </span>
+                    )}
+                    {children}
+                </span>
             </span>
             <span className="brand-sparkles sparkles" aria-hidden="true">
                 <svg className="sparkle" data-tone="gold" viewBox="0 0 24 24">
