@@ -304,7 +304,7 @@ code { font-family: var(--font-mono); font-size: .92em; }
 /* In full screen, and on Linux where the window keeps its own title bar, there are no window
    buttons over the page: the band folds and the logo moves to the top. */
 :root[data-fullscreen] .sidebar-top, :root[data-platform="linux"] .sidebar-top { height: 16px; margin-bottom: 0; }
-.brand { position: relative; display: flex; align-items: center; gap: 12px; }
+.brand { position: relative; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 /* The pixel logo sits on the surface itself, at whole multiples of its 16px grid only. */
 .brand-mark { flex: none; width: 48px; height: 48px; image-rendering: pixelated; }
 .brand-text { min-width: 0; display: grid; gap: 2px; }
