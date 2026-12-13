@@ -5,10 +5,12 @@ import { UpdateService } from "../../bindings/obvizard/internal/app";
 import { useApp } from "../app";
 
 const checkInterval = 6 * 60 * 60 * 1000;
+const packagedAppError = "Updates are available in the packaged desktop app.";
+type ManualCheck = "idle" | "checking" | "current" | "failed";
 
 export function UpdateButton() {
     const { feedback, confirm, checks, preferences } = useApp();
-    const [checking, setChecking] = useState(false);
+    const [manualCheck, setManualCheck] = useState<ManualCheck>("idle");
     const [progress, setProgress] = useState("");
     const install = useMutation({
         mutationFn: (version: string) => UpdateService.InstallUpdate(version),
@@ -41,17 +43,28 @@ export function UpdateButton() {
 
     const version = check.isSuccess ? check.data : "";
     const installing = install.isPending || install.isSuccess;
+    const showingStatus = manualCheck === "current" || manualCheck === "failed";
+
+    useEffect(() => {
+        if (!showingStatus) {
+            return;
+        }
+        const timer = window.setTimeout(() => setManualCheck("idle"), 3000);
+        return () => window.clearTimeout(timer);
+    }, [showingStatus]);
 
     async function handleClick() {
         if (!version) {
-            // Share a background request if one is running. Only explicit checks show a toast.
-            setChecking(true);
+            // Share an in-flight request, but keep automatic checks silent.
+            setManualCheck("checking");
             const result = await check.refetch({ cancelRefetch: false });
-            setChecking(false);
-            if (result.isError) {
+            if (result.isError && result.error.message === packagedAppError) {
+                setManualCheck("failed");
+            } else if (result.isError) {
+                setManualCheck("idle");
                 feedback.notify({ text: result.error.message });
-            } else if (!result.data) {
-                feedback.notify({ text: "Obvizard is up to date.", done: true });
+            } else {
+                setManualCheck(result.isSuccess && !result.data ? "current" : "idle");
             }
             return;
         }
@@ -70,6 +83,15 @@ export function UpdateButton() {
         }
     }
 
+    if (showingStatus && !version && !installing) {
+        return (
+            <span className="brand-update" role="status" data-status={manualCheck}>
+                {manualCheck === "failed" ? "Update failed" : "Up to date"}
+            </span>
+        );
+    }
+
+    const checking = manualCheck === "checking";
     const saving = checks.saving || preferences.save.isPending;
     const label = version ? "Update available" : "Check for update";
     return (
