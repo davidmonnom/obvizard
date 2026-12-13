@@ -1,0 +1,311 @@
+/* ---------- Check in progress ---------- */
+.activity-body {
+  display: grid;
+  gap: 32px;
+}
+
+.status-card {
+  display: grid;
+  gap: 28px;
+  padding: 28px 32px;
+}
+
+.status-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.status-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.status-eyebrow {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.status-title {
+  font: 600 20px/24px var(--font-sans);
+}
+
+.status-live,
+.status-timing {
+  color: var(--text-muted);
+}
+
+.status-live:empty {
+  display: none;
+}
+
+.stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.stepper-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--text);
+}
+
+/* The line to the previous step: violet once this step is reached. */
+.stepper-step+.stepper-step::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--track);
+  z-index: 0;
+}
+
+.stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])+.stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])::before {
+  background: var(--primary);
+}
+
+.stepper-dot {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--track);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: 600 12px/1 var(--font-sans);
+}
+
+.stepper-check {
+  stroke-width: 3;
+}
+
+.stepper-step[data-step="done"] .stepper-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.stepper-step[data-step="active"] .stepper-dot {
+  border-color: var(--primary);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+.stepper-step[data-step="error"] .stepper-dot {
+  border-color: var(--fix);
+  background: var(--fix-bg);
+  color: var(--fix);
+}
+
+.stepper-label {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.stepper-step[data-step="active"] .stepper-label {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.stepper-note {
+  min-height: 20px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.stepper-step[data-step="active"] .stepper-note {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.stepper-step[data-step="error"] .stepper-note {
+  color: var(--fix);
+}
+
+.step-away {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.step-away svg {
+  flex: none;
+  color: var(--primary);
+}
+
+.activity {
+  display: grid;
+  gap: 16px;
+}
+
+.activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.activity-empty {
+  color: var(--text-muted);
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 140px;
+  gap: 16px;
+  align-items: baseline;
+  padding: 12px 24px;
+}
+
+.timeline-row+.timeline-row {
+  border-top: 1px solid var(--border);
+}
+
+.timeline-row[aria-current="step"] {
+  background: var(--surface-soft);
+}
+
+.timeline-time {
+  font: 400 13px/20px var(--font-chip);
+  color: var(--text-muted);
+}
+
+.timeline-row[aria-current="step"] .timeline-time {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.timeline-text {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.timeline-row[aria-current="step"] .timeline-text {
+  font-weight: 500;
+}
+
+.timeline-stage {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.technical-log {
+  display: grid;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.log-line,
+.log-group>summary {
+  display: grid;
+  grid-template-columns: 72px 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px;
+}
+
+.log-line time,
+.log-group time {
+  font: 400 12px/20px var(--font-mono);
+  color: var(--text-muted);
+}
+
+.log-icon {
+  color: var(--text-muted);
+}
+
+.log-text {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.log-text code {
+  color: var(--text-muted);
+}
+
+.log-duration {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.log-group>summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.log-group>summary::-webkit-details-marker {
+  display: none;
+}
+
+.log-group>summary:hover {
+  background: var(--surface-soft);
+}
+
+.log-group .log-icon {
+  transition: transform var(--fast);
+}
+
+.log-group[open]>summary .log-icon {
+  transform: rotate(90deg);
+}
+
+.log-children {
+  list-style: none;
+  margin: 0 0 4px 104px;
+  padding: 0;
+  border-left: 1px solid var(--border-strong);
+}
+
+.log-children .log-line {
+  grid-template-columns: 72px minmax(0, 1fr);
+  padding-left: 12px;
+  color: var(--text-muted);
+}
+
+.archive details>summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+  padding: 6px 0;
+}

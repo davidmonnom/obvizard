@@ -1,0 +1,54 @@
+/* Menu */
+.menu {
+  position: relative;
+}
+
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 10;
+  min-width: 240px;
+  display: grid;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--shadow-float);
+}
+
+/* A menu can sit inside a coloured button (the check options do): it never takes the button's colours. */
+.menu-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--control);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font: 500 14px/1 var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* An action menu is as wide as its longest item: every item stays on one line. */
+.menu-list:not(.check-options) {
+  width: max-content;
+}
+
+.menu-list button:hover,
+.menu-list button:focus-visible {
+  background: var(--surface-soft);
+}
+
+.menu-list button.destructive {
+  color: var(--fix);
+}
+
+.menu-list button.destructive:hover {
+  background: var(--fix-bg);
+}

@@ -1,0 +1,326 @@
+/* Obvizard, in the wizard style. Every colour, size and shape comes from the tokens below. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+
+/* ---------- Tokens: light theme ---------- */
+:root {
+  color-scheme: light;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-chip: ui-monospace, Menlo, monospace;
+  /* Only for the name next to the logo: the pixel look stays with the logo. */
+  --font-logo: "Pixelify Sans", var(--font-sans);
+
+  --ink: #16171D;
+  /* titles */
+  --text: #3A3D46;
+  /* body */
+  --text-muted: #6B6F7B;
+  --placeholder: #8E929C;
+  --bg: #F7F7F9;
+  --sidebar: #F1F2F5;
+  --surface: #FFFFFF;
+  --surface-soft: #F1F2F5;
+  --border: #E4E5EA;
+  --border-strong: #D2D4DB;
+  /* The accent (Gold by default): see "Accent palettes" below for the others. */
+  --primary: #956400;
+  --primary-hover: #7D5400;
+  --on-primary: #FFFFFF;
+  --tint-bg: #FFF5D6;
+  /* a tinted fill, under --tint-ink */
+  --tint-ink: #745000;
+  --hat: #E6AC31;
+  /* the wizard's hat and its brim */
+  --hat-edge: #956400;
+  /* Everything below follows the accent. Links use the tinted ink in light, the accent in dark. */
+  --link: var(--tint-ink);
+  --link-hover: var(--primary-hover);
+  --focus: var(--primary);
+  --chip-more-bg: var(--tint-bg);
+  --chip-more-ink: var(--tint-ink);
+  --chip-more-line: color-mix(in srgb, var(--primary) 30%, var(--surface));
+  --radio-bg: var(--tint-bg);
+  --accent-line: var(--hat);
+  --diff-focus: color-mix(in srgb, var(--hat) 28%, transparent);
+  /* The selected row in the sidebar, and the active part of a toggle. */
+  --selected-bg: #FFFFFF;
+  --selected-line: #E4E5EA;
+  --pill-track: #E8E9ED;
+  /* Status in the sidebar: a dot and a word, no chip. */
+  --status-fix: #B91C1C;
+  --status-look: #B45309;
+  --status-clear: #15803D;
+  --handle: #D2D4DB;
+  --finding-hover: #F7F7F9;
+  --icon-hover: #E8E9ED;
+  --sparkle-opacity: 1;
+  --violet-light: #B784F0;
+  --track: #E8E9ED;
+  --gold: #FFD66B;
+  --gold-soft: #FFF7DC;
+  --coral: #FF8A7A;
+  --coral-soft: #FFEDE9;
+  --code-bg: #16171D;
+  --code-text: #E6E7EB;
+  --look-icon: #B45309;
+  --error-line: #FCA5A5;
+  --error-bg: #FEF2F2;
+  --error-icon: #B91C1C;
+  --skeleton: #F1F2F5;
+  --skeleton-soft: #F5F6F8;
+  --toast-bg: #16171D;
+  --toast-text: #FFFFFF;
+  --toast-done: #86EFAC;
+  --toast-action-bg: #2E3039;
+  --toast-action: #FFD66B;
+
+  /* Severity: always a word with its colour. Text colours meet 4.5:1 on their background. */
+  --fix: #B42318;
+  --fix-bg: #FEECEB;
+  --fix-line: #F5B5AE;
+  --look: #8A5300;
+  --look-bg: #FFF7DC;
+  --look-line: #F0CF72;
+  --clear: #1E7A46;
+  --clear-bg: #E9F8EF;
+  --clear-line: #A8DDBD;
+  --unchecked: #4A4D57;
+  --unchecked-bg: #F1F2F5;
+  --unchecked-line: #DCDDE3;
+
+  --diff-add-bg: rgba(120, 220, 160, .14);
+  --diff-del-bg: rgba(255, 138, 122, .16);
+  --code-dim: #8E929C;
+  --code-keyword: #FFD66B;
+  --code-string: #9BE3B5;
+  --code-number: #FFC58F;
+  --code-symbol: #9CC8FF;
+  --code-comment: #8E929C;
+
+  /* Shadows for menus, toasts and dialogs. */
+  --shadow-float: 0 10px 30px rgba(22, 23, 29, .16);
+  --scrim: rgba(22, 23, 29, .36);
+  /* The focus ring: a gap in the surface colour, then 2px of the accent. */
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+
+  /* Two radii: 8px for anything boxed, a pill for buttons, badges, chips and toggles. Keys are the one exception. */
+  --radius: 8px;
+  --radius-pill: 999px;
+  --radius-kbd: 4px;
+
+  --control: 40px;
+  --control-small: 32px;
+  --target: 44px;
+
+  --fast: 120ms;
+  --slow: 240ms;
+
+  font: 400 14px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* ---------- Tokens: dark theme ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #F3F4F6;
+  --text: #C8CAD1;
+  --text-muted: #9599A4;
+  --placeholder: #767A85;
+  --bg: #121316;
+  --sidebar: #16171B;
+  --surface: #1C1D22;
+  --surface-soft: #24262C;
+  --border: #2A2C33;
+  --border-strong: #383A42;
+  --primary: #FFD66B;
+  --primary-hover: #FFE295;
+  --on-primary: #302308;
+  --tint-bg: #463B24;
+  --tint-ink: #FFE295;
+  --link: var(--primary);
+  --selected-bg: #24262C;
+  --selected-line: #383A42;
+  --pill-track: #1C1D22;
+  --status-fix: #FCA5A5;
+  --status-look: #FCD34D;
+  --status-clear: #4ADE80;
+  --handle: #383A42;
+  --finding-hover: #24262C;
+  --icon-hover: #24262C;
+  --sparkle-opacity: .7;
+  --track: #2A2C33;
+  --gold-soft: #1D1B23;
+  --coral-soft: #1D1B23;
+  --code-bg: #0D0E10;
+  --toast-bg: #2A2C33;
+  --toast-action-bg: #383A42;
+  --look-icon: #FCD34D;
+  --error-line: rgba(239, 68, 68, .35);
+  --error-bg: rgba(239, 68, 68, .14);
+  --error-icon: #FCA5A5;
+  --skeleton: #24262C;
+  --skeleton-soft: #2A2C33;
+
+  /* Severity: tinted fills, never light chips. */
+  --fix: #FCA5A5;
+  --fix-bg: rgba(239, 68, 68, .14);
+  --fix-line: rgba(239, 68, 68, .35);
+  --look: #FCD34D;
+  --look-bg: rgba(245, 158, 11, .14);
+  --look-line: rgba(245, 158, 11, .35);
+  --clear: #4ADE80;
+  --clear-bg: #11261A;
+  --clear-line: #1F5135;
+  --unchecked: #C8CAD1;
+  --unchecked-bg: #24262C;
+  --unchecked-line: #24262C;
+
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px #2A2C33;
+  --scrim: rgba(0, 0, 0, .6);
+}
+
+/* ---------- Accent palettes ---------- */
+/* Each palette: accent / hover / ink on the accent, tinted fill / its ink, the hat and its brim.
+   Keywords in code use the light accent, readable on the dark code background in both modes. */
+:root[data-accent="midnight"] {
+  --primary: #4F46E5;
+  --primary-hover: #463ECA;
+  --on-primary: #FFFFFF;
+  --tint-bg: #EDECFC;
+  --tint-ink: #4139BC;
+  --hat: #8D87EE;
+  --hat-edge: #4F46E5;
+  --code-keyword: #A5B4FC;
+}
+
+:root[data-theme="dark"][data-accent="midnight"] {
+  --primary: #A5B4FC;
+  --primary-hover: #B2BFFC;
+  --on-primary: #1E202D;
+  --tint-bg: #353849;
+  --tint-ink: #B2BFFC;
+}
+
+:root[data-accent="ocean"] {
+  --primary: #0369A1;
+  --primary-hover: #035C8E;
+  --on-primary: #FFFFFF;
+  --tint-bg: #E6F0F6;
+  --tint-ink: #025684;
+  --hat: #5B9EC2;
+  --hat-edge: #0369A1;
+  --code-keyword: #7DD3FC;
+}
+
+:root[data-theme="dark"][data-accent="ocean"] {
+  --primary: #7DD3FC;
+  --primary-hover: #90DAFC;
+  --on-primary: #17262D;
+  --tint-bg: #2D3E49;
+  --tint-ink: #90DAFC;
+}
+
+:root[data-accent="lagoon"] {
+  --primary: #0F766E;
+  --primary-hover: #0D6861;
+  --on-primary: #FFFFFF;
+  --tint-bg: #E7F1F0;
+  --tint-ink: #0C615A;
+  --hat: #63A6A1;
+  --hat-edge: #0F766E;
+  --code-keyword: #5EEAD4;
+}
+
+:root[data-theme="dark"][data-accent="lagoon"] {
+  --primary: #5EEAD4;
+  --primary-hover: #76EDDA;
+  --on-primary: #112A26;
+  --tint-bg: #284242;
+  --tint-ink: #76EDDA;
+}
+
+:root[data-accent="fuchsia"] {
+  --primary: #A21CAF;
+  --primary-hover: #8F199A;
+  --on-primary: #FFFFFF;
+  --tint-bg: #F6E8F7;
+  --tint-ink: #851790;
+  --hat: #C36BCB;
+  --hat-edge: #A21CAF;
+  --code-keyword: #F0ABFC;
+}
+
+:root[data-theme="dark"][data-accent="fuchsia"] {
+  --primary: #F0ABFC;
+  --primary-hover: #F2B8FC;
+  --on-primary: #2B1F2D;
+  --tint-bg: #423749;
+  --tint-ink: #F2B8FC;
+}
+
+:root[data-accent="rose"] {
+  --primary: #BE123C;
+  --primary-hover: #A71035;
+  --on-primary: #FFFFFF;
+  --tint-bg: #F8E7EC;
+  --tint-ink: #9C0F31;
+  --hat: #D56580;
+  --hat-edge: #BE123C;
+  --code-keyword: #FDA4AF;
+}
+
+:root[data-theme="dark"][data-accent="rose"] {
+  --primary: #FDA4AF;
+  --primary-hover: #FDB2BB;
+  --on-primary: #2E1E20;
+  --tint-bg: #44353B;
+  --tint-ink: #FDB2BB;
+}
+
+:root[data-accent="mocha"] {
+  --primary: #8B5A2B;
+  --primary-hover: #7A4F26;
+  --on-primary: #FFFFFF;
+  --tint-bg: #F3EEEA;
+  --tint-ink: #724A23;
+  --hat: #B49475;
+  --hat-edge: #8B5A2B;
+  --code-keyword: #E7C9A9;
+}
+
+:root[data-theme="dark"][data-accent="mocha"] {
+  --primary: #E7C9A9;
+  --primary-hover: #EBD1B6;
+  --on-primary: #2A241E;
+  --tint-bg: #413C3A;
+  --tint-ink: #EBD1B6;
+}
+
+:root[data-accent="graphite"] {
+  --primary: #1F2937;
+  --primary-hover: #1B2430;
+  --on-primary: #FFFFFF;
+  --tint-bg: #E9EAEB;
+  --tint-ink: #19222D;
+  --hat: #9CA3AF;
+  --hat-edge: #374151;
+  --code-keyword: #E5E7EB;
+}
+
+:root[data-theme="dark"][data-accent="graphite"] {
+  --primary: #E5E7EB;
+  --primary-hover: #E9EBEE;
+  --on-primary: #292A2A;
+  --tint-bg: #404146;
+  --tint-ink: #E9EBEE;
+}

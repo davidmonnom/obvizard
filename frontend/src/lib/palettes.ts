@@ -1,7 +1,7 @@
 /**
  * The accent colours. Each one only drives the accent (buttons, selection, focus, links, progress
  * and the wizard's hat); severity colours never change. The CSS holds every token of each palette
- * (public/style.css, "Accent palettes"); here are only what Settings shows on its tiles.
+ * (styles/theme.css, "Accent palettes"). Settings uses these values for its tiles.
  */
 export const palettes = [
     {

@@ -1,0 +1,116 @@
+.cache-meter {
+  display: grid;
+  gap: 10px;
+  color: var(--text);
+}
+
+.cache-meter strong {
+  color: var(--ink);
+}
+
+.meter {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+  transition: width var(--slow);
+}
+
+/* Downloaded code: one table, a group row per repository. */
+.cache-table-wrap:empty {
+  display: none;
+}
+
+.cache-table {
+  width: 100%;
+  border-radius: var(--radius);
+  border-spacing: 0;
+  overflow: hidden;
+}
+
+.cache-table th,
+.cache-table td {
+  padding: 12px 20px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.cache-table thead th {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: var(--bg);
+  font: 600 12px/20px var(--font-sans);
+  color: var(--text-muted);
+}
+
+.cache-table tbody tr>* {
+  border-top: 1px solid var(--border);
+}
+
+.cache-group-row th {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font: 400 12px/20px var(--font-sans);
+  color: var(--text-muted);
+}
+
+.cache-group-row strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cache-name {
+  min-width: 0;
+}
+
+.cache-name strong {
+  display: block;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.cache-refs {
+  display: flex;
+  gap: 8px;
+  font: 400 12px/20px var(--font-chip);
+  color: var(--text-muted);
+}
+
+.cache-refs a {
+  color: inherit;
+}
+
+.cache-table .cache-number {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.cache-table .cache-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.cache-actions>*+* {
+  margin-left: 12px;
+}
+
+.cache-undo {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.cache-undo:empty {
+  display: none;
+}

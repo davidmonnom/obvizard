@@ -1,0 +1,196 @@
+/* ---------- Buttons: pills ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control);
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: 500 14px/1 var(--font-sans);
+  white-space: nowrap;
+  background: none;
+  transition: background-color var(--fast), border-color var(--fast), color var(--fast);
+}
+
+.button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.button.secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.button.secondary:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.button.ghost {
+  color: var(--text-muted);
+}
+
+.button.ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.button.danger {
+  background: var(--fix);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .button.danger {
+  color: var(--on-primary);
+}
+
+.button.small {
+  height: var(--control-small);
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.button svg {
+  flex: none;
+}
+
+.text-button {
+  height: var(--control-small);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--link);
+  font: 500 14px/1 var(--font-sans);
+}
+
+.text-button:hover {
+  background: var(--surface-soft);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  color: var(--link-hover);
+}
+
+.icon-button {
+  width: var(--control);
+  height: var(--control);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.icon-button:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+
+.effort-select {
+  height: var(--control);
+  padding: 0 34px 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%236B5E86' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
+  font: 500 14px/1 var(--font-sans);
+  color: var(--ink);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* ---------- Badges ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--unchecked-line);
+  border-radius: var(--radius-pill);
+  background: var(--unchecked-bg);
+  color: var(--unchecked);
+  font: 500 12px/20px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill[data-tone="high"] {
+  border-color: var(--fix-line);
+  background: var(--fix-bg);
+  color: var(--fix);
+}
+
+.pill[data-tone="med"] {
+  border-color: var(--look-line);
+  background: var(--look-bg);
+  color: var(--look);
+}
+
+.pill[data-tone="ok"],
+.pill[data-tone="low"],
+.pill[data-tone="note"] {
+  border-color: var(--clear-line);
+  background: var(--clear-bg);
+  color: var(--clear);
+}
+
+.pill[data-tone="soft"] {
+  border-color: transparent;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.pill[data-tone="pinned"] {
+  border-color: transparent;
+  background: var(--text-muted);
+  color: var(--surface);
+}
+
+.pill[data-tone="run"] {
+  border-color: transparent;
+  background: var(--surface-soft);
+  color: var(--primary);
+}
+
+.pill[data-tone="run"]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: .35;
+  }
+}
