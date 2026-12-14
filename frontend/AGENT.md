@@ -15,7 +15,7 @@ Run `wails3 dev` from the repository root to generate the native bindings and st
 | Shared logic, formatting, hooks and library adapters | [lib/](src/lib) |
 | Repository-specific behavior | [addons/](src/addons) |
 | Themes and styles by UI area | [styles/](styles), loaded in the order defined in [index.css](styles/index.css) |
-| Fonts and wizard artwork | [public/](public) |
+| Fonts and third-party licences | [public/](public) |
 
 Go owns running checks and SQLite persistence. [ReviewQueue](src/lib/reviews.ts) tracks native events by job ID and generation. React subscribes when the view mounts and disconnects on cleanup. TanStack Query manages native reads and mutations. Each approval dialog uses a fresh preview and cancels outstanding work when closed.
 

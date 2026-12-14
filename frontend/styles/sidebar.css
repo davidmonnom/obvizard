@@ -10,6 +10,8 @@
   overflow: hidden;
   background: var(--sidebar);
   user-select: none;
+  /* A size container, so its footer adapts while it is being dragged. */
+  container: sidebar / inline-size;
 }
 
 /* Soften the desktop colours without hiding the native blur. */
@@ -22,11 +24,6 @@
 :root[data-platform="mac"][data-fullscreen] .sidebar {
   background-color: color-mix(in srgb, var(--sidebar) 38%, transparent);
   background-image: linear-gradient(rgb(255 255 255 / 6%), transparent 120px);
-}
-
-/* The sidebar is a size container, so its footer adapts while it is being dragged. */
-.sidebar {
-  container: sidebar / inline-size;
 }
 
 /* The band under the window buttons: the logo starts 4px below its end (56px from the top). */

@@ -25,9 +25,10 @@ jobs:
               raise SystemExit("Expected a stable version in build/config.yml")
           if os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF_NAME"] != "v" + version:
               raise SystemExit(f"Tag must match v{version} in build/config.yml")
-          plist = plistlib.loads(pathlib.Path("build/darwin/Info.plist").read_bytes(), fmt=plistlib.FMT_XML)
-          if any(plist[k] != version for k in ("CFBundleVersion", "CFBundleShortVersionString")):
-              raise SystemExit("Update the bundle versions in build/darwin/Info.plist")
+          for path in ("build/darwin/Info.plist", "build/darwin/Info.dev.plist"):
+              plist = plistlib.loads(pathlib.Path(path).read_bytes(), fmt=plistlib.FMT_XML)
+              if any(plist[k] != version for k in ("CFBundleVersion", "CFBundleShortVersionString")):
+                  raise SystemExit(f"Update the bundle versions in {path}")
           PY
 
   macos:

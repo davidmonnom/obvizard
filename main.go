@@ -88,7 +88,7 @@ func main() {
 	moveFormerData()
 	options := application.WebviewWindowOptions{
 		Title:     "Obvizard",
-		Width:     1320,
+		Width:     1520,
 		Height:    850,
 		MinWidth:  800,
 		MinHeight: 600,

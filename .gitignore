@@ -45,7 +45,3 @@ node_modules/
 # Generated platform assets only. The build directory contains source files.
 /build/darwin/Assets.car
 /build/darwin/icons.icns
-/build/linux/obvizard.desktop
-/build/linux/appimage/build/
-/build/linux/appimage/obvizard
-/build/linux/appimage/obvizard.png

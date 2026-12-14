@@ -8,7 +8,6 @@ Set the same version (e.g. `0.2.0`) in these files.
 | --- | --- |
 | `build/config.yml` | `info.version` |
 | `build/darwin/Info.plist` and `build/darwin/Info.dev.plist` | `CFBundleVersion`, `CFBundleShortVersionString` |
-| `build/linux/nfpm/nfpm.yaml` | `version` |
 
 ## 2. Publish on GitHub
 

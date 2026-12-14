@@ -431,7 +431,7 @@ input[readonly] {
   width: 18px;
   height: 18px;
   border-radius: var(--radius-pill);
-  background: #FFFFFF;
+  background: var(--switch-knob);
   box-shadow: inset 0 0 0 1px var(--border);
   transition: transform var(--fast);
 }

@@ -31,9 +31,6 @@
 
 #usage-value {
   flex: none;
-}
-
-#usage-value {
   font: 600 12px/20px var(--font-sans);
   color: var(--ink);
 }

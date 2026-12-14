@@ -258,10 +258,13 @@
   background: var(--surface-soft);
 }
 
+/* The check's actions, small, and clickable inside the band that moves the window. */
 .toolbar-actions {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  --wails-draggable: no-drag;
 }
 
 .toolbar-link {
@@ -288,12 +291,6 @@
   height: 20px;
   margin: 0 4px;
   background: var(--border);
-}
-
-/* The check's actions, small, and clickable inside the band that moves the window. */
-.toolbar-actions {
-  flex: none;
-  --wails-draggable: no-drag;
 }
 
 .toolbar-actions .check-button {

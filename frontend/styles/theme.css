@@ -33,6 +33,8 @@
   --primary: #956400;
   --primary-hover: #7D5400;
   --on-primary: #FFFFFF;
+  --on-fix: #FFFFFF;        /* text on a danger button; dark mode uses --on-primary */
+  --switch-knob: #FFFFFF;   /* the knob of a switch, in both modes */
   --tint-bg: #FFF5D6;
   /* a tinted fill, under --tint-ink */
   --tint-ink: #745000;
@@ -66,7 +68,6 @@
   --gold: #FFD66B;
   --gold-soft: #FFF7DC;
   --coral: #FF8A7A;
-  --coral-soft: #FFEDE9;
   --code-bg: #16171D;
   --code-text: #E6E7EB;
   --look-icon: #B45309;
@@ -162,7 +163,6 @@
   --sparkle-opacity: .7;
   --track: #2A2C33;
   --gold-soft: #1D1B23;
-  --coral-soft: #1D1B23;
   --code-bg: #0D0E10;
   --toast-bg: #2A2C33;
   --toast-action-bg: #383A42;

@@ -49,7 +49,7 @@
 
 .button.danger {
   background: var(--fix);
-  color: #fff;
+  color: var(--on-fix);
 }
 
 :root[data-theme="dark"] .button.danger {

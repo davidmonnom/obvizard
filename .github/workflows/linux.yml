@@ -43,12 +43,20 @@ jobs:
           npm run check
           npm test
           npm run build
-      - name: Test Go and build
+      - name: Test Go and verify the production toolchain
         run: |
           go mod verify
           go vet ./...
           go test -race ./...
           go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/obvizard .
+          expected=$(awk '$1 == "go" {print "go" $2}' go.mod)
+          actual=$(go version -m bin/obvizard | awk 'NR == 1 {print $NF}')
+          test "$actual" = "$expected"
+      - name: Check for known vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck -tags=production .
+          govulncheck -tags=production ./...
       - name: Check that the read-only sandbox works on this kernel
         env:
           OBVIZARD_REQUIRE_SANDBOX: '1'
