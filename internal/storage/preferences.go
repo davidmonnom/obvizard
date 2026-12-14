@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"obvizard/internal/review"
+	"obvizard/internal/agent"
 )
 
 // preferencePrefix starts the name of every preference.
@@ -44,7 +44,7 @@ func ValidPreference(name, value string) error {
 	case PreferenceAccent:
 		ok = accents[value]
 	case PreferenceEffort:
-		ok = review.ValidEffort(value)
+		ok = agent.ValidEffort(value)
 	case PreferenceWorkspace, PreferenceClaudeUsage:
 		ok = json.Valid([]byte(value))
 	case PreferenceSidebarWidth:

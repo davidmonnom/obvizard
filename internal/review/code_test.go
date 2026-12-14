@@ -139,3 +139,14 @@ func TestReadingNoteFollowsTheTools(t *testing.T) {
 		t.Errorf("with tools: %q", note)
 	}
 }
+
+func TestEffortLevelsAreTheAssistants(t *testing.T) {
+	for _, effort := range []Effort{EffortLow, EffortMedium, EffortHigh} {
+		if !agent.ValidEffort(string(effort)) {
+			t.Errorf("%s is not an effort the assistants accept", effort)
+		}
+	}
+	if ValidEffort("max") {
+		t.Error("max was accepted")
+	}
+}

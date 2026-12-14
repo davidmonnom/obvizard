@@ -8,8 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"obvizard/internal/addon"
-	"obvizard/internal/addon/odoo"
+	"obvizard/internal/addon/all"
 	"obvizard/internal/agent"
 	"obvizard/internal/claude"
 	"obvizard/internal/codex"
@@ -29,9 +28,9 @@ const (
 	checkTimeout  = 2 * time.Hour
 )
 
-// addons are the repository families Obvizard knows about. The rest of the
-// code treats every repository the same way; add one here to adapt it.
-var addons = addon.Set{odoo.Addon{}}
+// addons are the repository families Obvizard knows about, listed in
+// internal/addon/all. The rest of the code treats every repository the same way.
+var addons = all.Addons()
 
 // ReviewApproval is specific to one check. It is never restored from a saved report.
 type ReviewApproval struct {

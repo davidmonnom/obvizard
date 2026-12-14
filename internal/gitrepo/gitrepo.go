@@ -6,7 +6,7 @@
 // configuration, hooks, credential helpers or file system monitor, and over
 // HTTPS only. The token, when there is one, is given to each fetch in the
 // environment and never written to disk. A worktree leaves out the files
-// that configure the assistants, like the archives do (snapshot.Reserved),
+// that configure the assistants, like the archives do (assistantfiles),
 // and checks symbolic links out as plain files holding their target.
 //
 // Clones are complete: the first check of a repository downloads its whole
@@ -27,7 +27,7 @@ import (
 	"strings"
 	"sync"
 
-	"obvizard/internal/snapshot"
+	"obvizard/internal/assistantfiles"
 )
 
 // keepPrefix holds a reference to each commit a check read, so Git never
@@ -40,10 +40,15 @@ const fetchedPrefix = "refs/obvizard/fetched/"
 // excluded are the sparse checkout patterns that leave the files configuring
 // the assistants out of a worktree. They match at any depth. Matching
 // follows core.ignoreCase, so the worktree is also swept afterwards.
-var excluded = []string{
-	"/*",
-	"!.claude/", "!.codex/", "!.agents/",
-	"!.mcp.json", "!CLAUDE.md", "!CLAUDE.local.md", "!AGENTS.md", "!AGENTS.override.md",
+func excluded() string {
+	patterns := []string{"/*"}
+	for _, folder := range assistantfiles.Folders {
+		patterns = append(patterns, "!"+folder+"/")
+	}
+	for _, file := range assistantfiles.Files {
+		patterns = append(patterns, "!"+file)
+	}
+	return strings.Join(patterns, "\n") + "\n"
 }
 
 var (
@@ -326,8 +331,7 @@ func (s *Store) checkout(ctx context.Context, repo, sha, folder string) error {
 	if err := os.MkdirAll(info, 0o700); err != nil {
 		return err
 	}
-	patterns := strings.Join(excluded, "\n") + "\n"
-	if err := os.WriteFile(filepath.Join(info, "sparse-checkout"), []byte(patterns), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(info, "sparse-checkout"), []byte(excluded()), 0o600); err != nil {
 		return err
 	}
 	if err := s.run(ctx, folder, "", nil, "read-tree", "-m", "-u", "HEAD"); err != nil {
@@ -353,7 +357,7 @@ func sweep(folder string) error {
 			}
 			return nil
 		}
-		if snapshot.Reserved(entry.Name()) {
+		if assistantfiles.Reserved(entry.Name()) {
 			reserved = append(reserved, path)
 			if entry.IsDir() {
 				return filepath.SkipDir

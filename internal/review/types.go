@@ -15,14 +15,9 @@ const (
 	EffortHigh   Effort = "high"
 )
 
-// ValidEffort reports whether s names an effort level.
-func ValidEffort(s string) bool {
-	switch Effort(s) {
-	case EffortLow, EffortMedium, EffortHigh:
-		return true
-	}
-	return false
-}
+// ValidEffort reports whether s names an effort level: one the assistants
+// accept.
+func ValidEffort(s string) bool { return agent.ValidEffort(s) }
 
 // Stage is a step of a check, reported with each progress message.
 type Stage string

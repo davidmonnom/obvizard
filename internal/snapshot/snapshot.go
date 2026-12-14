@@ -2,8 +2,8 @@
 // from the download cache when possible and from GitHub otherwise.
 //
 // Archives come from the network and are untrusted: extraction refuses path
-// traversal, links, and the configuration files Claude Code or Codex would
-// read (.git, .claude, .mcp.json, CLAUDE.md, .codex, .agents, AGENTS.md).
+// traversal, links, and the files that configure Claude Code or Codex
+// (assistantfiles.Reserved).
 package snapshot
 
 import (
@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"obvizard/internal/assistantfiles"
 	"obvizard/internal/sourcecache"
 )
 
@@ -193,21 +194,9 @@ func SafePath(raw string) (string, bool) {
 		return "", false
 	}
 	for component := range strings.SplitSeq(name, "/") {
-		if Reserved(component) {
+		if assistantfiles.Reserved(component) {
 			return "", false
 		}
 	}
 	return filepath.FromSlash(name), true
-}
-
-// Reserved reports whether a file or folder name, in any case, is Git's own
-// folder or one that configures Claude Code or Codex: an assistant would read
-// it as instructions or settings, so the code it reads never has one.
-func Reserved(name string) bool {
-	switch strings.ToLower(name) {
-	case ".git", ".claude", ".mcp.json", "claude.md", "claude.local.md",
-		".codex", ".agents", "agents.md", "agents.override.md":
-		return true
-	}
-	return false
 }

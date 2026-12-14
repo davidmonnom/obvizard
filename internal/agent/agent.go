@@ -21,6 +21,12 @@ const (
 	KindCodex  Kind = "codex"
 )
 
+// ValidEffort reports whether s is an effort the assistants accept: low,
+// medium or high.
+func ValidEffort(s string) bool {
+	return s == "low" || s == "medium" || s == "high"
+}
+
 // Task is one non-interactive run.
 type Task struct {
 	// Dir is the analysis folder the assistant reads from.
@@ -29,7 +35,7 @@ type Task struct {
 	PromptPath string
 	// Schema is the JSON schema the final answer must follow.
 	Schema []byte
-	// Effort is low, medium or high.
+	// Effort is low, medium or high (ValidEffort).
 	Effort string
 	// MaxTurns bounds the run, for assistants that support it.
 	MaxTurns int
