@@ -56,6 +56,9 @@ type Report struct {
 	CoverageGaps []string           `json:"coverageGaps,omitempty"`
 	Omissions    []Omission         `json:"omissions,omitempty"`
 	Instructions *InstructionSource `json:"instructions,omitempty"`
+	// Conversation names the conversation that wrote the report, to continue
+	// it. Reports saved before conversations were kept have none.
+	Conversation string `json:"conversation,omitempty"`
 }
 
 // Finding is a point the assistant raised, with a citation verified in the code.

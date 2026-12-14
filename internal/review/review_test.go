@@ -3,11 +3,13 @@ package review
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,7 +32,7 @@ func (r *recorder) Progress(stage Stage, message string) {
 func (r *recorder) Usage(usage agent.Usage) { r.usage = usage }
 
 func reviewer(gh *github.Client, command claude.Command) Reviewer {
-	return Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh}, Agent: claude.New(command)}
+	return Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh}, Agent: claude.New("claude", command)}
 }
 
 func TestReviewPairReadsBothHeadsAndChecksFindingAnchors(t *testing.T) {
@@ -122,7 +124,7 @@ JSON
 	t.Setenv("ANTHROPIC_API_KEY", "local-test-secret")
 	instructions := Instructions{Name: "agend.md", Content: []byte("Règle synthétique Obvizard.\nRéponds uniquement en français.\n")}
 	var calls int
-	command := func(ctx context.Context, args ...string) *exec.Cmd {
+	command := func(ctx context.Context, _ []string, args ...string) *exec.Cmd {
 		calls++
 		cmd := exec.CommandContext(ctx, fakeClaude, args...)
 		cmd.Env = claude.Environment()
@@ -133,8 +135,9 @@ JSON
 	if err != nil || len(preview.Pulls) != 2 || preview.ContextRepository != "" || preview.Pulls[0].HeadRepository != "acme-dev/app" {
 		t.Fatalf("unexpected preview: %+v %v", preview, err)
 	}
-	report, err := reviewer(gh, command).Run(context.Background(),
+	result, err := reviewer(gh, command).Run(context.Background(),
 		Request{Pulls: []github.PullRequest{app, plugins}, ApprovedPulls: preview.Pulls, Instructions: instructions, Effort: EffortMedium}, observer)
+	report := result.Report
 	events, usage := observer.events, observer.usage
 	if err != nil {
 		t.Fatal(err)
@@ -208,6 +211,17 @@ set -eu
 case "$*" in *'"repository":{"enum":["fluvy"],"type":"string"}'*) ;; *) exit 30;; esac
 input=$(/bin/cat)
 case "$input" in 'Snapshots are in fluvy/.'*) ;; *) exit 31;; esac
+# Like Claude Code, save the transcript of a kept conversation, in the
+# folder Obvizard prepared for it.
+session=""
+previous=""
+for arg in "$@"; do
+	[ "$previous" = "--session-id" ] && session="$arg"
+	previous="$arg"
+done
+if [ -n "$session" ]; then
+	for folder in "$CLAUDE_CONFIG_DIR"/projects/*/; do echo "{}" > "$folder$session.jsonl"; done
+fi
 /bin/cat <<'JSON'
 {"type":"result","structured_output":{"summary":"Checked.","complete":true,"coverageGaps":[],"findings":[{"pullRequest":"%s","repository":"fluvy","kind":"regression","severity":"high","path":"app.py","line":1,"evidence":"new","title":"Login","scenario":"Sign in","impact":"Fails"}]}}
 JSON
@@ -215,7 +229,7 @@ JSON
 	if err := os.WriteFile(fakeClaude, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	command := func(ctx context.Context, args ...string) *exec.Cmd {
+	command := func(ctx context.Context, _ []string, args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, fakeClaude, args...)
 		cmd.Env = claude.Environment()
 		return cmd
@@ -224,15 +238,102 @@ JSON
 	if err != nil || preview.ContextRepository != "" {
 		t.Fatalf("unexpected preview: %+v %v", preview, err)
 	}
-	report, err := reviewer(gh, command).Run(context.Background(), Request{
+	result, err := reviewer(gh, command).Run(context.Background(), Request{
 		Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, Instructions: Instructions{Name: "rules.md", Content: []byte("Check carefully.\n")}, Effort: EffortMedium,
 	}, &recorder{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	report := result.Report
 	if len(report.Sources) != 1 || report.Sources[0].Repository != "fluvy" || report.Sources[0].Branch != "main" ||
 		len(report.Findings) != 1 || !report.Findings[0].InDiff {
 		t.Fatalf("unexpected report: %+v", report)
+	}
+	if result.Session.ID != "" {
+		t.Fatalf("a temporary check kept its conversation: %+v", result.Session)
+	}
+
+	// A kept check reads the code in its own folder, keeps its conversation
+	// there, and leaves only the small files behind.
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	kept := filepath.Join(t.TempDir(), "sessions", "c1")
+	result, err = reviewer(gh, command).Run(context.Background(), Request{
+		Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, Instructions: Instructions{Name: "rules.md", Content: []byte("Check carefully.\n")}, Effort: EffortMedium,
+		Dir: kept,
+	}, &recorder{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Session.ID == "" {
+		t.Fatal("a kept check lost its conversation")
+	}
+	if want := []Snapshot{{Folder: "fluvy", Remote: "acme/fluvy", Repository: "acme/fluvy", SHA: sha, Branch: "fix-login", PullURL: pr.URL(), Title: "Fix login"}}; !slices.Equal(result.Session.Snapshots, want) {
+		t.Fatalf("snapshots = %+v", result.Session.Snapshots)
+	}
+	if _, err := os.Stat(filepath.Join(kept, "fluvy")); !os.IsNotExist(err) {
+		t.Fatalf("the code stayed after the check: %v", err)
+	}
+	for _, name := range []string{"fluvy.diff", "review-prompt.md"} {
+		if _, err := os.Stat(filepath.Join(kept, name)); err != nil {
+			t.Fatalf("%s was not kept: %v", name, err)
+		}
+	}
+
+	if err := Restore(t.Context(), snapshot.Writer{Source: gh}, kept, result.Session.Snapshots, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(kept, "fluvy", "app.py")); err != nil || string(data) != "new\n" {
+		t.Fatalf("restored code = %q, %v", data, err)
+	}
+	chatPrompt, err := WriteChatPrompt(kept)
+	if data, _ := os.ReadFile(chatPrompt); err != nil || !strings.Contains(string(data), "Never answer in JSON") || !strings.Contains(string(data), "Check carefully.") {
+		t.Fatalf("chat prompt = %q, %v", data, err)
+	}
+	if err := Prune(kept, result.Session.Snapshots); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(kept, "fluvy")); !os.IsNotExist(err) {
+		t.Fatalf("the code stayed after pruning: %v", err)
+	}
+
+	// A check that fails leaves nothing behind.
+	failed := filepath.Join(t.TempDir(), "failed")
+	if _, err := reviewer(gh, func(ctx context.Context, _ []string, args ...string) *exec.Cmd {
+		return exec.CommandContext(ctx, "/usr/bin/false")
+	}).Run(context.Background(), Request{
+		Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, Instructions: Instructions{Name: "rules.md"}, Effort: EffortMedium, Dir: failed,
+	}, &recorder{}); err == nil {
+		t.Fatal("the failing check succeeded")
+	}
+	if _, err := os.Stat(failed); !os.IsNotExist(err) {
+		t.Fatalf("a failed check left its folder: %v", err)
+	}
+}
+
+func TestRestoreRefusesFoldersOutsideTheCheck(t *testing.T) {
+	dir := t.TempDir()
+	for _, folder := range []string{"", "..", "../x", "a/b", "/etc"} {
+		if err := Restore(t.Context(), snapshot.Writer{}, dir, []Snapshot{{Folder: folder}}, func(string) {}); err == nil {
+			t.Errorf("folder %q was accepted", folder)
+		}
+	}
+	if err := Restore(t.Context(), snapshot.Writer{}, filepath.Join(dir, "gone"), nil, func(string) {}); err == nil {
+		t.Error("a missing check folder was accepted")
+	}
+}
+
+func TestSeedMessageCarriesTheReportAndTheConversation(t *testing.T) {
+	message, err := SeedMessage(json.RawMessage(`{"summary": "Checked."}`), []Exchange{{Role: "user", Text: "Why?"}, {Role: "assistant", Text: "Because."}}, "And now?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`{"summary":"Checked."}`, `[{"role":"user","text":"Why?"},{"role":"assistant","text":"Because."}]`} {
+		if !strings.Contains(message, want) {
+			t.Errorf("missing %s in %q", want, message)
+		}
+	}
+	if !strings.HasSuffix(message, "\nAnd now?") {
+		t.Fatalf("the new message isn't last: %q", message)
 	}
 }
 

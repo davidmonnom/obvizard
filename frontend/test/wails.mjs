@@ -1,6 +1,7 @@
 // The tests replace only native IPC. Keep the generated enums and event names.
-export { JobStatus } from "../bindings/obvizard/internal/app/models.ts";
+export { ChatStatus, JobStatus } from "../bindings/obvizard/internal/app/models.ts";
 export const WorkspaceService = {};
+export const ChatService = {};
 export const ReviewService = {};
 export const StorageService = {};
 export const Browser = {};

@@ -2,7 +2,8 @@
 //
 // Every process starts inside the read-only sandbox (internal/sandbox), which
 // denies all file writes, gets a minimal environment without GitHub or
-// Anthropic credentials, and may only use the Read, Glob and Grep tools.
+// Anthropic credentials, and may only use the Read, Glob and Grep tools. A
+// conversation that is kept may only write its own transcript folder.
 package claude
 
 import (
@@ -22,15 +23,16 @@ import (
 // ErrSandbox reports that the read-only sandbox can't be used.
 var ErrSandbox = sandbox.ErrUnavailable
 
-// Command builds a Claude Code process with the given arguments.
-type Command func(ctx context.Context, args ...string) *exec.Cmd
+// Command builds a Claude Code process with the given arguments. The process
+// may change what is inside the writable folders, and nothing else.
+type Command func(ctx context.Context, writable []string, args ...string) *exec.Cmd
 
 // Sandboxed returns a Command that runs binary inside the read-only sandbox.
 // The sandbox applies to Claude Code and every process it starts: the caller
 // prepares inputs outside it and reads results from stdout.
 func Sandboxed(binary string) Command {
-	return func(ctx context.Context, args ...string) *exec.Cmd {
-		cmd := sandbox.Command(ctx, binary, args...)
+	return func(ctx context.Context, writable []string, args ...string) *exec.Cmd {
+		cmd := sandbox.CommandWritable(ctx, writable, binary, args...)
 		cmd.Env = Environment()
 		return cmd
 	}
@@ -74,7 +76,7 @@ func defaultExecutable() string {
 func Version(ctx context.Context, claude Command) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	output, err := claude(ctx, "--version").CombinedOutput()
+	output, err := claude(ctx, nil, "--version").CombinedOutput()
 	if errors.Is(err, ErrSandbox) || (err != nil && sandbox.Failed(string(output))) {
 		return "", ErrSandbox
 	}
@@ -86,11 +88,13 @@ func Version(ctx context.Context, claude Command) (string, error) {
 
 // Claude is Claude Code as an assistant.
 type Claude struct {
+	binary  string
 	command Command
 }
 
-// New runs Claude Code through command, usually Sandboxed.
-func New(command Command) Claude { return Claude{command: command} }
+// New runs the Claude Code executable at binary through command, usually
+// Sandboxed(binary).
+func New(binary string, command Command) Claude { return Claude{binary: binary, command: command} }
 
 // Name implements agent.Agent.
 func (Claude) Name() string { return "Claude Code" }
@@ -99,7 +103,7 @@ func (Claude) Name() string { return "Claude Code" }
 func (c Claude) CheckLogin(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if output, err := c.command(ctx, "auth", "status").CombinedOutput(); err != nil {
+	if output, err := c.command(ctx, nil, "auth", "status").CombinedOutput(); err != nil {
 		if errors.Is(err, ErrSandbox) || sandbox.Failed(string(output)) {
 			return ErrSandbox
 		}

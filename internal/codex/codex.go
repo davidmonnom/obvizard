@@ -4,8 +4,8 @@
 // own sandbox (Seatbelt on macOS, its Linux sandbox elsewhere) in read-only
 // mode, which also blocks the network. The run ignores the user's Codex configuration (plugins, MCP servers, notify
 // hooks), project rules and AGENTS.md files, turns off the tools that act
-// outside the sandbox, keeps no session, and gets a minimal environment
-// without GitHub or OpenAI tokens.
+// outside the sandbox, and gets a minimal environment without GitHub or
+// OpenAI tokens. Codex keeps the session of a review, so it can be continued.
 package codex
 
 import (

@@ -14,7 +14,6 @@ import (
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
 	"obvizard/internal/snapshot"
-	"obvizard/internal/sourcecache"
 )
 
 const (
@@ -37,6 +36,41 @@ type Request struct {
 	IncludeContext bool
 	Instructions   Instructions
 	Effort         Effort
+	// Dir, when set, is where the check is read, so its conversation can be
+	// continued there: it must not exist yet. The code itself is removed at
+	// the end and restored by Restore. Otherwise a temporary folder is used,
+	// and nothing is kept.
+	Dir string
+}
+
+// Result is a finished check: its report, and what is needed to continue the
+// conversation that wrote it.
+type Result struct {
+	Report  Report
+	Session Session
+}
+
+// Session is the assistant's conversation about a check, and the code it read.
+type Session struct {
+	// ID names the conversation for the assistant, or is "" when the
+	// assistant couldn't keep it.
+	ID string `json:"id"`
+	// Snapshots are the code folders of the analysis folder.
+	Snapshots []Snapshot `json:"snapshots"`
+}
+
+// Snapshot is a repository the assistant read, at one commit.
+type Snapshot struct {
+	// Folder is its name in the analysis folder.
+	Folder string `json:"folder"`
+	// Remote is where its code was downloaded from, and Repository the
+	// repository it belongs to, which also serves it if Remote is gone.
+	Remote     string `json:"remote"`
+	Repository string `json:"repository"`
+	SHA        string `json:"sha"`
+	Branch     string `json:"branch,omitempty"`
+	PullURL    string `json:"pullUrl,omitempty"`
+	Title      string `json:"title,omitempty"`
 }
 
 // MaxPulls is the most pull requests one check reads together: each adds its
@@ -93,19 +127,22 @@ type run struct {
 	sources        []Source
 	commitMessages map[string]string
 	diffs          map[string]diff
+	// keep saves the conversation, to be continued in the same folder.
+	keep      bool
+	snapshots []Snapshot
 }
 
 // Run checks the pull requests and returns the verified report.
-func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Report, error) {
+func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Result, error) {
 	if err := ValidateScope(rv.Addons, req.Pulls, req.ApprovedPulls, req.IncludeContext); err != nil {
-		return Report{}, err
+		return Result{}, err
 	}
 	pulls := make([]prepared, 0, len(req.Pulls))
 	for i, pr := range req.Pulls {
 		observe.Progress(StageGitHub, fmt.Sprintf("Reading %s and its diff from GitHub", pr))
 		pull, err := rv.prepare(ctx, pr, req.ApprovedPulls[i])
 		if err != nil {
-			return Report{}, fmt.Errorf("%s: %w", pr, err)
+			return Result{}, fmt.Errorf("%s: %w", pr, err)
 		}
 		pulls = append(pulls, pull)
 		observe.Progress(StageGitHub, fmt.Sprintf("%s · branch %s · commit %.*s", pr, pull.metadata.Base.Ref, shortSHA, pull.metadata.Head.SHA))
@@ -115,29 +152,64 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Repo
 		targets[i] = addon.Pull{PR: pull.pr, BaseBranch: pull.metadata.Base.Ref}
 	}
 	if err := rv.Addons.CheckPulls(targets); err != nil {
-		return Report{}, err
+		return Result{}, err
 	}
 
-	dir, err := os.MkdirTemp("", analysisDirPrefix)
+	dir, err := analysisFolder(req.Dir)
 	if err != nil {
-		return Report{}, errors.New("Could not create the temporary analysis directory.")
+		return Result{}, err
 	}
-	defer os.RemoveAll(dir)
 	r := &run{
 		Reviewer: rv, dir: dir, observe: observe, instructions: req.Instructions, effort: req.Effort,
 		commitMessages: make(map[string]string, len(pulls)), diffs: make(map[string]diff, len(pulls)),
+		keep: req.Dir != "",
 	}
+	result, err := r.check(ctx, req, pulls)
+	// Only the small files stay with a kept conversation: the diffs and the
+	// prompts. The code takes space, and Restore brings it back.
+	if err != nil || !r.keep {
+		os.RemoveAll(dir)
+	} else {
+		Prune(dir, r.snapshots)
+	}
+	return result, err
+}
+
+// analysisFolder creates the folder the assistant reads: dir, or a temporary one.
+func analysisFolder(dir string) (string, error) {
+	if dir == "" {
+		dir, err := os.MkdirTemp("", analysisDirPrefix)
+		if err != nil {
+			return "", errors.New("Could not create the temporary analysis directory.")
+		}
+		return dir, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		return "", fmt.Errorf("Could not create the analysis directory: %w", err)
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return "", fmt.Errorf("Could not create the analysis directory: %w", err)
+	}
+	return dir, nil
+}
+
+// check writes the code of every pull request, then asks for the report.
+func (r *run) check(ctx context.Context, req Request, pulls []prepared) (Result, error) {
 	for _, pull := range pulls {
 		if err := r.addPull(ctx, pull); err != nil {
-			return Report{}, err
+			return Result{}, err
 		}
 	}
 	if req.IncludeContext {
-		if err := r.addContextRepository(ctx, rv.Addons.ContextRepository(req.Pulls), pulls[0].metadata.Base.Ref); err != nil {
-			return Report{}, err
+		if err := r.addContextRepository(ctx, r.Addons.ContextRepository(req.Pulls), pulls[0].metadata.Base.Ref); err != nil {
+			return Result{}, err
 		}
 	}
-	return r.analyse(ctx)
+	report, session, err := r.analyse(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Report: report, Session: Session{ID: session, Snapshots: r.snapshots}}, nil
 }
 
 // prepare reads a pull request's metadata and diff, then reads the metadata
@@ -185,15 +257,15 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 	if remote == "" {
 		remote = base.Repo.FullName
 	}
-	label := sourcecache.Label{Repository: base.Repo.FullName, Branch: head.Ref, PullURL: pr.URL(), Title: pull.metadata.Title}
 	destination := filepath.Join(r.dir, pr.Repo)
-	err := r.Snapshots.Write(ctx, remote, head.SHA, destination, label, report)
-	if errors.Is(err, github.ErrUnavailable) && !strings.EqualFold(remote, base.Repo.FullName) {
-		err = r.Snapshots.Write(ctx, base.Repo.FullName, head.SHA, destination, label, report)
+	snapshot := Snapshot{
+		Folder: pr.Repo, Remote: remote, Repository: base.Repo.FullName, SHA: head.SHA,
+		Branch: head.Ref, PullURL: pr.URL(), Title: pull.metadata.Title,
 	}
-	if err != nil {
+	if err := writeSnapshot(ctx, r.Snapshots, snapshot, destination, report); err != nil {
 		return fmt.Errorf("%s sources at commit %.*s: %w", pr.Repo, shortSHA, head.SHA, err)
 	}
+	r.snapshots = append(r.snapshots, snapshot)
 	if err := os.WriteFile(filepath.Join(r.dir, pr.Repo+diffFileExtension), pull.diff, 0o400); err != nil {
 		return err
 	}
@@ -217,10 +289,11 @@ func (r *run) addContextRepository(ctx context.Context, fullName, branch string)
 	if err != nil {
 		return fmt.Errorf("Branch %s in context repository %s: %w", branch, repo, err)
 	}
-	label := sourcecache.Label{Repository: fullName, Branch: branch}
-	if err := r.Snapshots.Write(ctx, fullName, sha, filepath.Join(r.dir, repo), label, report); err != nil {
+	snapshot := Snapshot{Folder: repo, Remote: fullName, Repository: fullName, SHA: sha, Branch: branch}
+	if err := writeSnapshot(ctx, r.Snapshots, snapshot, filepath.Join(r.dir, repo), report); err != nil {
 		return fmt.Errorf("Sources for context repository %s: %w", repo, err)
 	}
+	r.snapshots = append(r.snapshots, snapshot)
 	r.sources = append(r.sources, Source{Repository: repo, SHA: sha, Branch: branch})
 	report(fmt.Sprintf("Sources are ready at commit %.*s", shortSHA, sha))
 	return nil
@@ -265,37 +338,38 @@ type answer struct {
 }
 
 // analyse asks the assistant for findings, then keeps only those it can verify.
-func (r *run) analyse(ctx context.Context) (Report, error) {
+func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	manifest, err := json.Marshal(struct {
 		Sources        []Source          `json:"sources"`
 		CommitMessages map[string]string `json:"headCommitMessagesByPR"`
 	}{r.sources, r.commitMessages})
 	if err != nil {
-		return Report{}, err
+		return Report{}, "", err
 	}
 	promptPath, err := writePrompt(r.dir, reviewPromptName, reviewRules, r.instructions, outputLanguage)
 	if err != nil {
-		return Report{}, err
+		return Report{}, "", err
 	}
 	schema, err := withRepositories(reviewSchema, reviewRepositoryPath, r.sources)
 	if err != nil {
-		return Report{}, err
+		return Report{}, "", err
 	}
 	instructions := r.instructions.Source()
 	r.observe.Progress(StageClaude, fmt.Sprintf("Starting %s in read-only mode · Effort %s", r.Agent.Name(), r.effort))
 	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
-	output, err := r.Agent.Run(ctx, agent.Task{
+	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input: snapshotFolders(r.sources) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
+		Input:   snapshotFolders(r.sources) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
+		Persist: r.keep,
 	}, r.observer(StageClaude))
 	if err != nil {
-		return Report{}, err
+		return Report{}, "", err
 	}
 
 	r.observe.Progress(StageReport, "Validating findings and source references")
 	var parsed answer
-	if json.Unmarshal(output, &parsed) != nil || parsed.Complete == nil || parsed.Findings == nil || strings.TrimSpace(parsed.Summary) == "" {
-		return Report{}, fmt.Errorf("%s did not return a structured report.", r.Agent.Name())
+	if json.Unmarshal(result.Output, &parsed) != nil || parsed.Complete == nil || parsed.Findings == nil || strings.TrimSpace(parsed.Summary) == "" {
+		return Report{}, "", fmt.Errorf("%s did not return a structured report.", r.Agent.Name())
 	}
 	report := Report{
 		Language: reportLanguage, Agent: r.Agent.Name(), Summary: parsed.Summary, Complete: *parsed.Complete,
@@ -316,7 +390,7 @@ func (r *run) analyse(ctx context.Context) (Report, error) {
 			report.Findings = append(report.Findings, finding)
 		}
 	}
-	return report, nil
+	return report, result.Session, nil
 }
 
 // verify checks every citation, gives the assistant one chance to correct the ones

@@ -67,6 +67,7 @@ type jobEntry struct {
 type jobs struct {
 	mu       sync.Mutex
 	entries  map[string]*jobEntry
+	chats    int
 	updating bool
 }
 
@@ -180,12 +181,16 @@ func (j *jobs) list() []ReviewJob {
 	return list
 }
 
-func (j *jobs) forget(jobID string) {
+// forget lets go of an ended check, and returns it.
+func (j *jobs) forget(jobID string) (ReviewJob, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if entry, ok := j.entries[jobID]; ok && entry.job.ended() {
-		delete(j.entries, jobID)
+	entry, ok := j.entries[jobID]
+	if !ok || !entry.job.ended() {
+		return ReviewJob{}, false
 	}
+	delete(j.entries, jobID)
+	return entry.job.copy(), true
 }
 
 // copy can leave the lock: the journal is cloned, and the report never
@@ -195,12 +200,30 @@ func (job ReviewJob) copy() ReviewJob {
 	return job
 }
 
-// Reserve the idle queue under the same lock as add, so a new review cannot
-// start between checking for work and handing the restart to Wails.
-func (j *jobs) beginUpdate() bool {
+// Count chats from registration through the final database write, including
+// time spent waiting for an assistant slot.
+func (j *jobs) beginChat() bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.updating {
+		return false
+	}
+	j.chats++
+	return true
+}
+
+func (j *jobs) endChat() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.chats--
+}
+
+// Reserve the idle queue under the same lock as add and beginChat, so no
+// new work can start before Wails takes over the restart.
+func (j *jobs) beginUpdate() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.updating || j.chats != 0 {
 		return false
 	}
 	for _, entry := range j.entries {

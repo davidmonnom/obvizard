@@ -33,3 +33,12 @@ func TestReadOnlyProbe(t *testing.T) {
 		t.Fatalf("sandbox probes left files behind: %v, %v", entries, err)
 	}
 }
+
+func TestProfileQuotesWritableFolders(t *testing.T) {
+	policy := profileWith([]string{`/tmp/a "b" \ c`})
+	quoted := `"/tmp/a \"b\" \\ c"`
+	want := profile + "(allow file-write* (subpath " + quoted + "))\n(deny file-write* (literal " + quoted + "))\n"
+	if policy != want {
+		t.Fatalf("profile = %q, want %q", policy, want)
+	}
+}

@@ -74,3 +74,67 @@ func TestHelperReportsAMissingProgram(t *testing.T) {
 		t.Fatalf("output = %q, %v", output, err)
 	}
 }
+
+func TestCommandWritableAllowsOnlyItsFolders(t *testing.T) {
+	requireSandbox(t)
+	parent := t.TempDir()
+	allowed := filepath.Join(parent, "allowed folder")
+	if err := os.Mkdir(allowed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	existing := filepath.Join(parent, "existing")
+	if err := os.WriteFile(existing, []byte("before"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(script string) ([]byte, error) {
+		return CommandWritable(context.Background(), []string{allowed}, "/bin/sh", "-c", script).CombinedOutput()
+	}
+
+	// A child process keeps the exception, as an assistant's own tools would.
+	inside := filepath.Join(allowed, "session.jsonl")
+	if output, err := run(`/bin/sh -c 'mkdir "$0/sub" && echo saved > "$0/session.jsonl" && mv "$0/session.jsonl" "$0/sub/s" && mv "$0/sub/s" "$0/session.jsonl"' "` + allowed + `"`); err != nil {
+		t.Fatalf("writing inside the writable folder = %q, %v", output, err)
+	}
+	if data, err := os.ReadFile(inside); err != nil || string(data) != "saved\n" {
+		t.Fatalf("the saved file = %q, %v", data, err)
+	}
+
+	for _, script := range []string{
+		"echo after > " + existing,
+		"touch '" + filepath.Join(parent, "created") + "'",
+		"mkdir '" + filepath.Join(parent, "folder") + "'",
+		"mv '" + inside + "' '" + filepath.Join(parent, "moved") + "'",
+		"rmdir '" + allowed + "/sub'; rm -r '" + allowed + "' && test ! -e '" + allowed + "'",
+	} {
+		if output, err := run(script); err == nil {
+			t.Errorf("%q succeeded in the sandbox: %q", script, output)
+		}
+	}
+	if data, err := os.ReadFile(existing); err != nil || string(data) != "before" {
+		t.Fatalf("the file outside changed: %q, %v", data, err)
+	}
+	if entries, _ := os.ReadDir(parent); len(entries) != 2 {
+		t.Fatalf("the sandbox changed the parent folder: %v", entries)
+	}
+}
+
+func TestCommandWritableRefusesUnsafeFolders(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, folder := range map[string]string{
+		"relative":          "relative/folder",
+		"missing":           filepath.Join(t.TempDir(), "missing"),
+		"file":              file,
+		"root":              "/",
+		"control character": t.TempDir() + "\n(allow default)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd := CommandWritable(context.Background(), []string{folder}, "/usr/bin/true")
+			if err := cmd.Run(); err == nil || cmd.Process != nil {
+				t.Fatalf("the command started with writable folder %q", folder)
+			}
+		})
+	}
+}

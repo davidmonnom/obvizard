@@ -176,7 +176,7 @@ func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error
 		return errors.New("Check for updates again before installing.")
 	}
 	if !s.jobs.beginUpdate() {
-		return errors.New("Finish or stop all checks before updating.")
+		return errors.New("Finish or stop all checks and chat replies before updating.")
 	}
 	if err := s.engine.DownloadAndInstall(ctx); err != nil {
 		s.jobs.cancelUpdate()

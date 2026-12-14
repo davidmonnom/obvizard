@@ -5,7 +5,7 @@ import { draftKey, restoreDrafts, type Draft } from "./lib/drafts";
 import { ReviewQueue } from "./lib/reviews";
 import { groupDrafts, matchesSearch } from "./lib/groups";
 
-export type Tab = "activity" | "details" | "findings";
+export type Tab = "activity" | "chat" | "details" | "findings";
 
 export function useChecks(saved: Review[], warn: (text: string) => void) {
     const [drafts, setDrafts] = useState(() => restoreDrafts(saved));

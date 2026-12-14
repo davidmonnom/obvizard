@@ -68,7 +68,9 @@ func (r *run) retryCitations(ctx context.Context, rejected []rejection) (map[int
 	if err != nil {
 		return nil, err
 	}
-	output, err := r.Agent.Run(ctx, agent.Task{
+	// The retry is a conversation of its own, which nobody continues: it is
+	// never kept.
+	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: citationMaxTurns,
 		Input: snapshotFolders(r.sources) + " Correct only these rejected citations:\n" + string(input),
 	}, r.observer(StageReport))
@@ -78,7 +80,7 @@ func (r *run) retryCitations(ctx context.Context, rejected []rejection) (map[int
 	var answer struct {
 		Corrections []correction `json:"corrections"`
 	}
-	if json.Unmarshal(output, &answer) != nil || answer.Corrections == nil {
+	if json.Unmarshal(result.Output, &answer) != nil || answer.Corrections == nil {
 		return nil, fmt.Errorf("%s did not return citation corrections.", r.Agent.Name())
 	}
 	corrections := make(map[int]correction, len(rejected))

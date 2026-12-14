@@ -3,9 +3,11 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -26,8 +28,29 @@ const failureMarker = "sandbox-exec:"
 // ErrUnavailable reports that the macOS sandbox can't be used.
 var ErrUnavailable = errors.New("The macOS sandbox is unavailable. Claude Code requires read-only execution.")
 
-func command(ctx context.Context, binary string, args []string) *exec.Cmd {
-	return verifiedCommand(ctx, profile, binary, args)
+func command(ctx context.Context, writable []string, binary string, args []string) *exec.Cmd {
+	return verifiedCommand(ctx, profileWith(writable), binary, args)
+}
+
+// profileWith is the read-only profile, plus write access inside each folder.
+// The later rule wins in sandbox-exec profiles, so the exceptions come last.
+// A subpath includes the folder itself: the last rule keeps it from being
+// removed or replaced, as Landlock does on Linux.
+func profileWith(writable []string) string {
+	var policy strings.Builder
+	policy.WriteString(profile)
+	for _, folder := range writable {
+		quoted := quoteProfileString(folder)
+		fmt.Fprintf(&policy, "(allow file-write* (subpath %s))\n(deny file-write* (literal %s))\n", quoted, quoted)
+	}
+	return policy.String()
+}
+
+// quoteProfileString writes s as a string literal of the profile language,
+// so a folder name can't end the string and add rules. writableFolders has
+// already refused control characters.
+func quoteProfileString(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
 func check() error {
