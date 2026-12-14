@@ -144,7 +144,7 @@ func TestCancelReviewStopsAWaitingCheck(t *testing.T) {
 	if err := service.StartReview(approvedRequest("b", agent.KindCodex)); err != nil {
 		t.Fatal(err)
 	}
-	if job := recorded.next(t); job.Status != JobQueued || job.Agent != "Codex" {
+	if job := recorded.next(t); job.Status != JobQueued || job.Agent != "Codex" || job.Effort != review.EffortLow {
 		t.Fatalf("first state = %+v", job)
 	}
 	if reply, err := service.CancelReview(t.Context(), "b"); err != nil || reply.Status != JobCancelled || reply.Ended == 0 {

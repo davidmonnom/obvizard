@@ -94,7 +94,7 @@ func (s *ReviewService) StartReview(request ReviewRequest) error {
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	if request.Effort == "" {
-		request.Effort = review.EffortHigh
+		request.Effort = review.EffortLow
 	}
 	job, err := s.jobs.add(ctx, s.saved.store, request, cancel)
 	if err != nil {

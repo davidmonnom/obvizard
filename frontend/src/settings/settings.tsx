@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { useApp } from "../app";
 import { assistantName, names, sharingReminder } from "../lib/assistant";
+import { effortName, levels } from "../lib/effort";
 import { type Mode, palettes } from "../lib/palettes";
 import { Icon } from "../ui/icon";
 import { Wizard } from "../ui/wizard";
@@ -68,7 +69,7 @@ function PathField({ field }: { field: Field }) {
 
 export function Settings() {
     const { settings, preferences } = useApp();
-    const { config, setAgent, missing, save, update } = preferences;
+    const { config, setAgent, effort, changeEffort, missing, save, update } = preferences;
 
     useEffect(() => {
         if (settings && missing) {
@@ -95,7 +96,7 @@ export function Settings() {
                     <section className="settings-card" aria-labelledby="engine-title">
                         <header>
                             <h2 id="engine-title">Assistant</h2>
-                            <p>Who reviews your pull requests.</p>
+                            <p>Choose who checks your pull requests and how thoroughly.</p>
                         </header>
                         <fieldset className="choice-group">
                             <legend>Choose one</legend>
@@ -117,6 +118,23 @@ export function Settings() {
                                     </span>
                                 </label>
                             ))}
+                        </fieldset>
+                        <fieldset className="settings-group">
+                            <legend>Effort</legend>
+                            <div className="segmented-control">
+                                {levels.map((level) => (
+                                    <label key={level} className="segment">
+                                        <input
+                                            type="radio"
+                                            name="effort"
+                                            value={level}
+                                            checked={effort === level}
+                                            onChange={() => changeEffort(level)}
+                                        />
+                                        <span>{effortName(level)}</span>
+                                    </label>
+                                ))}
+                            </div>
                         </fieldset>
                         <p className="gold-note" id="sharing-notice" aria-live="polite">
                             <Icon name="shield" />
@@ -186,11 +204,11 @@ function Appearance() {
                 <h2 id="appearance-title">Appearance</h2>
                 <p>Changes apply right away.</p>
             </header>
-            <fieldset className="appearance-group">
+            <fieldset className="settings-group">
                 <legend>Mode</legend>
-                <div className="mode-switch">
+                <div className="segmented-control mode-switch">
                     {modes.map(({ value, label, icon }) => (
-                        <label key={value} className="mode-option">
+                        <label key={value} className="segment">
                             <input
                                 type="radio"
                                 name="mode"
@@ -204,7 +222,7 @@ function Appearance() {
                     ))}
                 </div>
             </fieldset>
-            <fieldset className="appearance-group" aria-describedby="accent-note">
+            <fieldset className="settings-group" aria-describedby="accent-note">
                 <legend>Accent colour</legend>
                 <div className="accent-grid">
                     {palettes.map((palette) => (

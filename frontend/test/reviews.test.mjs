@@ -22,6 +22,7 @@ const { ReviewQueue } = await vite.ssrLoadModule("/src/lib/reviews.ts");
 const { addDraft, draftKey, restoreDrafts } = await vite.ssrLoadModule("/src/lib/drafts.ts");
 const { pairLabel, draftRepositories } = await vite.ssrLoadModule("/src/lib/pulls.ts");
 const { reportMarkdown } = await vite.ssrLoadModule("/src/lib/report.ts");
+const { initialEffort, effortName, levels } = await vite.ssrLoadModule("/src/lib/effort.ts");
 const { ReviewService, StorageService, Events } = await vite.ssrLoadModule("/test/wails.mjs");
 
 const draft = { primary: "https://github.com/acme/app/pull/42" };
@@ -37,6 +38,15 @@ const finding = {
     impact: "Effect",
     title: "Test",
 };
+
+test("effort defaults to Quick and respects the saved check level", () => {
+    assert.deepEqual(levels.map(effortName), ["Quick", "Standard", "Thorough"]);
+    assert.equal(initialEffort(undefined), "low");
+    assert.equal(initialEffort("unknown"), "low");
+    for (const level of levels) {
+        assert.equal(initialEffort(level), level);
+    }
+});
 
 test("a rejected citation stays visible alongside a medium finding in a paired review", () => {
     const md = reportMarkdown(

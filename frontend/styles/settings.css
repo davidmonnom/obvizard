@@ -208,8 +208,8 @@ input[readonly] {
   line-height: 20px;
 }
 
-/* Appearance: the mode as a segmented radio group, the accent as a grid of radio tiles. */
-.appearance-group {
+/* Native radio groups for effort, appearance mode and accent colour. */
+.settings-group {
   display: grid;
   gap: 12px;
   margin: 0;
@@ -218,14 +218,14 @@ input[readonly] {
   min-width: 0;
 }
 
-.appearance-group legend {
+.settings-group legend {
   margin-bottom: 12px;
   padding: 0;
   font-weight: 600;
   color: var(--ink);
 }
 
-.appearance-group input {
+.settings-group input {
   position: absolute;
   opacity: 0;
   width: 1px;
@@ -234,17 +234,20 @@ input[readonly] {
   pointer-events: none;
 }
 
-.mode-switch {
+.segmented-control {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
-  max-width: 420px;
   padding: 3px;
   border-radius: var(--radius);
   background: var(--surface-soft);
 }
 
-.mode-option {
+.mode-switch {
+  max-width: 420px;
+}
+
+.segment {
   position: relative;
   display: flex;
   align-items: center;
@@ -258,17 +261,17 @@ input[readonly] {
   transition: background var(--fast), color var(--fast);
 }
 
-.mode-option:hover {
+.segment:hover {
   color: var(--ink);
 }
 
-.mode-option:has(input:checked) {
+.segment:has(input:checked) {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
-.mode-option:has(input:focus-visible) {
+.segment:has(input:focus-visible) {
   box-shadow: var(--ring);
 }
 

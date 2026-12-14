@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Kind } from "../../bindings/obvizard/internal/agent";
-import { Effort } from "../../bindings/obvizard/internal/review";
 import { WorkspaceService, type WorkspaceConfig } from "../../bindings/obvizard/internal/app";
 import { type Assistant, isAssistant } from "../lib/assistant";
-import { isLevel, type Level } from "../lib/effort";
+import { initialEffort, type Level } from "../lib/effort";
 import {
     type Accent,
     defaultAccent,
@@ -61,10 +60,7 @@ export function usePreferences(
             }
         },
     });
-    const [effort, setEffort] = useState(() => {
-        const value = saved[Preference.effort];
-        return isLevel(value) ? value : Effort.EffortHigh;
-    });
+    const [effort, setEffort] = useState(() => initialEffort(saved[Preference.effort]));
 
     function changeEffort(level: Level) {
         setEffort(level);
