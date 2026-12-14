@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"obvizard/internal/app"
 	"obvizard/internal/formername"
+	"obvizard/internal/gitrepo"
 	"obvizard/internal/sandbox"
 	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
@@ -63,7 +65,7 @@ func main() {
 	}
 	cache := sourcecache.New(cacheRoot, sourcecache.DefaultLimit)
 	saved := app.NewStorageService(databasePath)
-	reviews := app.NewReviewService(cache, concurrentReviews, saved, sessionsRoot)
+	reviews := app.NewReviewService(cache, repositories(), concurrentReviews, saved, sessionsRoot)
 
 	obvizard := application.New(application.Options{
 		Name:        "Obvizard",
@@ -113,4 +115,20 @@ func moveFormerData() {
 	if err := formername.MoveData(config, cache); err != nil {
 		log.Printf("could not move the data saved under the former name: %v", err)
 	}
+}
+
+// repositories are the Git clones checks read their code from, or nil when
+// Git is missing: checks then download archives, without history.
+func repositories() *gitrepo.Store {
+	root, err := gitrepo.DefaultRoot()
+	if err != nil {
+		log.Print(err)
+		return nil
+	}
+	git, err := gitrepo.Find(context.Background())
+	if err != nil {
+		log.Print(err)
+		return nil
+	}
+	return gitrepo.New(root, git)
 }

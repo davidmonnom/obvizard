@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"obvizard/internal/github"
+	"obvizard/internal/gitrepo"
 	"obvizard/internal/snapshot"
 	"obvizard/internal/sourcecache"
 )
@@ -51,9 +52,9 @@ func snapshotFolder(dir string, s Snapshot) (string, error) {
 }
 
 // Restore brings back the code folders Prune removed, at the same commits, so
-// the assistant finds the files where it read them. Each folder is written
+// the assistant finds the files where it read them. Code writes each folder
 // under another name first, so a folder that exists is always complete.
-func Restore(ctx context.Context, writer snapshot.Writer, dir string, snapshots []Snapshot, progress func(string)) error {
+func Restore(ctx context.Context, code Code, dir string, snapshots []Snapshot, progress func(string)) error {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return errors.New("The code of this check is no longer on this computer.")
 	}
@@ -65,25 +66,17 @@ func Restore(ctx context.Context, writer snapshot.Writer, dir string, snapshots 
 		if _, err := os.Stat(folder); err == nil {
 			continue
 		}
-		partial := folder + restoringSuffix
-		if err := os.RemoveAll(partial); err != nil {
-			return err
-		}
 		report := func(message string) { progress(s.Folder + " · " + message) }
-		if err := writeSnapshot(ctx, writer, s, partial, report); err != nil {
-			os.RemoveAll(partial)
+		if err := code.Write(ctx, s, folder, report); err != nil {
 			return fmt.Errorf("%s sources at commit %.*s: %w", s.Folder, shortSHA, s.SHA, err)
-		}
-		if err := os.Rename(partial, folder); err != nil {
-			os.RemoveAll(partial)
-			return err
 		}
 	}
 	return nil
 }
 
 // Prune removes the code folders of an analysis folder, and any left half
-// restored. The diffs and prompts stay.
+// restored, with their worktree entries when they come from a Git clone. The
+// diffs and prompts stay.
 func Prune(dir string, snapshots []Snapshot) error {
 	var errs []error
 	for _, s := range snapshots {
@@ -92,7 +85,7 @@ func Prune(dir string, snapshots []Snapshot) error {
 			errs = append(errs, err)
 			continue
 		}
-		errs = append(errs, os.RemoveAll(folder), os.RemoveAll(folder+restoringSuffix))
+		errs = append(errs, gitrepo.Remove(folder), gitrepo.Remove(folder+restoringSuffix))
 	}
 	return errors.Join(errs...)
 }

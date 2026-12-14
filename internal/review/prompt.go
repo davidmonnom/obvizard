@@ -67,6 +67,27 @@ func snapshotFolders(sources []Source) string {
 	return "Snapshots are in " + strings.Join(folders, " and ") + "."
 }
 
+// historyNote says which snapshots are Git worktrees, for an assistant that
+// can run read-only commands: the base of a pull request is in the history,
+// so the old code needs no rebuilding from the diff.
+func historyNote(dir string, sources []Source) string {
+	var folders []string
+	for _, source := range sources {
+		if hasHistory(filepath.Join(dir, source.Repository)) {
+			folders = append(folders, source.Repository+"/")
+		}
+	}
+	if len(folders) == 0 {
+		return ""
+	}
+	subject := strings.Join(folders, " and ") + " are Git worktrees"
+	if len(folders) == 1 {
+		subject = folders[0] + " is a Git worktree"
+	}
+	return " " + subject + " at the head commit, with the baseSha of the pull request in the history." +
+		" If you can run commands, read-only Git commands such as git diff, git show <baseSha>:<path>, git log and git blame work there."
+}
+
 // writePrompt writes a read-only system prompt file into the analysis folder.
 func writePrompt(dir, name, rules string, instructions Instructions, suffix string) (string, error) {
 	path := filepath.Join(dir, name)

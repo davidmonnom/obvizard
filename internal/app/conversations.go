@@ -20,8 +20,8 @@ import (
 
 // conversationGrace protects the conversations of checks another Obvizard
 // process may still be running or saving: a check lasts at most
-// reviewTimeout, and its report is saved right after.
-const conversationGrace = time.Hour
+// checkTimeout, and its report is saved right after.
+const conversationGrace = checkTimeout + time.Hour
 
 // SessionsRoot is the folder that holds the analysis folder of every check
 // that can be continued.

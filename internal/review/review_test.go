@@ -32,7 +32,7 @@ func (r *recorder) Progress(stage Stage, message string) {
 func (r *recorder) Usage(usage agent.Usage) { r.usage = usage }
 
 func reviewer(gh *github.Client, command claude.Command) Reviewer {
-	return Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh}, Agent: claude.New("claude", command)}
+	return Reviewer{GitHub: gh, Code: Archives{Writer: snapshot.Writer{Source: gh}}, Agent: claude.New("claude", command)}
 }
 
 func TestReviewPairReadsBothHeadsAndChecksFindingAnchors(t *testing.T) {
@@ -267,7 +267,7 @@ JSON
 	if result.Session.ID == "" {
 		t.Fatal("a kept check lost its conversation")
 	}
-	if want := []Snapshot{{Folder: "fluvy", Remote: "acme/fluvy", Repository: "acme/fluvy", SHA: sha, Branch: "fix-login", PullURL: pr.URL(), Title: "Fix login"}}; !slices.Equal(result.Session.Snapshots, want) {
+	if want := []Snapshot{{Folder: "fluvy", Remote: "acme/fluvy", Repository: "acme/fluvy", SHA: sha, Branch: "fix-login", PullURL: pr.URL(), Title: "Fix login", BaseSHA: strings.Repeat("f", 40), BaseBranch: "main"}}; !slices.Equal(result.Session.Snapshots, want) {
 		t.Fatalf("snapshots = %+v", result.Session.Snapshots)
 	}
 	if _, err := os.Stat(filepath.Join(kept, "fluvy")); !os.IsNotExist(err) {
@@ -279,7 +279,7 @@ JSON
 		}
 	}
 
-	if err := Restore(t.Context(), snapshot.Writer{Source: gh}, kept, result.Session.Snapshots, func(string) {}); err != nil {
+	if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{Source: gh}}, kept, result.Session.Snapshots, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(filepath.Join(kept, "fluvy", "app.py")); err != nil || string(data) != "new\n" {
@@ -313,11 +313,11 @@ JSON
 func TestRestoreRefusesFoldersOutsideTheCheck(t *testing.T) {
 	dir := t.TempDir()
 	for _, folder := range []string{"", "..", "../x", "a/b", "/etc"} {
-		if err := Restore(t.Context(), snapshot.Writer{}, dir, []Snapshot{{Folder: folder}}, func(string) {}); err == nil {
+		if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{}}, dir, []Snapshot{{Folder: folder}}, func(string) {}); err == nil {
 			t.Errorf("folder %q was accepted", folder)
 		}
 	}
-	if err := Restore(t.Context(), snapshot.Writer{}, filepath.Join(dir, "gone"), nil, func(string) {}); err == nil {
+	if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{}}, filepath.Join(dir, "gone"), nil, func(string) {}); err == nil {
 		t.Error("a missing check folder was accepted")
 	}
 }

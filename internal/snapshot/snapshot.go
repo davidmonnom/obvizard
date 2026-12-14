@@ -192,12 +192,22 @@ func SafePath(raw string) (string, bool) {
 	if prefix == "" || prefix == "." || prefix == ".." || !filepath.IsLocal(name) || path.Clean(name) != name {
 		return "", false
 	}
-	for component := range strings.SplitSeq(strings.ToLower(name), "/") {
-		switch component {
-		case ".git", ".claude", ".mcp.json", "claude.md", "claude.local.md",
-			".codex", ".agents", "agents.md", "agents.override.md":
+	for component := range strings.SplitSeq(name, "/") {
+		if Reserved(component) {
 			return "", false
 		}
 	}
 	return filepath.FromSlash(name), true
+}
+
+// Reserved reports whether a file or folder name, in any case, is Git's own
+// folder or one that configures Claude Code or Codex: an assistant would read
+// it as instructions or settings, so the code it reads never has one.
+func Reserved(name string) bool {
+	switch strings.ToLower(name) {
+	case ".git", ".claude", ".mcp.json", "claude.md", "claude.local.md",
+		".codex", ".agents", "agents.md", "agents.override.md":
+		return true
+	}
+	return false
 }

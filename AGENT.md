@@ -15,6 +15,7 @@ Obvizard catches obvious mistakes before human review and provides a final doubl
 - Default to Quick. Limit checks to five PRs, one per repository, and two concurrent jobs.
 - Confirm provider, branches and shared data against fresh metadata. Extra context is opt-in. Stop if the approved commit changes.
 - Use read-only GitHub access. Run assistants in read-only sandboxes without tokens. Keep reports, preferences and caches local.
+- Read code from Git worktrees of Obvizard's own clones (`internal/gitrepo`), with the PR base in their history; fall back to archives when Git is missing or fails. Run Git without user or system config, hooks or credential helpers, and leave out the files that configure the assistants.
 - Verify citations against the snapshot. Allow one correction, then omit invalid findings. Disclose gaps in both UI and Markdown.
 - Keep the main session of a check so the Chat tab can resume it; keep the citation retry ephemeral. Claude Code may write only its transcript folder. Read each check in `<cache>/Obvizard/sessions/<conversation>/`, removing the code afterwards and restoring it at the same commits on demand.
 - When resume fails, start a session seeded with the report and the messages so far. Delete a conversation's folder, messages and Claude Code transcripts once no saved report refers to it.

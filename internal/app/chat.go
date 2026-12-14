@@ -16,7 +16,6 @@ import (
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
 	"obvizard/internal/review"
-	"obvizard/internal/snapshot"
 	"obvizard/internal/storage"
 	"obvizard/internal/terminal"
 )
@@ -447,10 +446,10 @@ func (s *ChatService) prepare(ctx context.Context, conversation storage.Conversa
 		return nil, "", "", errors.New("The code of this check can't be found again.")
 	}
 	dir := s.reviews.conversations.folder(conversation.ID)
-	gh := github.NewClient(github.Token(ctx), nil)
-	writer := snapshot.Writer{Source: gh, Cache: s.reviews.cache}
+	token := github.Token(ctx)
+	gh := github.NewClient(token, nil)
 	report := func(message string) { progress("Preparing the code · " + message) }
-	if err := review.Restore(ctx, writer, dir, snapshots, report); err != nil {
+	if err := review.Restore(ctx, s.reviews.code(gh, token), dir, snapshots, report); err != nil {
 		return nil, "", "", err
 	}
 	prompt, err := review.WriteChatPrompt(dir)

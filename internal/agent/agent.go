@@ -120,12 +120,21 @@ type UsageWindow struct {
 	Status   string   `json:"status,omitempty"`
 }
 
+// gitEnvironment lets an assistant read the history of a worktree with Git
+// in its read-only sandbox: commands such as git status don't try to refresh
+// the index, and the user's Git configuration, with its pager, aliases or
+// credential helpers, is left out.
+var gitEnvironment = []string{
+	"GIT_OPTIONAL_LOCKS=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+	"GIT_TERMINAL_PROMPT=0", "GIT_PAGER=cat",
+}
+
 // Environment is the minimal environment given to an assistant, plus the
 // extra variables it names. Tokens such as GH_TOKEN, GITHUB_TOKEN,
 // ANTHROPIC_API_KEY and OPENAI_API_KEY are deliberately left out: the
 // assistants use the session the user signed in with.
 func Environment(extra ...string) []string {
-	var env []string
+	env := append([]string(nil), gitEnvironment...)
 	for _, name := range append([]string{
 		"HOME", "PATH", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
 		"SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",

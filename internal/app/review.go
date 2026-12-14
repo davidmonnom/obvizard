@@ -14,13 +14,19 @@ import (
 	"obvizard/internal/claude"
 	"obvizard/internal/codex"
 	"obvizard/internal/github"
+	"obvizard/internal/gitrepo"
 	"obvizard/internal/review"
 	"obvizard/internal/snapshot"
 	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
 )
 
-const reviewTimeout = 15 * time.Minute
+// reviewTimeout bounds the assistant's work on a check. checkTimeout bounds
+// the whole check: the first one of a large repository clones it.
+const (
+	reviewTimeout = 15 * time.Minute
+	checkTimeout  = 2 * time.Hour
+)
 
 // addons are the repository families Obvizard knows about. The rest of the
 // code treats every repository the same way; add one here to adapt it.
@@ -49,10 +55,12 @@ type ReviewRequest struct {
 // to end, so reloading the page doesn't stop it: the page asks for the checks
 // with ReviewJobs and follows them again.
 type ReviewService struct {
-	saved  *StorageService
-	slots  chan struct{}
-	cache  *sourcecache.Cache
-	events emitter
+	saved *StorageService
+	slots chan struct{}
+	cache *sourcecache.Cache
+	// repositories are the Git clones checks read, or nil without Git.
+	repositories *gitrepo.Store
+	events       emitter
 	// ctx lives as long as the application: Wails cancels it at shutdown.
 	ctx  context.Context
 	jobs jobs
@@ -60,11 +68,12 @@ type ReviewService struct {
 	conversations *conversationKeeper
 }
 
-// NewReviewService runs up to concurrent checks at once, sharing cache. The
-// checks that can be continued keep their analysis folder in sessions.
-func NewReviewService(cache *sourcecache.Cache, concurrent int, saved *StorageService, sessions string) *ReviewService {
+// NewReviewService runs up to concurrent checks at once, sharing the Git
+// clones in repositories, or without them the archives in cache. The checks
+// that can be continued keep their analysis folder in sessions.
+func NewReviewService(cache *sourcecache.Cache, repositories *gitrepo.Store, concurrent int, saved *StorageService, sessions string) *ReviewService {
 	service := &ReviewService{
-		slots: make(chan struct{}, concurrent), cache: cache, saved: saved, ctx: context.Background(),
+		slots: make(chan struct{}, concurrent), cache: cache, repositories: repositories, saved: saved, ctx: context.Background(),
 		conversations: newConversationKeeper(sessions, saved),
 	}
 	// A saved report can replace the last one that referred to a conversation.
@@ -156,7 +165,7 @@ func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, 
 		return
 	}
 	s.emitState(job)
-	ctx, stop := context.WithTimeout(ctx, reviewTimeout)
+	ctx, stop := context.WithTimeout(ctx, checkTimeout)
 	defer stop()
 	report, err := s.run(ctx, request, pulls, progressEvents{ctx: ctx, events: s.events, jobID: request.JobID, journal: &s.jobs})
 	if ctx.Err() != nil {
@@ -182,7 +191,7 @@ func (s *ReviewService) emitState(job ReviewJob) {
 
 func stopped(ctx context.Context) error {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return errors.New("Analysis exceeded the 15-minute timeout.")
+		return errors.New("The check exceeded the 2-hour limit.")
 	}
 	return errors.New("Analysis canceled.")
 }
@@ -204,11 +213,12 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	if err := assistant.CheckLogin(ctx); err != nil {
 		return review.Report{}, err
 	}
-	gh := github.NewClient(github.Token(ctx), nil)
-	reviewer := review.Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: s.cache}, Agent: assistant, Addons: addons}
+	token := github.Token(ctx)
+	gh := github.NewClient(token, nil)
+	reviewer := review.Reviewer{GitHub: gh, Code: s.code(gh, token), Agent: assistant, Addons: addons}
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
-		Instructions: instructions, Effort: effort,
+		Instructions: instructions, Effort: effort, Timeout: reviewTimeout,
 	}
 	// The app context outlives a stopped check, which must still be cleaned up.
 	conversation, err := s.conversations.create(s.ctx, request.Workspace.Agent)
@@ -312,4 +322,14 @@ func (p progressEvents) Usage(usage agent.Usage) {
 	if p.ctx.Err() == nil && p.events != nil {
 		p.events.Emit(EventClaudeUsage, usage)
 	}
+}
+
+// code is where checks get their code: the Git clones, with history, or the
+// GitHub archives when Git is missing or fails.
+func (s *ReviewService) code(gh *github.Client, token string) review.Code {
+	archives := review.Archives{Writer: snapshot.Writer{Source: gh, Cache: s.cache}}
+	if s.repositories == nil {
+		return archives
+	}
+	return review.Fallback{Primary: review.Repositories{Store: s.repositories, Token: token}, Secondary: archives}
 }

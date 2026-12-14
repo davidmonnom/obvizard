@@ -30,7 +30,8 @@ var disabledFeatures = []string{
 // readOnlyRules are added before the task: Codex reads files through the
 // shell, where Claude Code has dedicated read tools.
 const readOnlyRules = `You are running in a read-only sandbox without network access.
-Inspect files only with read-only commands such as rg, grep, find, ls, cat, head, tail and sed -n.
+Inspect files only with read-only commands such as rg, grep, find, ls, cat, head, tail and sed -n,
+and read Git history with git log, git show, git diff, git blame and git grep.
 Never run project code, tests, scripts, package managers or build tools.
 
 `

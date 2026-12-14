@@ -95,7 +95,7 @@ func TestRepositoryScope(t *testing.T) {
 			previewing = false
 			a := &scopeAgent{}
 			cache := sourcecache.New(filepath.Join(t.TempDir(), "cache"), sourcecache.DefaultLimit)
-			rv := Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: cache}, Agent: a, Addons: testAddons}
+			rv := Reviewer{GitHub: gh, Code: Archives{Writer: snapshot.Writer{Source: gh, Cache: cache}}, Agent: a, Addons: testAddons}
 			result, err := rv.Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, IncludeContext: tc.optIn, Effort: EffortMedium}, &recorder{})
 			if err != nil {
 				t.Fatal(err)

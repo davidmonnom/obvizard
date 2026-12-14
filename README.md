@@ -79,3 +79,14 @@ tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
 3. **Explore the findings.** Use <kbd>A</kbd> and <kbd>Z</kbd> to move between findings. Select **Open on GitHub** to inspect the code.
 
 **What the AI sees.** When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider (Anthropic for Claude Code, OpenAI for Codex). Obvizard only reads from GitHub and saves reports locally.
+
+## ✦ How it works
+
+- **One clone per repository.** Obvizard keeps a full Git clone of each repository in its cache: `~/Library/Caches/Obvizard/repositories/<owner>/<repo>.git` on macOS, `~/.cache/Obvizard/repositories/` on Linux. Before each check, it fetches the head and base commits by SHA. If GitHub refuses them, it fetches `refs/pull/<n>/head` and the base branch instead. Every commit a check reads gets a reference, so Git keeps it and a conversation can restore it later.
+- **A worktree for each check.** The code is checked out as a detached worktree in the check's folder. It is prepared under a temporary name, then moved into place with `git worktree move`, so a folder that exists is always complete.
+- **Assistant settings left out.** A sparse checkout removes `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` and `.mcp.json`. A second pass removes variants that differ only in case, such as `Agents.MD`, which the patterns can miss. Symbolic links are checked out as plain text files.
+- **Isolated Git for Obvizard.** Obvizard runs Git without the system or global configuration, hooks or credential helpers, and over HTTPS only. The GitHub token goes only into the environment of each fetch and is never written to disk.
+- **Read-only Git for the assistant.** The assistant runs Git with `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and without your Git configuration. The read-only sandbox is unchanged.
+- **Archive fallback.** Without Git 2.32 or newer, or when a fetch fails, the check downloads an archive as before, without history, and says so in the Activity tab.
+- **History in the prompt.** The prompt says which folders are worktrees, and that `git diff`, `git show <baseSha>:<path>`, `git log` and `git blame` work there. Codex's rules allow these read-only Git commands.
+

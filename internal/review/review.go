@@ -13,7 +13,6 @@ import (
 	"obvizard/internal/addon"
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
-	"obvizard/internal/snapshot"
 )
 
 const (
@@ -36,6 +35,10 @@ type Request struct {
 	IncludeContext bool
 	Instructions   Instructions
 	Effort         Effort
+	// Timeout bounds the assistant's work once the code is ready, so that
+	// cloning a large repository for the first time doesn't count. Zero
+	// leaves only ctx to bound it.
+	Timeout time.Duration
 	// Dir, when set, is where the check is read, so its conversation can be
 	// continued there: it must not exist yet. The code itself is removed at
 	// the end and restored by Restore. Otherwise a temporary folder is used,
@@ -71,6 +74,17 @@ type Snapshot struct {
 	Branch     string `json:"branch,omitempty"`
 	PullURL    string `json:"pullUrl,omitempty"`
 	Title      string `json:"title,omitempty"`
+	// BaseSHA and BaseBranch are the base of the pull request, fetched with
+	// the code when it comes from a Git clone. Older checks have neither.
+	BaseSHA    string `json:"baseSha,omitempty"`
+	BaseBranch string `json:"baseBranch,omitempty"`
+}
+
+// TimeoutError reports that the assistant took longer than Request.Timeout.
+type TimeoutError struct{ Limit time.Duration }
+
+func (e TimeoutError) Error() string {
+	return fmt.Sprintf("Analysis exceeded the %d-minute timeout.", int(e.Limit.Minutes()))
 }
 
 // MaxPulls is the most pull requests one check reads together: each adds its
@@ -101,13 +115,13 @@ func ParsePulls(primary, related string) ([]github.PullRequest, error) {
 	return pulls, nil
 }
 
-// Reviewer runs checks with its GitHub client, snapshot writer and assistant.
-// Addons adapt the check to the repositories they recognise.
+// Reviewer runs checks with its GitHub client, the source of their code and
+// assistant. Addons adapt the check to the repositories they recognise.
 type Reviewer struct {
-	GitHub    *github.Client
-	Snapshots snapshot.Writer
-	Agent     agent.Agent
-	Addons    addon.Set
+	GitHub *github.Client
+	Code   Code
+	Agent  agent.Agent
+	Addons addon.Set
 }
 
 // prepared is a pull request with its metadata and diff, read consistently.
@@ -166,11 +180,11 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 	}
 	result, err := r.check(ctx, req, pulls)
 	// Only the small files stay with a kept conversation: the diffs and the
-	// prompts. The code takes space, and Restore brings it back.
+	// prompts. The code takes space, and Restore brings it back. Pruning
+	// first also removes the worktrees from the clones.
+	Prune(dir, r.snapshots)
 	if err != nil || !r.keep {
 		os.RemoveAll(dir)
-	} else {
-		Prune(dir, r.snapshots)
 	}
 	return result, err
 }
@@ -205,8 +219,17 @@ func (r *run) check(ctx context.Context, req Request, pulls []prepared) (Result,
 			return Result{}, err
 		}
 	}
-	report, session, err := r.analyse(ctx)
+	analysis := ctx
+	if req.Timeout > 0 {
+		var cancel context.CancelFunc
+		analysis, cancel = context.WithTimeout(ctx, req.Timeout)
+		defer cancel()
+	}
+	report, session, err := r.analyse(analysis)
 	if err != nil {
+		if ctx.Err() == nil && errors.Is(analysis.Err(), context.DeadlineExceeded) {
+			return Result{}, TimeoutError{req.Timeout}
+		}
 		return Result{}, err
 	}
 	return Result{Report: report, Session: Session{ID: session, Snapshots: r.snapshots}}, nil
@@ -260,9 +283,9 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 	destination := filepath.Join(r.dir, pr.Repo)
 	snapshot := Snapshot{
 		Folder: pr.Repo, Remote: remote, Repository: base.Repo.FullName, SHA: head.SHA,
-		Branch: head.Ref, PullURL: pr.URL(), Title: pull.metadata.Title,
+		Branch: head.Ref, PullURL: pr.URL(), Title: pull.metadata.Title, BaseSHA: base.SHA, BaseBranch: base.Ref,
 	}
-	if err := writeSnapshot(ctx, r.Snapshots, snapshot, destination, report); err != nil {
+	if err := r.Code.Write(ctx, snapshot, destination, report); err != nil {
 		return fmt.Errorf("%s sources at commit %.*s: %w", pr.Repo, shortSHA, head.SHA, err)
 	}
 	r.snapshots = append(r.snapshots, snapshot)
@@ -290,7 +313,7 @@ func (r *run) addContextRepository(ctx context.Context, fullName, branch string)
 		return fmt.Errorf("Branch %s in context repository %s: %w", branch, repo, err)
 	}
 	snapshot := Snapshot{Folder: repo, Remote: fullName, Repository: fullName, SHA: sha, Branch: branch}
-	if err := writeSnapshot(ctx, r.Snapshots, snapshot, filepath.Join(r.dir, repo), report); err != nil {
+	if err := r.Code.Write(ctx, snapshot, filepath.Join(r.dir, repo), report); err != nil {
 		return fmt.Errorf("Sources for context repository %s: %w", repo, err)
 	}
 	r.snapshots = append(r.snapshots, snapshot)
@@ -359,7 +382,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input:   snapshotFolders(r.sources) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
+		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
 		Persist: r.keep,
 	}, r.observer(StageClaude))
 	if err != nil {
