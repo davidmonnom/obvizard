@@ -80,6 +80,9 @@ func New(root, git string) *Store {
 	return &Store{root: root, git: git, locks: map[string]*sync.Mutex{}, remote: gitHubURL}
 }
 
+// Git is the Git executable the store runs.
+func (s *Store) Git() string { return s.git }
+
 func gitHubURL(repository string) string { return "https://github.com/" + repository + ".git" }
 
 // Checkout is a commit to check out, and what else to fetch with it.

@@ -177,3 +177,18 @@ func TestResumeCommandKeepsCodexReadOnlyAtTheEffort(t *testing.T) {
 		t.Fatalf("command = %q", got)
 	}
 }
+
+func TestToolRulesAndActivity(t *testing.T) {
+	tools := &agent.Tools{Call: []string{"/opt/obvizard", "--obvizard-tools", "call", "/tmp/it's here"}, Catalog: "- changed_files: Lists files.\n"}
+	rules := toolRules(tools)
+	if !strings.Contains(rules, `'/opt/obvizard' '--obvizard-tools' 'call' '/tmp/it'\''s here' <tool>`) || !strings.Contains(rules, "- changed_files") {
+		t.Errorf("rules:\n%s", rules)
+	}
+	if toolRules(nil) != "" {
+		t.Error("rules without tools")
+	}
+	command := `/bin/zsh -lc "'/opt/obvizard' '--obvizard-tools' 'call' '/tmp/c' odoo_model '{\"model\":\"sale.order\"}'"`
+	if got := describeCommand(command, "/tmp/c"); got != "Search sources · odoo_model sale.order" {
+		t.Errorf("activity = %q", got)
+	}
+}

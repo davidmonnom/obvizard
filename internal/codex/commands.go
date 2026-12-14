@@ -1,7 +1,9 @@
 package codex
 
 import (
+	"encoding/json"
 	"path"
+	"slices"
 	"strings"
 
 	"obvizard/internal/agent"
@@ -24,6 +26,14 @@ func describeCommand(command, dir string) string {
 	}
 	if len(words) == 0 {
 		return "Command"
+	}
+	// Obvizard's own tools: <obvizard> --obvizard-tools call <dir> <tool> <arguments>.
+	if i := slices.Index(words, "--obvizard-tools"); i >= 0 && len(words) > i+3 && words[i+1] == "call" {
+		var input map[string]any
+		if len(words) > i+4 {
+			json.Unmarshal([]byte(words[i+4]), &input)
+		}
+		return agent.ToolActivity(words[i+3], input)
 	}
 	switch path.Base(words[0]) {
 	case "cat", "sed", "head", "tail", "nl", "less", "more", "bat", "wc":

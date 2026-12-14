@@ -89,4 +89,6 @@ tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
 - **Read-only Git for the assistant.** The assistant runs Git with `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and without your Git configuration. The read-only sandbox is unchanged.
 - **Archive fallback.** Without Git 2.32 or newer, or when a fetch fails, the check downloads an archive as before, without history, and says so in the Activity tab.
 - **History in the prompt.** The prompt says which folders are worktrees, and that `git diff`, `git show <baseSha>:<path>`, `git log` and `git blame` work there. Codex's rules allow these read-only Git commands.
+- **Tools for the assistant.** Obvizard serves read-only tools from its own program: `changed_files`, `file_diff`, `base_file`, `search` (at the head or the base), `blame` and `history`. Claude Code connects to them over MCP, and Codex runs them from its shell. They run inside the assistant's sandbox, and Git gets fixed arguments only. Claude Code still has no shell.
+- **Tools from addons.** An addon adds tools for the repositories it knows. For Odoo Community and Enterprise, `odoo_model` finds where a model is defined, extended and delegated to, `odoo_xmlid` where an XML ID is defined and referenced, and `odoo_views` the views of a model.
 

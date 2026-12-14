@@ -384,6 +384,9 @@ func (s *ChatService) write(parent context.Context, conversation storage.Convers
 	s.emitState(turn)
 
 	task := agent.ChatTask{Dir: dir, PromptPath: prompt, Session: conversation.Session, Message: question.Text, Effort: effort, MaxTurns: chatMaxTurns}
+	if s.reviews.tools != nil {
+		task.Tools = s.reviews.tools.Reopen(dir)
+	}
 	if conversation.Session != "" {
 		result, err := assistant.Chat(ctx, task, observer)
 		if err == nil {

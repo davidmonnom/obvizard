@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"obvizard/internal/agent"
 )
 
 var (
@@ -86,6 +88,17 @@ func historyNote(dir string, sources []Source) string {
 	}
 	return " " + subject + " at the head commit, with the baseSha of the pull request in the history." +
 		" If you can run commands, read-only Git commands such as git diff, git show <baseSha>:<path>, git log and git blame work there."
+}
+
+// toolNote points the assistant to Obvizard's tools, which save reading
+// whole diffs and rebuilding the old code from them.
+func toolNote(offered *agent.Tools) string {
+	if offered == nil || len(offered.Names) == 0 {
+		return ""
+	}
+	return " Obvizard's read-only tools are available: " + strings.Join(offered.Names, ", ") + "." +
+		" Start with changed_files and file_diff rather than the whole diff, and read the old code with base_file," +
+		" or search with revision base."
 }
 
 // writePrompt writes a read-only system prompt file into the analysis folder.

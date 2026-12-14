@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -277,5 +278,74 @@ func TestResumeCommandKeepsReadOnlyTools(t *testing.T) {
 	got := New("/opt/claude", nil).ResumeCommand("abc", "low")
 	if !slices.Equal(got, []string{"/opt/claude", "--resume", "abc", "--tools", "Read,Glob,Grep", "--effort", "low"}) {
 		t.Fatalf("command = %q", got)
+	}
+}
+
+func TestToolsReplaceSafeModeWithTheirOwnServer(t *testing.T) {
+	plain := restrictedArguments(nil)
+	if !slices.Contains(plain, "--safe-mode") {
+		t.Fatalf("a run without tools left safe mode: %q", plain)
+	}
+	if deny, _ := argument(plain, "--disallowedTools"); deny != "mcp__*" {
+		t.Fatalf("a run without tools may use MCP tools: %q", plain)
+	}
+
+	tools := &agent.Tools{Name: "obvizard", Server: []string{"/Applications/obvizard.app/Contents/MacOS/obvizard", "--obvizard-tools", "serve", "/tmp/c 1"}}
+	args := restrictedArguments(tools)
+	if slices.Contains(args, "--safe-mode") || slices.Contains(args, "--disallowedTools") {
+		t.Fatalf("safe mode or the MCP deny rule would hide the tools: %q", args)
+	}
+	if allow, _ := argument(args, "--allowedTools"); allow != "mcp__obvizard__*" {
+		t.Fatalf("allowed = %q", allow)
+	}
+	if tools, _ := argument(args, "--tools"); tools != "Read,Glob,Grep" || !slices.Contains(args, "--restricted") || !slices.Contains(args, "--strict-mcp-config") {
+		t.Fatalf("a run with tools was not read-only: %q", args)
+	}
+	config, _ := argument(args, "--mcp-config")
+	var parsed struct {
+		Servers map[string]struct {
+			Type    string   `json:"type"`
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal([]byte(config), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	server := parsed.Servers["obvizard"]
+	if len(parsed.Servers) != 1 || server.Type != "stdio" || server.Command != tools.Server[0] || !slices.Equal(server.Args, tools.Server[1:]) {
+		t.Fatalf("config = %s", config)
+	}
+	// A server name that would widen the permission rule falls back to no tools.
+	for _, name := range []string{"", "a__b", "Obvizard", "x*"} {
+		if args := restrictedArguments(&agent.Tools{Name: name, Server: tools.Server}); !slices.Contains(args, "--safe-mode") {
+			t.Errorf("server %q was accepted", name)
+		}
+	}
+	for _, want := range []string{"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"} {
+		if !slices.Contains(Environment(), want) {
+			t.Errorf("environment lacks %s", want)
+		}
+	}
+}
+
+func TestDescribeToolNamesObvizardTools(t *testing.T) {
+	cases := map[string]string{
+		`{"type":"tool_use","name":"mcp__obvizard__base_file","input":{"path":"app/x.py","repository":"app"}}`: "Read · app/app/x.py (base_file)",
+		`{"type":"tool_use","name":"mcp__obvizard__search","input":{"pattern":"def total","path":"app"}}`:      "Search sources · search def total",
+		`{"type":"tool_use","name":"mcp__obvizard__odoo_model","input":{"model":"sale.order"}}`:                "Search sources · odoo_model sale.order",
+		`{"type":"tool_use","name":"mcp__obvizard__changed_files","input":{}}`:                                 "Search sources · changed_files",
+	}
+	for block, want := range cases {
+		var parsed struct {
+			Name  string         `json:"name"`
+			Input map[string]any `json:"input"`
+		}
+		if err := json.Unmarshal([]byte(block), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		if got := describeTool(parsed.Name, parsed.Input, "/job"); got != want {
+			t.Errorf("describeTool(%s) = %q, want %q", parsed.Name, got, want)
+		}
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"obvizard/internal/snapshot"
 	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
+	"obvizard/internal/tools"
 )
 
 // reviewTimeout bounds the assistant's work on a check. checkTimeout bounds
@@ -60,7 +61,9 @@ type ReviewService struct {
 	cache *sourcecache.Cache
 	// repositories are the Git clones checks read, or nil without Git.
 	repositories *gitrepo.Store
-	events       emitter
+	// tools serves read-only tools to the assistants, or is nil.
+	tools  *tools.Launcher
+	events emitter
 	// ctx lives as long as the application: Wails cancels it at shutdown.
 	ctx  context.Context
 	jobs jobs
@@ -73,7 +76,8 @@ type ReviewService struct {
 // that can be continued keep their analysis folder in sessions.
 func NewReviewService(cache *sourcecache.Cache, repositories *gitrepo.Store, concurrent int, saved *StorageService, sessions string) *ReviewService {
 	service := &ReviewService{
-		slots: make(chan struct{}, concurrent), cache: cache, repositories: repositories, saved: saved, ctx: context.Background(),
+		slots: make(chan struct{}, concurrent), cache: cache, repositories: repositories, tools: newLauncher(repositories),
+		saved: saved, ctx: context.Background(),
 		conversations: newConversationKeeper(sessions, saved),
 	}
 	// A saved report can replace the last one that referred to a conversation.
@@ -215,7 +219,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	}
 	token := github.Token(ctx)
 	gh := github.NewClient(token, nil)
-	reviewer := review.Reviewer{GitHub: gh, Code: s.code(gh, token), Agent: assistant, Addons: addons}
+	reviewer := review.Reviewer{GitHub: gh, Code: s.code(gh, token), Agent: assistant, Addons: addons, Tools: s.tools}
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
 		Instructions: instructions, Effort: effort, Timeout: reviewTimeout,

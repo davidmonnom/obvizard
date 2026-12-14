@@ -13,6 +13,7 @@ import (
 	"obvizard/internal/addon"
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
+	"obvizard/internal/tools"
 )
 
 const (
@@ -122,6 +123,8 @@ type Reviewer struct {
 	Code   Code
 	Agent  agent.Agent
 	Addons addon.Set
+	// Tools serves read-only tools to the assistant, or is nil.
+	Tools *tools.Launcher
 }
 
 // prepared is a pull request with its metadata and diff, read consistently.
@@ -378,12 +381,13 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 		return Report{}, "", err
 	}
 	instructions := r.instructions.Source()
+	offered := r.offerTools()
 	r.observe.Progress(StageClaude, fmt.Sprintf("Starting %s in read-only mode · Effort %s", r.Agent.Name(), r.effort))
 	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
-		Persist: r.keep,
+		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + toolNote(offered) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
+		Persist: r.keep, Tools: offered,
 	}, r.observer(StageClaude))
 	if err != nil {
 		return Report{}, "", err
@@ -460,4 +464,25 @@ func (r *run) verify(ctx context.Context, candidates []candidate) ([]Finding, []
 		omissions = append(omissions, omissionOf(failed))
 	}
 	return verified, omissions
+}
+
+// offerTools prepares the assistant's tools for the code of this check. A
+// check goes on without them when they can't be prepared.
+func (r *run) offerTools() *agent.Tools {
+	if r.Tools == nil {
+		return nil
+	}
+	sources := make([]tools.Source, len(r.sources))
+	for i, s := range r.sources {
+		sources[i] = tools.Source{Folder: s.Repository, SHA: s.SHA, BaseSHA: s.BaseSHA, PullURL: s.PullURL}
+	}
+	offered, err := r.Tools.Offer(r.dir, sources)
+	if err != nil {
+		r.observe.Progress(StageClaude, "Obvizard's tools are unavailable: "+err.Error())
+		return nil
+	}
+	if offered != nil {
+		r.observe.Progress(StageClaude, "Tools offered · "+strings.Join(offered.Names, ", "))
+	}
+	return offered
 }

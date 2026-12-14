@@ -18,16 +18,19 @@ import (
 	"obvizard/internal/github"
 	"obvizard/internal/snapshot"
 	"obvizard/internal/sourcecache"
+	"obvizard/internal/tools"
 )
 
 type scopeAgent struct {
-	task agent.Task
+	task     agent.Task
+	manifest tools.Manifest
 }
 
 func (a *scopeAgent) Name() string                     { return "test" }
 func (a *scopeAgent) CheckLogin(context.Context) error { return nil }
 func (a *scopeAgent) Run(_ context.Context, task agent.Task, _ agent.Observer) (agent.Result, error) {
 	a.task = task
+	a.manifest, _ = tools.ReadManifest(task.Dir)
 	return agent.Result{Output: json.RawMessage(`{"summary":"Checked.","complete":true,"findings":[]}`)}, nil
 }
 func (a *scopeAgent) Chat(context.Context, agent.ChatTask, agent.ChatObserver) (agent.ChatResult, error) {
@@ -44,7 +47,8 @@ func (contextAddon) ContextRepository(pulls []github.PullRequest) string {
 	}
 	return ""
 }
-func (contextAddon) CheckPulls([]addon.Pull) error { return nil }
+func (contextAddon) CheckPulls([]addon.Pull) error           { return nil }
+func (contextAddon) Tools([]github.PullRequest) []tools.Tool { return nil }
 
 var testAddons = addon.Set{contextAddon{}}
 
@@ -95,7 +99,8 @@ func TestRepositoryScope(t *testing.T) {
 			previewing = false
 			a := &scopeAgent{}
 			cache := sourcecache.New(filepath.Join(t.TempDir(), "cache"), sourcecache.DefaultLimit)
-			rv := Reviewer{GitHub: gh, Code: Archives{Writer: snapshot.Writer{Source: gh, Cache: cache}}, Agent: a, Addons: testAddons}
+			launcher := &tools.Launcher{Executable: "/bin/obvizard", Registry: func([]github.PullRequest) []tools.Tool { return tools.Generic() }}
+			rv := Reviewer{GitHub: gh, Code: Archives{Writer: snapshot.Writer{Source: gh, Cache: cache}}, Agent: a, Addons: testAddons, Tools: launcher}
 			result, err := rv.Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, IncludeContext: tc.optIn, Effort: EffortMedium}, &recorder{})
 			if err != nil {
 				t.Fatal(err)
@@ -110,6 +115,11 @@ func TestRepositoryScope(t *testing.T) {
 			otherRepo := "lib"
 			if strings.Contains(a.task.Input, `"repository":"`+otherRepo+`"`) != tc.optIn || strings.Contains(string(a.task.Schema), `"`+otherRepo+`"`) != tc.optIn {
 				t.Fatalf("wrong assistant scope: %s", a.task.Input)
+			}
+			// The tools read the same code as the assistant.
+			if a.task.Tools == nil || !strings.Contains(a.task.Input, "Obvizard's read-only tools are available: base_file, blame") ||
+				len(a.manifest.Sources) != count || a.manifest.Sources[0].PullURL != pr.URL() || a.manifest.Sources[0].BaseSHA == "" {
+				t.Fatalf("tools = %+v, manifest = %+v, input = %s", a.task.Tools, a.manifest, a.task.Input)
 			}
 			if _, err := os.Stat(a.task.Dir); !os.IsNotExist(err) {
 				t.Fatal("temporary review folder still exists")

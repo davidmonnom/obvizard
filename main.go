@@ -51,6 +51,8 @@ const (
 func main() {
 	// Obvizard also starts itself as the read-only sandbox helper on Linux.
 	sandbox.RunIfRequested()
+	// And as the tool server an assistant starts.
+	app.RunToolsIfRequested()
 	cacheRoot, err := sourcecache.DefaultRoot()
 	if err != nil {
 		log.Fatal(err)

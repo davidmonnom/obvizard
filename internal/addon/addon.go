@@ -2,11 +2,16 @@
 // their pull requests, without the rest of the code knowing about them.
 //
 // The core treats every repository the same way. An addon recognises its
-// own repositories and can suggest a repository to read as context, or reject
-// a set of pull requests that can't be checked together.
+// own repositories and can suggest a repository to read as context, reject a
+// set of pull requests that can't be checked together, or offer the
+// assistant tools that know how its code is organised. Each addon lives in
+// its own package under internal/addon.
 package addon
 
-import "obvizard/internal/github"
+import (
+	"obvizard/internal/github"
+	"obvizard/internal/tools"
+)
 
 // Pull is a pull request with the branch it targets.
 type Pull struct {
@@ -26,6 +31,10 @@ type Addon interface {
 	// CheckPulls returns an error, in words for the user, when the pull
 	// requests can't be checked together.
 	CheckPulls(pulls []Pull) error
+	// Tools returns read-only tools for the assistant, when the addon
+	// recognises one of the pull requests. Their names must not clash with
+	// tools.Generic or another addon's: prefix them with the addon's name.
+	Tools(pulls []github.PullRequest) []tools.Tool
 }
 
 // Set is the addons in use. The first that answers wins.
@@ -49,4 +58,13 @@ func (s Set) CheckPulls(pulls []Pull) error {
 		}
 	}
 	return nil
+}
+
+// Tools gathers the tools of every addon that recognises the pull requests.
+func (s Set) Tools(pulls []github.PullRequest) []tools.Tool {
+	var all []tools.Tool
+	for _, a := range s {
+		all = append(all, a.Tools(pulls)...)
+	}
+	return all
 }

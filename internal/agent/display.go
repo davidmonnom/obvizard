@@ -2,6 +2,7 @@ package agent
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -31,4 +32,35 @@ func ShortLine(text string) string {
 		text = string(runes[:119]) + "…"
 	}
 	return text
+}
+
+// ToolActivity describes a call to one of Obvizard's tools in the format the
+// frontend reads: "Read · repository/path (tool)" for a tool about a file,
+// "Search sources · tool argument" otherwise.
+func ToolActivity(tool string, input map[string]any) string {
+	text := func(name string) string {
+		s, _ := input[name].(string)
+		return ShortLine(s)
+	}
+	if file := text("path"); file != "" && tool != "history" && tool != "search" {
+		if repository := text("repository"); repository != "" {
+			file = repository + "/" + file
+		}
+		return "Read · " + file + " (" + tool + ")"
+	}
+	if pattern := text("pattern"); pattern != "" {
+		return "Search sources · " + tool + " " + pattern
+	}
+	// Otherwise the first argument in name order that says what is sought.
+	names := make([]string, 0, len(input))
+	for name := range input {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if value := text(name); value != "" && name != "repository" && name != "revision" {
+			return "Search sources · " + tool + " " + value
+		}
+	}
+	return "Search sources · " + tool
 }

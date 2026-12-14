@@ -38,6 +38,23 @@ type Task struct {
 	// Persist keeps the conversation, so it can be continued with Chat.
 	// Otherwise nothing of it is saved.
 	Persist bool
+	// Tools are read-only tools Obvizard serves about the check, or nil.
+	Tools *Tools
+}
+
+// Tools are read-only tools Obvizard serves about a check: Claude Code
+// starts Server and speaks MCP to it, Codex runs Call from its shell.
+type Tools struct {
+	// Name names the server: its tools are mcp__<Name>__<tool> in Claude Code.
+	Name string
+	// Server starts the MCP server, on stdin and stdout.
+	Server []string
+	// Call runs one tool when followed by its name and its arguments as a
+	// JSON object, and prints the answer.
+	Call []string
+	// Names are the tools offered, and Catalog describes each with its arguments.
+	Names   []string
+	Catalog string
 }
 
 // Result is the answer of a run.
@@ -62,6 +79,8 @@ type ChatTask struct {
 	Message  string
 	Effort   string
 	MaxTurns int
+	// Tools are read-only tools Obvizard serves about the check, or nil.
+	Tools *Tools
 }
 
 // ChatResult is the assistant's answer to a message.

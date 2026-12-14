@@ -19,16 +19,49 @@ import (
 const readOnlyTools = "Read,Glob,Grep"
 
 // restrictedArguments run Claude Code without input from the user's settings,
-// MCP servers, hooks or commands, and with the read-only tools only.
-func restrictedArguments() []string {
-	return []string{
-		"-p", "--restricted", "--safe-mode", "--permission-mode", "dontAsk",
-		"--tools", readOnlyTools, "--disallowedTools", "mcp__*",
-		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
+// MCP servers, hooks or commands, and with the read-only tools only, plus
+// Obvizard's own tools when there are some.
+//
+// Safe mode also leaves out the MCP servers given on the command line, so a
+// run with Obvizard's tools does without it. What safe mode would turn off
+// stays off: --restricted reads only managed settings and --settings, hooks
+// are disabled there, --tools keeps the Skill and Agent tools out,
+// --disable-slash-commands the commands, and Environment CLAUDE.md files and
+// auto memory.
+func restrictedArguments(tools *agent.Tools) []string {
+	args := []string{
+		"-p", "--restricted", "--permission-mode", "dontAsk", "--tools", readOnlyTools, "--strict-mcp-config",
+	}
+	if config, ok := mcpConfig(tools); ok {
+		// dontAsk denies what isn't allowed: the tools of this one server are.
+		args = append(args, "--mcp-config", config, "--allowedTools", "mcp__"+tools.Name+"__*")
+	} else {
+		args = append(args, "--safe-mode", "--disallowedTools", "mcp__*", "--mcp-config", `{"mcpServers":{}}`)
+	}
+	return append(args,
 		"--settings", `{"disableAllHooks":true,"disableClaudeAiConnectors":true}`,
 		"--no-chrome", "--disable-slash-commands",
 		"--output-format", "stream-json", "--verbose",
+	)
+}
+
+// mcpConfig is the --mcp-config value that starts Obvizard's tool server. The
+// server runs inside the sandbox, as a process Claude Code starts.
+func mcpConfig(tools *agent.Tools) (string, bool) {
+	if tools == nil || len(tools.Server) == 0 || !validServerName(tools.Name) {
+		return "", false
 	}
+	server := map[string]any{"type": "stdio", "command": tools.Server[0], "args": tools.Server[1:]}
+	config, err := json.Marshal(map[string]any{"mcpServers": map[string]any{tools.Name: server}})
+	if err != nil {
+		return "", false
+	}
+	return string(config), true
+}
+
+// validServerName keeps the name usable in a permission rule as is.
+func validServerName(name string) bool {
+	return name != "" && !strings.Contains(name, "__") && strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
 }
 
 // conversation says how a run keeps its conversation: the arguments to pass
@@ -102,7 +135,7 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 			return agent.Result{}, err
 		}
 	}
-	args := append(restrictedArguments(),
+	args := append(restrictedArguments(task.Tools),
 		"--json-schema", string(task.Schema), "--effort", task.Effort, "--max-turns", strconv.Itoa(task.MaxTurns),
 		"--append-system-prompt-file", task.PromptPath,
 	)
@@ -131,7 +164,7 @@ func (c Claude) Chat(ctx context.Context, task agent.ChatTask, observer agent.Ch
 	if err != nil {
 		return agent.ChatResult{}, err
 	}
-	args := append(restrictedArguments(),
+	args := append(restrictedArguments(task.Tools),
 		"--include-partial-messages", "--effort", task.Effort, "--max-turns", strconv.Itoa(task.MaxTurns),
 		"--append-system-prompt-file", task.PromptPath,
 	)
@@ -218,14 +251,10 @@ type streamEvent struct {
 	Structured json.RawMessage `json:"structured_output"`
 	Message    struct {
 		Content []struct {
-			Type  string `json:"type"`
-			Name  string `json:"name"`
-			Text  string `json:"text"`
-			Input struct {
-				File    string `json:"file_path"`
-				Path    string `json:"path"`
-				Pattern string `json:"pattern"`
-			} `json:"input"`
+			Type  string         `json:"type"`
+			Name  string         `json:"name"`
+			Text  string         `json:"text"`
+			Input map[string]any `json:"input"`
 		} `json:"content"`
 	} `json:"message"`
 	// Event is a piece of a message being written, with --include-partial-messages.
@@ -314,7 +343,7 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 						answer = append(answer, strings.TrimSpace(block.Text))
 					}
 				case "tool_use":
-					if message := describeTool(block.Name, block.Input.File, block.Input.Path, block.Input.Pattern, dir); message != "" {
+					if message := describeTool(block.Name, block.Input, dir); message != "" {
 						observer.Activity(message)
 					}
 				}
@@ -333,7 +362,18 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 
 // describeTool turns a tool call into an activity line: "Read · path" or
 // "Search sources · pattern in path". The frontend parses this format.
-func describeTool(name, file, path, pattern, dir string) string {
+func describeTool(name string, input map[string]any, dir string) string {
+	text := func(key string) string {
+		s, _ := input[key].(string)
+		return s
+	}
+	file, path, pattern := text("file_path"), text("path"), text("pattern")
+	if _, tool, ok := strings.Cut(name, "__"); ok && strings.HasPrefix(name, "mcp__") {
+		// mcp__<server>__<tool>: only Obvizard's server is ever connected.
+		if _, tool, ok = strings.Cut(tool, "__"); ok {
+			return agent.ToolActivity(tool, input)
+		}
+	}
 	var action, target string
 	switch name {
 	case "Read":

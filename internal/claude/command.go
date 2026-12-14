@@ -39,8 +39,10 @@ func Sandboxed(binary string) Command {
 }
 
 // Environment is the minimal environment given to Claude Code, without tokens.
+// CLAUDE.md files and auto memory stay out even when safe mode is off.
 func Environment() []string {
-	return append(agent.Environment("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+	return append(agent.Environment("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+		"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1")
 }
 
 // Resolve finds the Claude Code executable: the given path, or claude on PATH,

@@ -36,6 +36,26 @@ Never run project code, tests, scripts, package managers or build tools.
 
 `
 
+// toolRules tell Codex how to run Obvizard's tools from its shell: Codex
+// can't use the MCP server in a non-interactive run.
+func toolRules(tools *agent.Tools) string {
+	if tools == nil || len(tools.Call) == 0 {
+		return ""
+	}
+	quoted := make([]string, len(tools.Call))
+	for i, word := range tools.Call {
+		quoted[i] = shellQuote(word)
+	}
+	return "Obvizard's read-only tools answer common questions about the pull requests without reading whole diffs. Run one with\n" +
+		strings.Join(quoted, " ") + " <tool> '<arguments as a JSON object>'\n" +
+		"The tools:\n" + tools.Catalog + "\n"
+}
+
+// shellQuote quotes a word for a POSIX shell.
+func shellQuote(word string) string {
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+}
+
 // sharedArguments run codex exec read-only in dir. They come before the
 // resume subcommand, which takes only some of them after it.
 func sharedArguments(dir, effort string, persist bool) []string {
@@ -96,7 +116,7 @@ func (c Codex) Run(ctx context.Context, task agent.Task, observer agent.Observer
 		return agent.Result{}, err
 	}
 
-	result, err := c.stream(ctx, task.Dir, arguments(task, schemaPath, outputPath), readOnlyRules+string(rules)+"\n\n"+task.Input, observer)
+	result, err := c.stream(ctx, task.Dir, arguments(task, schemaPath, outputPath), readOnlyRules+toolRules(task.Tools)+string(rules)+"\n\n"+task.Input, observer)
 	if err != nil {
 		return agent.Result{}, err
 	}
@@ -127,7 +147,7 @@ func (c Codex) Chat(ctx context.Context, task agent.ChatTask, observer agent.Cha
 		if err != nil {
 			return agent.ChatResult{}, fmt.Errorf("Could not read the conversation rules: %w", err)
 		}
-		input = readOnlyRules + string(rules) + "\n\n" + task.Message
+		input = readOnlyRules + toolRules(task.Tools) + string(rules) + "\n\n" + task.Message
 	}
 	result, err := c.stream(ctx, task.Dir, chatArguments(task), input, observer)
 	if err != nil {
