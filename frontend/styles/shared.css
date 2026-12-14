@@ -11,7 +11,7 @@
   top: calc(50% - 5px);
   width: 6px;
   height: 10px;
-  background: var(--primary);
+  background: var(--primary-ink);
   clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px);
 }
 
@@ -78,7 +78,7 @@
   place-items: center;
   border-radius: var(--radius);
   background: var(--surface-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .error-card[data-kind="blocking"] {

@@ -5,11 +5,14 @@ import { highlight } from "../lib/highlight";
 import { openGitHub } from "../lib/pulls";
 import { reviewComment } from "../lib/report";
 import { kindLabels, severityLabels, severityOf, severityTones } from "../lib/status";
+import { findingId, type Triage, triageLabels } from "../lib/triage";
 import { Pill } from "../ui/common";
 import { Icon } from "../ui/icon";
 import { isTyping, useShortcut } from "../lib/hooks";
 
 function Excerpt({ finding }: { finding: Finding }) {
+    const level = severityOf(finding);
+    const tone = level ? severityTones[level] : undefined;
     if (!finding.excerpt?.length) {
         return (
             <p className="code-missing">
@@ -21,6 +24,7 @@ function Excerpt({ finding }: { finding: Finding }) {
     return (
         <div
             className="code-viewport"
+            data-tone={tone}
             tabIndex={0}
             role="region"
             aria-label={`Code excerpt from ${finding.path}`}
@@ -58,16 +62,76 @@ interface CardProps {
     number: number;
     open: boolean;
     active: boolean;
+    /** What the person decided about it, if anything. */
+    triage?: Triage;
+    /** Reported for the first time by this check. */
+    fresh: boolean;
     onToggle: () => void;
     onCopy: () => void;
     onSelect: () => void;
+    onTriage: (choice: Triage | undefined) => void;
 }
 
-function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect }: CardProps) {
+/** Marks a finding as dealt with, or undoes it. Outlined: "Check again" stays the one filled button. */
+function TriageActions({
+    triage,
+    onTriage,
+}: {
+    triage?: Triage;
+    onTriage: (choice: Triage | undefined) => void;
+}) {
+    if (triage) {
+        return (
+            <div className="finding-triage-actions">
+                <span className="finding-triage-state" role="status">
+                    <Icon name="check" size={16} />
+                    {triageLabels[triage]}
+                </span>
+                <button className="text-button" onClick={() => onTriage(undefined)}>
+                    Undo
+                </button>
+            </div>
+        );
+    }
+    return (
+        <div className="finding-triage-actions">
+            <button
+                className="button secondary small"
+                aria-keyshortcuts="H"
+                title="Mark as handled (H)"
+                onClick={() => onTriage("handled")}
+            >
+                <Icon name="check" />
+                Mark as handled
+            </button>
+            <button
+                className="text-button"
+                title="The assistant got this one wrong"
+                onClick={() => onTriage("dismissed")}
+            >
+                Not an issue
+            </button>
+        </div>
+    );
+}
+
+function FindingCard({
+    finding,
+    number,
+    open,
+    active,
+    triage,
+    fresh,
+    onToggle,
+    onCopy,
+    onSelect,
+    onTriage,
+}: CardProps) {
     const id = "finding-" + number;
     const cardProps = {
         className: "finding-card",
         "data-open": open,
+        "data-triage": triage,
         "aria-current": active || undefined,
         "aria-labelledby": id + "-title",
         tabIndex: -1,
@@ -114,14 +178,22 @@ function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect
                                 {finding.title}
                             </span>
                             <span className="finding-summary-meta">
-                                {level && (
-                                    <span
-                                        className="finding-severity"
-                                        data-tone={severityTones[level]}
-                                    >
-                                        {severityLabels[level]}
+                                {triage ? (
+                                    <span className="finding-triage">
+                                        <Icon name="check" size={14} />
+                                        {triageLabels[triage]}
                                     </span>
+                                ) : (
+                                    level && (
+                                        <span
+                                            className="finding-severity"
+                                            data-tone={severityTones[level]}
+                                        >
+                                            {severityLabels[level]}
+                                        </span>
+                                    )
                                 )}
+                                {fresh && <span className="finding-new">New</span>}
                                 {kind && <span>{kind}</span>}
                                 {file}
                             </span>
@@ -138,6 +210,7 @@ function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect
             <div className="finding-meta">
                 {numberLabel}
                 {level && <Pill tone={severityTones[level]}>{severityLabels[level]}</Pill>}
+                {fresh && <span className="finding-new">New</span>}
                 <span className="finding-meta-text">
                     {kind && <span>{kind}</span>}
                     {file}
@@ -186,17 +259,68 @@ function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect
                         <Icon name="external" />
                         {inDiff ? "Open on GitHub" : "Open the pull request"}
                     </button>
+                    <TriageActions triage={triage} onTriage={onTriage} />
                 </div>
             </div>
         </article>
     );
 }
 
-export function Findings({ points, multiple }: { points: Finding[]; multiple: boolean }) {
+export function Findings({
+    points,
+    multiple,
+    triage,
+    added,
+    onTriage,
+}: {
+    points: Finding[];
+    multiple: boolean;
+    triage?: Record<string, Triage>;
+    /** Ids of the findings new since the previous check. */
+    added?: Set<string>;
+    onTriage: (id: string, choice: Triage | undefined) => void;
+}) {
     const { copy, settings } = useApp();
     const [openIndex, setOpenIndex] = useState<number | null>(0);
     const [selected, setSelected] = useState(0);
     const list = useRef<HTMLDivElement>(null);
+    const choiceOf = (finding: Finding) => triage?.[findingId(finding)];
+    const remaining = points.filter((finding) => !choiceOf(finding)).length;
+
+    /** Moves to a finding: opens it, selects it and brings it into view. */
+    function go(index: number) {
+        const card = list.current?.querySelectorAll<HTMLElement>("article")[index];
+        if (!card) {
+            return;
+        }
+        setOpenIndex(index);
+        setSelected(index);
+        card.focus({ preventScroll: true });
+        // Folding the previous finding can move the new one above the viewport.
+        requestAnimationFrame(() => {
+            if (document.activeElement === card) {
+                card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+        });
+    }
+
+    /** Once a finding is dealt with, the next open one follows, so a review is a single pass. */
+    function decide(index: number, choice: Triage | undefined) {
+        const finding = points[index];
+        if (!finding) {
+            return;
+        }
+        onTriage(findingId(finding), choice);
+        if (!choice) {
+            return;
+        }
+        const next = points.findIndex((point, at) => at > index && !choiceOf(point));
+        if (next >= 0) {
+            requestAnimationFrame(() => go(next));
+        } else {
+            setOpenIndex(null);
+        }
+    }
 
     useShortcut((event) => {
         if (
@@ -210,7 +334,10 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
             return;
         }
         const key = event.key.toLowerCase();
-        if (key === "c") {
+        if (key === "h" && points[selected]) {
+            event.preventDefault();
+            decide(selected, choiceOf(points[selected]) ? undefined : "handled");
+        } else if (key === "c") {
             const point = points[selected];
             if (point) {
                 event.preventDefault();
@@ -218,19 +345,10 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
             }
         } else if (key === "z" || key === "a") {
             // Z goes to the next finding, A to the previous one (the letters, whatever the layout).
-            const cards = Array.from(list.current!.querySelectorAll<HTMLElement>("article"));
             const index = selected + (key === "z" ? 1 : -1);
-            const card = cards[index];
-            if (card) {
+            if (index >= 0 && index < points.length) {
                 event.preventDefault();
-                setOpenIndex(index);
-                card.focus({ preventScroll: true });
-                // Folding the previous finding can move the new one above the viewport.
-                requestAnimationFrame(() => {
-                    if (document.activeElement === card) {
-                        card.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                    }
-                });
+                go(index);
             }
         }
     });
@@ -239,7 +357,12 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
         <section className="report-section">
             <div className="section-head">
                 <h2 className="section-title">
-                    Things to look at <span className="section-count">{points.length}</span>
+                    Things to look at <span className="section-count">{remaining}</span>
+                    {remaining < points.length && (
+                        <span className="section-aside">
+                            {points.length - remaining} dealt with
+                        </span>
+                    )}
                 </h2>
                 <p className="shortcut-legend" aria-hidden="true">
                     <kbd className="kbd">A</kbd>
@@ -247,6 +370,8 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
                     <span>previous / next</span>
                     <kbd className="kbd">C</kbd>
                     <span>copy as comment</span>
+                    <kbd className="kbd">H</kbd>
+                    <span>handled</span>
                 </p>
             </div>
             <div className="finding-cards" ref={list}>
@@ -257,9 +382,12 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
                         number={index + 1}
                         open={openIndex === index}
                         active={selected === index}
+                        triage={choiceOf(finding)}
+                        fresh={added?.has(findingId(finding)) ?? false}
                         onToggle={() => setOpenIndex(openIndex === index ? null : index)}
                         onSelect={() => setSelected(index)}
                         onCopy={() => copy(reviewComment(finding, multiple))}
+                        onTriage={(choice) => decide(index, choice)}
                     />
                 ))}
             </div>

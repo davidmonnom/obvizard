@@ -17,6 +17,8 @@ chain. Cite the line that demonstrates the issue in the inspected snapshot, even
 context repository. Use repository-relative paths and the exact URL of a supplied PR relevant to that finding.
 Use the repository field for the snapshot containing the cited file. No findings is a valid result. Omit style
 comments and unsupported speculation. Write all user-facing report text in English.
+Keep the summary to two to four plain sentences: the overall assessment and what the changes do. Do not list
+or repeat the findings in it; they are shown separately. Wrap code identifiers in backticks.
 Read the cited line before returning a finding. Provide its one-based snapshot line number and copy an exact
 snippet from that single line into evidence. Prefer distinctive code and omit tool line-number prefixes.
 

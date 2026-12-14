@@ -1,16 +1,131 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Report } from "../../bindings/obvizard/internal/review";
 import { dateTime } from "../lib/format";
 import { readableLinks } from "../lib/pulls";
 import { limitations, ordered } from "../lib/report";
 import { countBySeverity, verdictOf } from "../lib/status";
+import { type Changes, changesSince, openFindings, type Triage } from "../lib/triage";
+import type { ReviewRun } from "../lib/reviews";
 import { Pill, Archive } from "../ui/common";
 import { Icon } from "../ui/icon";
 import { Findings } from "./findings";
+import { Markdown } from "./markdown";
 
-function Verdict({ report, missing }: { report: Report; missing: number }) {
+/**
+ * The assistant's summary, in Markdown and folded to three lines: the findings below are what people
+ * act on, so a long summary mustn't push them out of view.
+ */
+function Summary({ text }: { text: string }) {
+    const body = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+    const [long, setLong] = useState(false);
+
+    // The observer reports the size once it starts watching, then on every resize.
+    useEffect(() => {
+        const element = body.current;
+        if (!element || open) {
+            return;
+        }
+        const observer = new ResizeObserver(() =>
+            setLong(element.scrollHeight > element.clientHeight + 1)
+        );
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [open, text]);
+
+    return (
+        <>
+            <div
+                className="verdict-summary"
+                id="verdict-summary"
+                ref={body}
+                data-open={open}
+                data-long={long || undefined}
+            >
+                <Markdown text={readableLinks(text.trim())} />
+            </div>
+            {(long || open) && (
+                <button
+                    className="link-button verdict-more"
+                    aria-expanded={open}
+                    aria-controls="verdict-summary"
+                    onClick={() => setOpen(!open)}
+                >
+                    {open ? "Show less" : "Show the whole summary"}
+                </button>
+            )}
+        </>
+    );
+}
+
+/** What changed since the previous check of the same pull request. */
+function SinceLastCheck({ changes }: { changes: Changes }) {
+    const [open, setOpen] = useState(false);
+    const parts = [
+        changes.fixed.length && `${changes.fixed.length} no longer reported`,
+        changes.added.size && `${changes.added.size} new`,
+        changes.kept && `${changes.kept} still there`,
+    ].filter(Boolean);
+    if (!parts.length) {
+        return null;
+    }
+
+    return (
+        <div className="verdict-changes">
+            <p>
+                <Icon name="rerun" size={16} className="verdict-changes-icon" />
+                <span>
+                    <span className="verdict-changes-lead">Since the last check:</span>{" "}
+                    {parts.join(" · ")}
+                </span>
+                {changes.fixed.length > 0 && (
+                    <button
+                        className="link-button"
+                        aria-expanded={open}
+                        aria-controls="fixed-findings"
+                        onClick={() => setOpen(!open)}
+                    >
+                        {open ? "Hide" : "Show what's gone"}
+                    </button>
+                )}
+            </p>
+            {open && (
+                <ul className="fixed-findings" id="fixed-findings">
+                    {changes.fixed.map((past) => (
+                        <li key={past.id}>
+                            <Icon name="check" size={16} className="fixed-icon" />
+                            <span>
+                                {past.title}{" "}
+                                <code
+                                    title={[past.repository, past.path].filter(Boolean).join("/")}
+                                >
+                                    {past.path.split("/").at(-1)}
+                                </code>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+function Verdict({
+    report,
+    missing,
+    triage,
+    changes,
+}: {
+    report: Report;
+    missing: number;
+    triage?: Record<string, Triage>;
+    changes?: Changes;
+}) {
     const { tone, heading } = verdictOf(report);
-    const counts = countBySeverity(report.findings ?? []);
+    const findings = report.findings ?? [];
+    // The heading keeps the assistant's verdict; the badges count what is still to do.
+    const counts = countBySeverity(openFindings(findings, triage));
+    const dealt = findings.length - openFindings(findings, triage).length;
     const label = tone === "high" ? "Not ready" : tone === "ok" ? "Ready" : "Needs review";
 
     return (
@@ -25,12 +140,7 @@ function Verdict({ report, missing }: { report: Report; missing: number }) {
                     />
                     <span>{heading}</span>
                 </h2>
-                {report.summary
-                    .trim()
-                    .split(/\n\s*\n/)
-                    .map((text, index) => (
-                        <p key={index}>{readableLinks(text)}</p>
-                    ))}
+                <Summary text={report.summary} />
                 <div className="verdict-counts">
                     {counts.high > 0 ? (
                         <Pill tone="high">{counts.high} to fix</Pill>
@@ -38,27 +148,49 @@ function Verdict({ report, missing }: { report: Report; missing: number }) {
                         !missing && <Pill tone="ok">Nothing blocking</Pill>
                     )}
                     {counts.medium > 0 && <Pill tone="med">{counts.medium} to look at</Pill>}
+                    {dealt > 0 && <Pill tone="soft">{dealt} dealt with</Pill>}
                     {missing > 0 && <Pill tone="neutral">{missing} not checked</Pill>}
                 </div>
+                {changes && <SinceLastCheck changes={changes} />}
             </div>
         </section>
     );
 }
 
-export function ReportView({ report, ended }: { report: Report; ended?: number }) {
+export function ReportView({
+    run,
+    report,
+    onTriage,
+}: {
+    run: ReviewRun;
+    report: Report;
+    onTriage: (id: string, choice: Triage | undefined) => void;
+}) {
     const reasons = limitations(report);
     const points = ordered(report);
+    const changes = changesSince(run.previous, report.findings ?? []);
     const parts = [
         __APP_VERSION__ ? `Generated by Obvizard v${__APP_VERSION__}` : "Generated by Obvizard",
         report.instructions?.name ? `Guidelines: ${report.instructions.name}` : "",
-        ended ? dateTime(ended) : "",
+        run.ended ? dateTime(run.ended) : "",
     ].filter(Boolean);
 
     const page = (
         <div className="report">
-            <Verdict report={report} missing={reasons.reduce((sum, item) => sum + item.count, 0)} />
+            <Verdict
+                report={report}
+                missing={reasons.reduce((sum, item) => sum + item.count, 0)}
+                triage={run.triage}
+                changes={changes}
+            />
             {points.length > 0 && (
-                <Findings points={points} multiple={(report.sources?.length ?? 0) > 1} />
+                <Findings
+                    points={points}
+                    multiple={(report.sources?.length ?? 0) > 1}
+                    triage={run.triage}
+                    added={changes?.added}
+                    onTriage={onTriage}
+                />
             )}
             {reasons.length > 0 && (
                 <section className="report-section">

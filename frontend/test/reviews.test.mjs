@@ -292,7 +292,15 @@ test("the React report shows coverage gaps and escapes code excerpts", async () 
         findings: [{ ...finding, path: "a.xml", excerpt }],
     };
     const html = renderToStaticMarkup(
-        createElement(AppContext, { value: {} }, createElement(ReportView, { report: partial }))
+        createElement(
+            AppContext,
+            { value: {} },
+            createElement(ReportView, {
+                report: partial,
+                run: { status: "done", entries: [] },
+                onTriage: () => undefined,
+            })
+        )
     );
     assert.match(html, /Partial review/);
     assert.match(html, /Archive missing/);

@@ -160,7 +160,7 @@
 }
 
 .track-button[aria-current="page"] svg {
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 @container sidebar (max-width: 254.98px) {
@@ -181,7 +181,7 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--pill-track);
-  color: var(--primary);
+  color: var(--primary-ink);
   transition: background-color var(--slow), color var(--slow);
 }
 

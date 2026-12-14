@@ -92,7 +92,7 @@
 
 .choice-card:has(input:checked) {
   padding: 15px 19px;
-  border: 2px solid var(--primary);
+  border: 2px solid var(--primary-ink);
   background: var(--radio-bg);
 }
 
@@ -328,13 +328,13 @@ input[readonly] {
 
 .accent-tile .icon {
   flex: none;
-  color: var(--primary);
+  color: var(--primary-ink);
   visibility: hidden;
 }
 
 .accent-tile:has(input:checked) {
   padding: 10px 12px;
-  border: 2px solid var(--primary);
+  border: 2px solid var(--primary-ink);
   background: var(--tint-bg);
 }
 

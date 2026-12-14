@@ -84,7 +84,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-ink);
   animation: chat-pulse 1.2s ease-in-out infinite;
 }
 

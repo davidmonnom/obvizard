@@ -18,6 +18,14 @@ import { assistantName, isAssistant } from "./assistant";
 import { draftKey } from "./drafts";
 import type { Draft } from "./drafts";
 import { parseStored } from "./storage";
+import {
+    carryTriage,
+    isPastFinding,
+    pastFindings,
+    restoreTriage,
+    type PastFinding,
+    type Triage,
+} from "./triage";
 
 /** The backend keeps the same number. */
 const maxJournalEntries = 160;
@@ -52,6 +60,12 @@ export interface ReviewRun {
     agent?: string;
     /** How thorough the check was asked to be. Only known for checks started since it was saved. */
     effort?: Effort;
+    /** The saved launch this result belongs to: choices on findings are saved against it. */
+    generation?: number;
+    /** What the person decided about each finding, by finding id. */
+    triage?: Record<string, Triage>;
+    /** The findings of the check before this one, to show what changed. Absent for a first check. */
+    previous?: PastFinding[];
 }
 
 /** The assistant of a check, by its program name. Reports from before the choice existed were Claude Code's. */
@@ -84,10 +98,10 @@ function isReport(value: unknown): value is Report {
 }
 
 /** Older versions saved the bare report; newer ones save the whole run. */
-function restoreRun(stored: string): ReviewRun | undefined {
+function restoreRun(stored: string, generation?: number): ReviewRun | undefined {
     const value = parseStored<unknown>(stored, null);
     if (isReport(value)) {
-        return { status: "done", entries: [], report: value };
+        return { status: "done", entries: [], report: value, generation };
     }
     if (!value || typeof value !== "object" || !("report" in value) || !isReport(value.report)) {
         return undefined;
@@ -109,6 +123,9 @@ function restoreRun(stored: string): ReviewRun | undefined {
             (Object.values(Effort) as string[]).includes(run.effort)
                 ? run.effort
                 : undefined,
+        generation: generation || run.generation || undefined,
+        triage: restoreTriage(run.triage),
+        previous: Array.isArray(run.previous) ? run.previous.filter(isPastFinding) : undefined,
     };
 }
 
@@ -125,6 +142,7 @@ function runOf(job: ReviewJob): ReviewRun {
         error: job.error || undefined,
         agent: job.report?.agent || job.agent || undefined,
         effort: job.effort || undefined,
+        generation: job.generation || undefined,
     };
 }
 
@@ -142,6 +160,13 @@ export class ReviewQueue {
     /** Only a job belonging to the generation loaded from SQLite may reattach after a reload. */
     private readonly reconnecting = new Map<string, number>();
     private sequence = 0;
+    /** The result shown before a new check started, to compare with and carry choices from. */
+    private readonly baselines = new Map<
+        string,
+        { previous: PastFinding[]; triage?: Record<string, Triage> }
+    >();
+    /** Choices on findings are written one after another, per check. */
+    private readonly triageWrites = new Map<string, Promise<void>>();
 
     constructor(
         saved: Review[],
@@ -190,7 +215,7 @@ export class ReviewQueue {
             if (this.jobs.has(key)) {
                 continue;
             }
-            const run = restoreRun(review.report);
+            const run = restoreRun(review.report, review.generation);
             if (run) {
                 this.runs.set(key, run);
             } else if (this.runs.get(key)?.status === "done") {
@@ -205,6 +230,7 @@ export class ReviewQueue {
             return;
         }
         const jobId = `${Date.now()}-${++this.sequence}-${Math.random().toString(36).slice(2, 8)}`;
+        this.rememberBaseline(key);
         const run: ReviewRun = {
             status: "queued",
             entries: [],
@@ -285,6 +311,12 @@ export class ReviewQueue {
                 this.reconnecting.delete(key);
             }
         }
+        for (const key of this.baselines.keys()) {
+            if (!valid.has(key)) {
+                this.baselines.delete(key);
+                this.triageWrites.delete(key);
+            }
+        }
         for (const key of this.runs.keys()) {
             if (valid.has(key)) {
                 continue;
@@ -298,6 +330,66 @@ export class ReviewQueue {
             }
             this.runs.delete(key);
         }
+    }
+
+    /**
+     * Records what the person decided about a finding, or clears it with no choice. The change shows
+     * at once and is undone if it can't be saved.
+     */
+    setTriage(draft: Draft, id: string, choice: Triage | undefined): Promise<void> {
+        const key = draftKey(draft);
+        const run = this.runs.get(key);
+        if (run?.status !== "done" || !run.report || this.jobs.has(key)) {
+            return Promise.resolve();
+        }
+        const before = run.triage;
+        const next = { ...before };
+        if (choice) {
+            next[id] = choice;
+        } else {
+            delete next[id];
+        }
+        run.triage = Object.keys(next).length ? next : undefined;
+        this.changed();
+        const report = JSON.stringify(run);
+        const write = (this.triageWrites.get(key) ?? Promise.resolve())
+            .catch(() => undefined)
+            .then(async () => {
+                const saved =
+                    Boolean(run.generation) &&
+                    (await StorageService.SaveReport(draft, run.generation!, report));
+                if (!saved) {
+                    throw new Error("not saved");
+                }
+            })
+            .catch(() => {
+                // Only undo what this call changed, and only on the result still shown.
+                if (this.runs.get(key) === run && run.triage?.[id] === choice) {
+                    const restored = { ...run.triage };
+                    if (before?.[id]) {
+                        restored[id] = before[id];
+                    } else {
+                        delete restored[id];
+                    }
+                    run.triage = Object.keys(restored).length ? restored : undefined;
+                    this.changed();
+                }
+                this.warn("Obvizard couldn't save this choice. Try again.");
+            });
+        this.triageWrites.set(key, write);
+        return write;
+    }
+
+    /** Keeps the result shown before a new check, unless one is already kept for this check. */
+    private rememberBaseline(key: string) {
+        const shown = this.runs.get(key);
+        if (this.baselines.has(key) || shown?.status !== "done" || !shown.report) {
+            return;
+        }
+        this.baselines.set(key, {
+            previous: pastFindings(shown.report.findings ?? []),
+            triage: shown.triage,
+        });
     }
 
     /** After a reload, pick up the checks the backend is still running, and those that ended meanwhile. */
@@ -367,6 +459,7 @@ export class ReviewQueue {
             ) {
                 return;
             }
+            this.rememberBaseline(key);
             this.runs.set(key, run);
             this.changed();
             return;
@@ -374,6 +467,11 @@ export class ReviewQueue {
         // The event and the cancellation reply can both contain the same result.
         known.finishing = true;
         let result: ReviewRun | undefined = run;
+        const baseline = this.baselines.get(key);
+        if (run.status === "done" && baseline && run.report) {
+            run.previous = baseline.previous;
+            run.triage = carryTriage(baseline.triage, baseline.previous, run.report.findings ?? []);
+        }
         if (run.status === "done") {
             let saved: boolean;
             try {
@@ -392,7 +490,7 @@ export class ReviewQueue {
                 // Another window removed this draft or started a newer generation.
                 const state = await StorageService.Load().catch(() => undefined);
                 const latest = state?.reviews?.find((item) => draftKey(item) === key);
-                result = latest ? restoreRun(latest.report) : undefined;
+                result = latest ? restoreRun(latest.report, latest.generation) : undefined;
                 this.warn(
                     "This check was superseded or removed in another window. Its result was discarded."
                 );
@@ -403,6 +501,9 @@ export class ReviewQueue {
             return;
         }
         this.jobs.delete(key);
+        if (result?.status === "done") {
+            this.baselines.delete(key);
+        }
         if (result) {
             this.runs.set(key, result);
         } else {

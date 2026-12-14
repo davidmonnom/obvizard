@@ -183,12 +183,18 @@ function Tabs() {
 
 function Content({ draft }: { draft: Draft }) {
     const {
-        checks: { run, tab },
+        checks: { run, tab, queue },
         preferences,
         start,
     } = useApp();
     if (tab === "findings" && run?.report) {
-        return <ReportView report={run.report} ended={run.ended} />;
+        return (
+            <ReportView
+                run={run}
+                report={run.report}
+                onTriage={(id, choice) => void queue.setTriage(draft, id, choice)}
+            />
+        );
     }
     if (tab === "chat" && run?.report?.conversation) {
         return <Chat key={run.report.conversation} conversation={run.report.conversation} />;

@@ -24,7 +24,7 @@
 
 .status-eyebrow {
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .status-title {
@@ -94,7 +94,7 @@
 }
 
 .stepper-step[data-step="active"] .stepper-dot {
-  border-color: var(--primary);
+  border-color: var(--primary-ink);
   background: var(--gold-soft);
   color: var(--ink);
 }
@@ -124,7 +124,7 @@
 
 .stepper-step[data-step="active"] .stepper-note {
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .stepper-step[data-step="error"] .stepper-note {
@@ -143,7 +143,7 @@
 
 .step-away svg {
   flex: none;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .activity {
@@ -196,7 +196,7 @@
 
 .timeline-row[aria-current="step"] .timeline-time {
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .timeline-text {

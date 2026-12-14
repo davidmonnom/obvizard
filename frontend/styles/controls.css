@@ -34,8 +34,8 @@
 }
 
 .button.secondary:hover:not(:disabled) {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--primary-ink);
+  color: var(--primary-ink);
 }
 
 .button.ghost {
@@ -181,7 +181,7 @@
 .pill[data-tone="run"] {
   border-color: transparent;
   background: var(--surface-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .pill[data-tone="run"]::before {

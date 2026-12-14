@@ -240,6 +240,18 @@
   color: var(--text-muted);
 }
 
+.section-aside {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.section-aside::before {
+  content: "·";
+  margin-right: 8px;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;

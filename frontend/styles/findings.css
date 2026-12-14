@@ -48,6 +48,85 @@
   color: var(--text);
 }
 
+/* The summary folds to three lines; the findings below are what people act on. */
+.verdict-summary .markdown {
+  gap: 8px;
+}
+
+.verdict-summary .markdown p {
+  white-space: normal;
+}
+
+/* Inline code keeps the 20px line, so three lines fold exactly. */
+.verdict-summary .markdown :not(pre)>code {
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.verdict-summary[data-open="false"] {
+  max-height: 60px;
+  overflow: hidden;
+}
+
+.verdict-more {
+  justify-self: start;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.verdict-changes {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+}
+
+.verdict-changes > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.verdict-changes-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.verdict-changes-lead {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.fixed-findings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 24px;
+  list-style: none;
+}
+
+.fixed-findings li {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.fixed-findings code {
+  font-size: 12px;
+}
+
+.fixed-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--status-clear);
+}
+
 .verdict-counts {
   display: flex;
   flex-wrap: wrap;
@@ -60,9 +139,11 @@
   gap: 16px;
 }
 
+/* Folded findings read as one list with hairlines, like an inbox; the open one stands apart as a
+   card of its own. Runs of folded findings get rounded corners only at their ends. */
 .finding-cards {
   display: grid;
-  gap: 16px;
+  gap: 0;
 }
 
 .finding-card {
@@ -78,6 +159,35 @@
 .finding-card[data-open="false"] {
   padding: 0;
   overflow: hidden;
+  border-radius: 0;
+}
+
+.finding-card[data-open="false"]+.finding-card[data-open="false"] {
+  border-top: 1px solid var(--border);
+}
+
+.finding-card[data-open="false"]:first-child,
+.finding-card[data-open="true"]+.finding-card[data-open="false"] {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+
+.finding-card[data-open="false"]:last-child,
+.finding-card[data-open="false"]:has(+ .finding-card[data-open="true"]) {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.finding-card[data-open="true"] {
+  margin: 16px 0;
+}
+
+.finding-card[data-open="true"]:first-child {
+  margin-top: 0;
+}
+
+.finding-card[data-open="true"]:last-child {
+  margin-bottom: 0;
 }
 
 .finding-heading {
@@ -91,7 +201,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding: 18px 24px;
+  padding: 14px 24px;
   border: 0;
   background: none;
   color: inherit;
@@ -175,6 +285,54 @@
 
 .finding-severity[data-tone="ok"] {
   color: var(--status-clear);
+}
+
+/* Dealt with: the card steps back, the word says why. */
+.finding-card[data-triage] .finding-summary-title {
+  color: var(--text-muted);
+}
+
+.finding-triage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+/* "New since the last check": a small tinted tag, never a severity colour. */
+.finding-new {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-bg);
+  color: var(--tint-ink);
+  font: 500 11px/1 var(--font-sans);
+}
+
+.finding-summary-meta>.finding-new::before {
+  content: none;
+}
+
+.finding-summary-meta>.finding-new {
+  margin-left: 6px;
+}
+
+.finding-triage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-left: auto;
+}
+
+.finding-triage-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .finding-chevron {
@@ -281,7 +439,7 @@
   place-items: center;
   border-radius: var(--radius);
   background: var(--surface-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .report-footer {
@@ -301,10 +459,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Code excerpt, on ink */
+/* Code excerpt: on a soft surface in light mode, on ink in dark mode. */
 .code-viewport {
   overflow: auto;
   max-width: 100%;
+  border: 1px solid var(--code-line);
   border-radius: var(--radius);
   background: var(--code-bg);
 }
@@ -334,6 +493,22 @@
 .code-line[data-anchor="true"] {
   background: var(--diff-focus);
   box-shadow: inset 3px 0 0 var(--gold);
+}
+
+/* The cited line takes the finding's severity, so the excerpt says the same thing as the badge. */
+.code-viewport[data-tone="high"] .code-line[data-anchor="true"] {
+  background: var(--fix-bg);
+  box-shadow: inset 3px 0 0 var(--status-fix);
+}
+
+.code-viewport[data-tone="med"] .code-line[data-anchor="true"] {
+  background: var(--look-bg);
+  box-shadow: inset 3px 0 0 var(--status-look);
+}
+
+.code-viewport[data-tone="ok"] .code-line[data-anchor="true"] {
+  background: var(--clear-bg);
+  box-shadow: inset 3px 0 0 var(--status-clear);
 }
 
 .code-line code {

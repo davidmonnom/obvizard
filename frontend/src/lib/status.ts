@@ -4,6 +4,7 @@ export type Tone =
 
 import { plural } from "./format";
 import { stages } from "./reviews";
+import { openFindings } from "./triage";
 import type { ReviewRun } from "./reviews";
 
 /** How serious a finding is, in the words Obvizard uses everywhere: sidebar, verdict and cards. */
@@ -78,13 +79,19 @@ export function outcome(run?: ReviewRun): { text: string; tone: Tone; partial?: 
         case "cancelled":
             return { text: "Stopped", tone: "" };
         case "done": {
-            const counts = countBySeverity(run.report?.findings ?? []);
+            const findings = run.report?.findings ?? [];
+            // Findings marked as handled or not an issue no longer count.
+            const counts = countBySeverity(openFindings(findings, run.triage));
             const partial = Boolean(run.report && incomplete(run.report));
             if (counts.high) {
                 return { text: `${counts.high} to fix`, tone: "high", partial };
             }
             if (counts.medium) {
                 return { text: `${counts.medium} to look at`, tone: "med", partial };
+            }
+            const reported = countBySeverity(findings);
+            if (reported.high || reported.medium) {
+                return { text: "All handled", tone: "ok", partial };
             }
             return partial
                 ? { text: "Not fully checked", tone: "" }

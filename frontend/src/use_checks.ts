@@ -3,19 +3,27 @@ import { StorageService } from "../bindings/obvizard/internal/app";
 import type { Review } from "../bindings/obvizard/internal/storage";
 import { draftKey, restoreDrafts, type Draft } from "./lib/drafts";
 import { ReviewQueue } from "./lib/reviews";
-import { groupDrafts, matchesSearch } from "./lib/groups";
+import {
+    filterCounts,
+    filterOf,
+    groupDrafts,
+    matchesSearch,
+    type StatusFilter,
+} from "./lib/groups";
 
 export type Tab = "activity" | "chat" | "details" | "findings";
 
 export function useChecks(saved: Review[], warn: (text: string) => void) {
     const [drafts, setDrafts] = useState(() => restoreDrafts(saved));
     const [search, setSearch] = useState("");
+    const [filter, setFilter] = useState<StatusFilter>("all");
     const [selection, setSelection] = useState("");
     const [chosenTab, setTab] = useState<Tab>();
     const [saving, setSaving] = useState(false);
     const [revision, refresh] = useReducer((n) => n + 1, 0);
     const [queue] = useState(() => new ReviewQueue(saved, refresh, warn));
-    const groups = groupDrafts(drafts, search, queue.runs);
+    const groups = groupDrafts(drafts, search, queue.runs, filter);
+    const counts = filterCounts(drafts, search, queue.runs);
     const visible = groups.flatMap((group) => group.items);
     const draft =
         (visible.length ? visible : drafts).find((item) => draftKey(item) === selection) ??
@@ -39,8 +47,12 @@ export function useChecks(saved: Review[], warn: (text: string) => void) {
 
     function reveal(item: Draft) {
         const key = draftKey(item);
-        if (!matchesSearch(search, item, queue.runs.get(key))) {
+        const run = queue.runs.get(key);
+        if (!matchesSearch(search, item, run)) {
             setSearch("");
+        }
+        if (filter !== "all" && filterOf(run) !== filter) {
+            setFilter("all");
         }
         select(key);
         requestAnimationFrame(() =>
@@ -123,6 +135,9 @@ export function useChecks(saved: Review[], warn: (text: string) => void) {
         setTab,
         search,
         setSearch,
+        filter,
+        setFilter,
+        counts,
         groups,
         visible,
         save,

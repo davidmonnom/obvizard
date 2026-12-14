@@ -90,7 +90,8 @@ export function draftTitle(draft: Draft, run?: ReviewRun): string | undefined {
 
 /** Reports often quote full GitHub links; show them the way the rest of Obvizard names pull requests. */
 export function readableLinks(text: string): string {
-    return text.replace(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g, (url) =>
+    // A Markdown link keeps its target: only the text people read is shortened.
+    return text.replace(/(?<!\]\()https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g, (url) =>
         prLabel(url)
     );
 }

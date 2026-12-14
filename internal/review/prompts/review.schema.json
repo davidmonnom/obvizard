@@ -1,7 +1,7 @@
 {
   "type":"object","additionalProperties":false,"required":["summary","complete","coverageGaps","findings"],
   "properties":{
-    "summary":{"type":"string","description":"Review summary in English"},
+    "summary":{"type":"string","description":"Two to four sentences in English: the overall assessment, without repeating the findings"},
     "complete":{"type":"boolean"},
     "coverageGaps":{"type":"array","maxItems":10,"items":{"type":"string"},"description":"Material checks you could not complete, with the PR, file or behavior and the reason, in English. Empty if none."},
     "findings":{"type":"array","maxItems":20,"items":{
