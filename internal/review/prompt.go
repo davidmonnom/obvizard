@@ -31,7 +31,7 @@ var (
 	citationRepositoryPath = []string{"properties", "corrections", "items", "properties", "repository"}
 )
 
-// withRepositories limits a schema's repository field to the snapshots of
+// withRepositories limits a schema's repository field to the code folders of
 // this check, so the assistant can only cite a folder that exists.
 func withRepositories(schema []byte, path []string, sources []Source) ([]byte, error) {
 	var root map[string]any
@@ -60,16 +60,16 @@ func withRepositories(schema []byte, path []string, sources []Source) ([]byte, e
 	return bytes.TrimSpace(out.Bytes()), nil
 }
 
-// snapshotFolders tells the assistant where each repository's code is.
-func snapshotFolders(sources []Source) string {
+// folderList tells the assistant where each repository's code is.
+func folderList(sources []Source) string {
 	folders := make([]string, len(sources))
 	for i, source := range sources {
 		folders[i] = source.Repository + "/"
 	}
-	return "Snapshots are in " + strings.Join(folders, " and ") + "."
+	return "The code is in " + strings.Join(folders, " and ") + "."
 }
 
-// historyNote says which snapshots are Git worktrees, for an assistant that
+// historyNote says which code folders are Git worktrees, for an assistant that
 // can run read-only commands: the base of a pull request is in the history,
 // so the old code needs no rebuilding from the diff.
 func historyNote(dir string, sources []Source) string {

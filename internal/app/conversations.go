@@ -91,7 +91,7 @@ func (k *conversationKeeper) create(ctx context.Context, kind agent.Kind) (stora
 		kind = agent.KindClaude
 	}
 	conversation := storage.Conversation{
-		ID: hex.EncodeToString(id[:]), Agent: string(kind), Snapshots: "[]", Created: k.now().UnixMilli(),
+		ID: hex.EncodeToString(id[:]), Agent: string(kind), Folders: "[]", Created: k.now().UnixMilli(),
 	}
 	k.hold(conversation.ID)
 	k.mu.Lock()
@@ -106,11 +106,11 @@ func (k *conversationKeeper) create(ctx context.Context, kind agent.Kind) (stora
 
 // finish records what a check that ended well needs to be continued.
 func (k *conversationKeeper) finish(ctx context.Context, id string, session review.Session) error {
-	snapshots, err := json.Marshal(session.Snapshots)
+	folders, err := json.Marshal(session.Folders)
 	if err != nil {
 		return err
 	}
-	return k.saved.store.FinishConversation(ctx, id, session.ID, string(snapshots))
+	return k.saved.store.FinishConversation(ctx, id, session.ID, string(folders))
 }
 
 func (k *conversationKeeper) hold(id string) {
@@ -118,7 +118,7 @@ func (k *conversationKeeper) hold(id string) {
 	k.held[id]++
 	done := k.pruning[id]
 	k.mu.Unlock()
-	// Never restore a snapshot while the previous copy is being removed.
+	// Never restore a folder while the previous copy is being removed.
 	if done != nil {
 		<-done
 	}
@@ -231,11 +231,11 @@ func (k *conversationKeeper) pruneIdle(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	var snapshots []review.Snapshot
-	if err := json.Unmarshal([]byte(conversation.Snapshots), &snapshots); err != nil {
+	var folders []review.CodeFolder
+	if err := json.Unmarshal([]byte(conversation.Folders), &folders); err != nil {
 		return err
 	}
-	return review.Prune(k.folder(id), snapshots)
+	return review.Prune(k.folder(id), folders)
 }
 
 // sweep removes the conversations no saved report refers to, except those in

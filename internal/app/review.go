@@ -10,13 +10,13 @@ import (
 
 	"obvizard/internal/addon/all"
 	"obvizard/internal/agent"
+	"obvizard/internal/archive"
+	"obvizard/internal/archivecache"
 	"obvizard/internal/claude"
 	"obvizard/internal/codex"
 	"obvizard/internal/github"
 	"obvizard/internal/gitrepo"
 	"obvizard/internal/review"
-	"obvizard/internal/snapshot"
-	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
 	"obvizard/internal/tools"
 )
@@ -57,7 +57,7 @@ type ReviewRequest struct {
 type ReviewService struct {
 	saved *StorageService
 	slots chan struct{}
-	cache *sourcecache.Cache
+	cache *archivecache.Cache
 	// repositories are the Git clones checks read, or nil without Git.
 	repositories *gitrepo.Store
 	// tools serves read-only tools to the assistants, or is nil.
@@ -73,7 +73,7 @@ type ReviewService struct {
 // NewReviewService runs up to concurrent checks at once, sharing the Git
 // clones in repositories, or without them the archives in cache. The checks
 // that can be continued keep their analysis folder in sessions.
-func NewReviewService(cache *sourcecache.Cache, repositories *gitrepo.Store, concurrent int, saved *StorageService, sessions string) *ReviewService {
+func NewReviewService(cache *archivecache.Cache, repositories *gitrepo.Store, concurrent int, saved *StorageService, sessions string) *ReviewService {
 	service := &ReviewService{
 		slots: make(chan struct{}, concurrent), cache: cache, repositories: repositories, tools: newLauncher(repositories),
 		saved: saved, ctx: context.Background(),
@@ -330,7 +330,7 @@ func (p progressEvents) Usage(usage agent.Usage) {
 // code is where checks get their code: the Git clones, with history, or the
 // GitHub archives when Git is missing or fails.
 func (s *ReviewService) code(gh *github.Client, token string) review.Code {
-	archives := review.Archives{Writer: snapshot.Writer{Source: gh, Cache: s.cache}}
+	archives := review.Archives{Writer: archive.Writer{Source: gh, Cache: s.cache}}
 	if s.repositories == nil {
 		return archives
 	}

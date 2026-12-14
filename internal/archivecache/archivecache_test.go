@@ -1,4 +1,4 @@
-package sourcecache
+package archivecache
 
 import (
 	"os"

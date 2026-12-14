@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SourceCacheService } from "../../bindings/obvizard/internal/app";
-import type { Source } from "../../bindings/obvizard/internal/sourcecache";
+import { CodeCacheService } from "../../bindings/obvizard/internal/app";
+import type { Source, Summary } from "../../bindings/obvizard/internal/archivecache";
+import type { Clone } from "../../bindings/obvizard/internal/gitrepo";
 import { useApp } from "../app";
 import { fileSize, plural } from "../lib/format";
 import { openGitHub, prNumber, repositoryTitle } from "../lib/pulls";
@@ -13,7 +14,7 @@ interface Actions {
     remove: (source: Source) => void;
 }
 
-function Version({ source, actions }: { source: Source; actions: Actions }) {
+function ArchiveVersion({ source, actions }: { source: Source; actions: Actions }) {
     const { repository, title, branch, sha, pullUrl, kept } = source;
     const name = title ? repositoryTitle(repository, title) : branch || sha.slice(0, 12);
     const label = kept ? "Unpin" : "Pin";
@@ -76,7 +77,15 @@ function Version({ source, actions }: { source: Source; actions: Actions }) {
     );
 }
 
-function Repository({ name, items, actions }: { name: string; items: Source[]; actions: Actions }) {
+function ArchiveRepository({
+    name,
+    items,
+    actions,
+}: {
+    name: string;
+    items: Source[];
+    actions: Actions;
+}) {
     const [expanded, setExpanded] = useState(false);
     const total = items.reduce((sum, item) => sum + item.bytes, 0);
 
@@ -89,7 +98,7 @@ function Repository({ name, items, actions }: { name: string; items: Source[]; a
                 </th>
             </tr>
             {(expanded ? items : items.slice(0, 1)).map((source) => (
-                <Version key={source.sha} source={source} actions={actions} />
+                <ArchiveVersion key={source.sha} source={source} actions={actions} />
             ))}
             {items.length > 1 && (
                 <tr className="cache-more-row">
@@ -112,14 +121,180 @@ function Repository({ name, items, actions }: { name: string; items: Source[]; a
     );
 }
 
+function CloneRow({
+    clone,
+    busy,
+    remove,
+}: {
+    clone: Clone;
+    busy: boolean;
+    remove: (clone: Clone) => void;
+}) {
+    return (
+        <tr className="cache-row">
+            <td className="cache-name">
+                <strong>{clone.repository}</strong>
+                <span className="cache-refs">
+                    {plural(clone.commits, "commit kept", "commits kept")}
+                </span>
+            </td>
+            <td className="cache-number">{fileSize(clone.bytes)}</td>
+            <td className="cache-number">
+                {clone.lastUsed ? <RelativeTime at={clone.lastUsed} /> : "Never"}
+            </td>
+            <td className="cache-actions">
+                {clone.inUse ? (
+                    <Pill tone="run">In use</Pill>
+                ) : (
+                    <button
+                        type="button"
+                        className="link-button"
+                        disabled={busy}
+                        aria-label={"Remove " + clone.repository}
+                        title="Remove now. The next check of this repository clones it again."
+                        onClick={() => remove(clone)}
+                    >
+                        Remove
+                    </button>
+                )}
+            </td>
+        </tr>
+    );
+}
+
+function Clones({
+    clones,
+    busy,
+    remove,
+}: {
+    clones: Clone[];
+    busy: boolean;
+    remove: (clone: Clone) => void;
+}) {
+    return (
+        <div className="cache-table-wrap">
+            {clones.length > 0 && (
+                <table className="cache-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Repository</th>
+                            <th scope="col" className="cache-number">
+                                Size
+                            </th>
+                            <th scope="col" className="cache-number">
+                                Last used
+                            </th>
+                            <th scope="col" className="cache-actions">
+                                Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {clones.map((clone) => (
+                            <CloneRow
+                                key={clone.repository}
+                                clone={clone}
+                                busy={busy}
+                                remove={remove}
+                            />
+                        ))}
+                    </tbody>
+                </table>
+            )}
+        </div>
+    );
+}
+
+function Archives({
+    summary,
+    actions,
+    clear,
+}: {
+    summary: Summary;
+    actions: Actions;
+    clear: () => void;
+}) {
+    const sources = summary.sources ?? [];
+    const groups = new Map<string, Source[]>();
+    for (const source of sources) {
+        const name = source.repository || "Other";
+        groups.set(name, [...(groups.get(name) ?? []), source]);
+    }
+    return (
+        <section className="cache-archives" aria-labelledby="archives-title">
+            <header className="card-header-row">
+                <div>
+                    <h3 id="archives-title">Archives without history</h3>
+                    <p>
+                        Downloaded when Git couldn't be used. Pinned versions are never cleaned up.
+                    </p>
+                </div>
+                <button
+                    id="clear-source-cache"
+                    type="button"
+                    className="button secondary small"
+                    disabled={actions.busy || !sources.some((source) => !source.kept)}
+                    onClick={clear}
+                >
+                    Clean up unpinned
+                </button>
+            </header>
+            <div className="cache-meter">
+                <span>
+                    <strong>{fileSize(summary.bytes)}</strong> of {fileSize(summary.limit)} used
+                </span>
+                <div className="meter" role="presentation">
+                    <span
+                        style={{
+                            width:
+                                (summary.limit
+                                    ? Math.min(100, (summary.bytes / summary.limit) * 100)
+                                    : 0) + "%",
+                        }}
+                    />
+                </div>
+            </div>
+            <div id="source-cache-list" className="cache-table-wrap">
+                <table className="cache-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Pull request</th>
+                            <th scope="col" className="cache-number">
+                                Size
+                            </th>
+                            <th scope="col" className="cache-number">
+                                Last used
+                            </th>
+                            <th scope="col" className="cache-actions">
+                                Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    {[...groups]
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([name, items]) => (
+                            <ArchiveRepository
+                                key={name}
+                                name={name}
+                                items={items}
+                                actions={actions}
+                            />
+                        ))}
+                </table>
+            </div>
+        </section>
+    );
+}
+
 export function Cache() {
     const { settings, feedback } = useApp();
+    // What the person removed, hidden while the undo is offered.
     const [pending, setPending] = useState<string>();
     const client = useQueryClient();
-    const queryKey = ["sourceCache"];
+    const queryKey = ["codeCache"];
     const { data, error } = useQuery({
         queryKey,
-        queryFn: () => SourceCacheService.Summary(),
+        queryFn: () => CodeCacheService.Summary(),
         enabled: settings,
     });
     const {
@@ -131,28 +306,35 @@ export function Cache() {
         onSettled: () => client.invalidateQueries({ queryKey }),
     });
 
-    const sources = (data?.sources ?? []).filter((source) => source.sha !== pending);
-    const groups = new Map<string, Source[]>();
-    for (const source of sources) {
-        const name = source.repository || "Other";
-        groups.set(name, [...(groups.get(name) ?? []), source]);
+    const clones = (data?.clones ?? []).filter((clone) => "clone:" + clone.repository !== pending);
+    const archives = data?.archives;
+    const sources = (archives?.sources ?? []).filter((source) => source.sha !== pending);
+    const total =
+        clones.reduce((sum, clone) => sum + clone.bytes, 0) +
+        sources.reduce((sum, source) => sum + source.bytes, 0);
+
+    /** Removes after a few seconds, unless the person undoes it. */
+    function removeLater(key: string, text: string, change: () => Promise<void>) {
+        feedback.notify({
+            text,
+            undo: () => setPending(undefined),
+            onEnd: () => {
+                setPending(undefined);
+                mutate(change);
+            },
+        });
+        setPending(key);
     }
 
     const actions: Actions = {
         busy: isPending,
         pin(source) {
-            mutate(() => SourceCacheService.Keep(source.sha, !source.kept));
+            mutate(() => CodeCacheService.KeepArchive(source.sha, !source.kept));
         },
         remove(source) {
-            feedback.notify({
-                text: `Version removed · ${fileSize(source.bytes)} freed`,
-                undo: () => setPending(undefined),
-                onEnd: () => {
-                    setPending(undefined);
-                    mutate(() => SourceCacheService.Remove(source.sha));
-                },
-            });
-            setPending(source.sha);
+            removeLater(source.sha, `Version removed · ${fileSize(source.bytes)} freed`, () =>
+                CodeCacheService.RemoveArchive(source.sha)
+            );
         },
     };
 
@@ -162,78 +344,53 @@ export function Cache() {
                 <div>
                     <h2 id="sources-title">Downloaded code</h2>
                     <p>
-                        Kept on your computer so checking again is quick. Pinned versions are never
-                        cleaned up.
+                        A Git clone of each repository you check, kept on your computer: later
+                        checks only download what changed.
                     </p>
                 </div>
-                <button
-                    id="clear-source-cache"
-                    type="button"
-                    className="button secondary small"
-                    disabled={isPending || !sources.some((source) => !source.kept)}
-                    onClick={() => {
-                        feedback.dismiss();
-                        mutate(() => SourceCacheService.ClearUnkept());
-                    }}
-                >
-                    Clean up unpinned
-                </button>
             </header>
             <div className="cache-meter">
                 <span id="source-cache-text">
                     {error ? (
                         "Obvizard couldn't read its download folder."
-                    ) : sources.length && data ? (
+                    ) : total > 0 ? (
                         <>
-                            <strong>{fileSize(data.bytes)}</strong> of {fileSize(data.limit)} used
+                            <strong>{fileSize(total)}</strong> on this computer
                         </>
                     ) : (
                         "Nothing downloaded yet"
                     )}
                 </span>
-                <div className="meter" role="presentation">
-                    <span
-                        id="source-cache-bar"
-                        style={{
-                            width:
-                                (data?.limit ? Math.min(100, (data.bytes / data.limit) * 100) : 0) +
-                                "%",
-                        }}
-                    />
-                </div>
-            </div>
-            <div id="source-cache-list" className="cache-table-wrap">
-                {groups.size > 0 && (
-                    <table className="cache-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Pull request</th>
-                                <th scope="col" className="cache-number">
-                                    Size
-                                </th>
-                                <th scope="col" className="cache-number">
-                                    Last used
-                                </th>
-                                <th scope="col" className="cache-actions">
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-                        {[...groups]
-                            .sort(([a], [b]) => a.localeCompare(b))
-                            .map(([name, items]) => (
-                                <Repository
-                                    key={name}
-                                    name={name}
-                                    items={items}
-                                    actions={actions}
-                                />
-                            ))}
-                    </table>
+                {data && !data.git && (
+                    <span className="cache-note">
+                        Git 2.32 or newer wasn't found, so checks download the code without its
+                        history.
+                    </span>
                 )}
             </div>
+            <Clones
+                clones={clones}
+                busy={isPending}
+                remove={(clone) =>
+                    removeLater(
+                        "clone:" + clone.repository,
+                        `${clone.repository} removed · ${fileSize(clone.bytes)} freed`,
+                        () => CodeCacheService.RemoveClone(clone.repository)
+                    )
+                }
+            />
+            {archives && sources.length > 0 && (
+                <Archives
+                    summary={{ ...archives, sources }}
+                    actions={actions}
+                    clear={() => {
+                        feedback.dismiss();
+                        mutate(() => CodeCacheService.ClearArchives());
+                    }}
+                />
+            )}
             <p id="source-cache-undo" className="cache-undo">
-                {sources.length > 0 &&
+                {(clones.length > 0 || sources.length > 0) &&
                     "Removed something by mistake? You can undo for a few seconds."}
             </p>
             {failure && (

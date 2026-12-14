@@ -38,7 +38,7 @@ func ParsePullRequest(raw string) (PullRequest, error) {
 	return PullRequest{}, errors.New("Enter the link to a GitHub pull request, like https://github.com/owner/repository/pull/123.")
 }
 
-// ValidRepositoryName reports whether a repository name can name a snapshot
+// ValidRepositoryName reports whether a repository name can name a code
 // folder in an analysis directory, next to the prompt and diff files.
 func ValidRepositoryName(name string) bool {
 	return name != "" && name != "." && name != ".." &&

@@ -2,6 +2,7 @@ package gitrepo
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -284,4 +285,44 @@ func TestEnvironmentKeepsTheTokenForGitHub(t *testing.T) {
 	if strings.Contains(strings.Join(Environment(""), "\n"), "extraHeader") {
 		t.Error("an anonymous environment has an authorization header")
 	}
+}
+
+func TestClonesAreListedAndRemovedOnceUnused(t *testing.T) {
+	o := newOrigin(t, true)
+	store := newStore(t, o)
+	if clones, err := store.Clones(context.Background()); err != nil || len(clones) != 0 {
+		t.Fatalf("before any check: %+v, %v", clones, err)
+	}
+	folder, _ := worktree(t, store, o.checkout())
+	clones, err := store.Clones(context.Background())
+	if err != nil || len(clones) != 1 {
+		t.Fatalf("clones = %+v, %v", clones, err)
+	}
+	c := clones[0]
+	// The test's remote is a folder, so the name comes from the clone's path.
+	if c.Repository != "acme/app" || c.Bytes == 0 || c.LastUsed == 0 || c.Commits != 2 || !c.InUse {
+		t.Fatalf("clone = %+v", c)
+	}
+	if err := store.RemoveClone("acme/app"); !errors.Is(err, ErrInUse) {
+		t.Fatalf("removing a clone in use: %v", err)
+	}
+	if err := Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RemoveClone("ACME/app"); err != nil {
+		t.Fatal(err)
+	}
+	if clones, err := store.Clones(context.Background()); err != nil || len(clones) != 0 {
+		t.Fatalf("after removal: %+v, %v", clones, err)
+	}
+	if _, err := os.Stat(filepath.Join(store.root, "acme")); !os.IsNotExist(err) {
+		t.Errorf("the owner's folder stayed: %v", err)
+	}
+	for _, name := range []string{"acme", "../etc", "acme/../x", ""} {
+		if err := store.RemoveClone(name); err == nil {
+			t.Errorf("%q was accepted", name)
+		}
+	}
+	// The next check clones it again.
+	worktree(t, store, o.checkout())
 }

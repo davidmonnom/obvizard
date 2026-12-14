@@ -14,10 +14,10 @@ import (
 	"testing"
 
 	"obvizard/internal/agent"
+	"obvizard/internal/archive"
 	"obvizard/internal/claude"
 	"obvizard/internal/fixture"
 	"obvizard/internal/github"
-	"obvizard/internal/snapshot"
 )
 
 // recorder keeps the progress of a check.
@@ -32,7 +32,7 @@ func (r *recorder) Progress(stage Stage, message string) {
 func (r *recorder) Usage(usage agent.Usage) { r.usage = usage }
 
 func reviewer(gh *github.Client, command claude.Command) Reviewer {
-	return Reviewer{GitHub: gh, Code: Archives{Writer: snapshot.Writer{Source: gh}}, Agent: claude.New("claude", command)}
+	return Reviewer{GitHub: gh, Code: Archives{Writer: archive.Writer{Source: gh}}, Agent: claude.New("claude", command)}
 }
 
 func TestReviewPairReadsBothHeadsAndChecksFindingAnchors(t *testing.T) {
@@ -168,7 +168,7 @@ JSON
 		t.Fatalf("unexpected diff excerpt: %+v", excerpt)
 	}
 	if excerpt := report.Findings[1].Excerpt; len(excerpt) != 2 || excerpt[1].Line != 2 || excerpt[1].Kind != "context" || excerpt[1].Text != "unchanged context" {
-		t.Fatalf("unexpected snapshot excerpt: %+v", excerpt)
+		t.Fatalf("unexpected folder excerpt: %+v", excerpt)
 	}
 	if report.Language != "en" {
 		t.Fatalf("unexpected report language: %q", report.Language)
@@ -210,7 +210,7 @@ set -eu
 [ -s fluvy/app.py ] && [ -s fluvy.diff ]
 case "$*" in *'"repository":{"enum":["fluvy"],"type":"string"}'*) ;; *) exit 30;; esac
 input=$(/bin/cat)
-case "$input" in 'Snapshots are in fluvy/.'*) ;; *) exit 31;; esac
+case "$input" in 'The code is in fluvy/.'*) ;; *) exit 31;; esac
 # Like Claude Code, save the transcript of a kept conversation, in the
 # folder Obvizard prepared for it.
 session=""
@@ -267,8 +267,8 @@ JSON
 	if result.Session.ID == "" {
 		t.Fatal("a kept check lost its conversation")
 	}
-	if want := []Snapshot{{Folder: "fluvy", Remote: "acme/fluvy", Repository: "acme/fluvy", SHA: sha, Branch: "fix-login", PullURL: pr.URL(), Title: "Fix login", BaseSHA: strings.Repeat("f", 40), BaseBranch: "main"}}; !slices.Equal(result.Session.Snapshots, want) {
-		t.Fatalf("snapshots = %+v", result.Session.Snapshots)
+	if want := []CodeFolder{{Folder: "fluvy", Remote: "acme/fluvy", Repository: "acme/fluvy", SHA: sha, Branch: "fix-login", PullURL: pr.URL(), Title: "Fix login", BaseSHA: strings.Repeat("f", 40), BaseBranch: "main"}}; !slices.Equal(result.Session.Folders, want) {
+		t.Fatalf("folders = %+v", result.Session.Folders)
 	}
 	if _, err := os.Stat(filepath.Join(kept, "fluvy")); !os.IsNotExist(err) {
 		t.Fatalf("the code stayed after the check: %v", err)
@@ -279,7 +279,7 @@ JSON
 		}
 	}
 
-	if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{Source: gh}}, kept, result.Session.Snapshots, func(string) {}); err != nil {
+	if err := Restore(t.Context(), Archives{Writer: archive.Writer{Source: gh}}, kept, result.Session.Folders, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(filepath.Join(kept, "fluvy", "app.py")); err != nil || string(data) != "new\n" {
@@ -289,7 +289,7 @@ JSON
 	if data, _ := os.ReadFile(chatPrompt); err != nil || !strings.Contains(string(data), "Never answer in JSON") || !strings.Contains(string(data), "Check carefully.") {
 		t.Fatalf("chat prompt = %q, %v", data, err)
 	}
-	if err := Prune(kept, result.Session.Snapshots); err != nil {
+	if err := Prune(kept, result.Session.Folders); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(kept, "fluvy")); !os.IsNotExist(err) {
@@ -313,11 +313,11 @@ JSON
 func TestRestoreRefusesFoldersOutsideTheCheck(t *testing.T) {
 	dir := t.TempDir()
 	for _, folder := range []string{"", "..", "../x", "a/b", "/etc"} {
-		if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{}}, dir, []Snapshot{{Folder: folder}}, func(string) {}); err == nil {
+		if err := Restore(t.Context(), Archives{Writer: archive.Writer{}}, dir, []CodeFolder{{Folder: folder}}, func(string) {}); err == nil {
 			t.Errorf("folder %q was accepted", folder)
 		}
 	}
-	if err := Restore(t.Context(), Archives{Writer: snapshot.Writer{}}, filepath.Join(dir, "gone"), nil, func(string) {}); err == nil {
+	if err := Restore(t.Context(), Archives{Writer: archive.Writer{}}, filepath.Join(dir, "gone"), nil, func(string) {}); err == nil {
 		t.Error("a missing check folder was accepted")
 	}
 }
@@ -380,7 +380,7 @@ func TestSchemasListOnlyTheCheckedRepositories(t *testing.T) {
 	if err != nil || !bytes.Contains(schema, []byte(`"repository":{"enum":["fluvy"],"type":"string"}`)) {
 		t.Fatalf("unexpected citation schema: %s, %v", schema, err)
 	}
-	if folders := snapshotFolders(sources); folders != "Snapshots are in fluvy/ and fluvy-api/." {
+	if folders := folderList(sources); folders != "The code is in fluvy/ and fluvy-api/." {
 		t.Fatalf("unexpected folders: %s", folders)
 	}
 }

@@ -95,7 +95,7 @@ type CodeLine struct {
 	Kind string `json:"kind"`
 }
 
-// Source is a repository snapshot the assistant read. PullURL is empty for a
+// Source is a repository the assistant read, at one commit. PullURL is empty for a
 // repository added only as context.
 type Source struct {
 	Repository string `json:"repository"`

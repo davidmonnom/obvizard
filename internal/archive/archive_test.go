@@ -1,4 +1,4 @@
-package snapshot
+package archive
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"obvizard/internal/archivecache"
 	"obvizard/internal/fixture"
-	"obvizard/internal/sourcecache"
 )
 
 // archives serves the same archive for every commit and counts downloads.
@@ -27,14 +27,14 @@ func (a *archives) Tarball(context.Context, string, string) (io.ReadCloser, erro
 func write(t *testing.T, w Writer, sha string) (string, error) {
 	t.Helper()
 	destination := filepath.Join(t.TempDir(), "app")
-	err := w.Write(context.Background(), "acme/app", sha, destination, sourcecache.Label{Repository: "acme/app"}, func(string) {})
+	err := w.Write(context.Background(), "acme/app", sha, destination, archivecache.Label{Repository: "acme/app"}, func(string) {})
 	return destination, err
 }
 
-func TestSnapshotIsDownloadedOnceThenCached(t *testing.T) {
+func TestArchiveIsDownloadedOnceThenCached(t *testing.T) {
 	root := t.TempDir()
 	source := &archives{content: fixture.Archive(t, "app-abc/addons/module.py", "cached\n")}
-	w := Writer{Source: source, Cache: sourcecache.New(root, sourcecache.DefaultLimit)}
+	w := Writer{Source: source, Cache: archivecache.New(root, archivecache.DefaultLimit)}
 	sha := strings.Repeat("c", 40)
 	for range 3 {
 		destination, err := write(t, w, sha)
@@ -42,7 +42,7 @@ func TestSnapshotIsDownloadedOnceThenCached(t *testing.T) {
 			t.Fatal(err)
 		}
 		if content, err := os.ReadFile(filepath.Join(destination, "addons", "module.py")); err != nil || string(content) != "cached\n" {
-			t.Fatalf("unexpected snapshot %q, %v", content, err)
+			t.Fatalf("unexpected code %q, %v", content, err)
 		}
 	}
 	if source.downloads != 1 {
@@ -60,7 +60,7 @@ func TestDamagedCachedArchiveIsDownloadedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &archives{content: fixture.Archive(t, "app-abc/addons/module.py", "fresh\n")}
-	destination, err := write(t, Writer{Source: source, Cache: sourcecache.New(root, sourcecache.DefaultLimit)}, sha)
+	destination, err := write(t, Writer{Source: source, Cache: archivecache.New(root, archivecache.DefaultLimit)}, sha)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestIncompleteDownloadIsNotCached(t *testing.T) {
 	root := t.TempDir()
 	archive := fixture.Archive(t, "repo/module.py", "partial\n")
 	source := &archives{content: archive[:len(archive)-6]}
-	if _, err := write(t, Writer{Source: source, Cache: sourcecache.New(root, sourcecache.DefaultLimit)}, strings.Repeat("e", 40)); err == nil {
+	if _, err := write(t, Writer{Source: source, Cache: archivecache.New(root, archivecache.DefaultLimit)}, strings.Repeat("e", 40)); err == nil {
 		t.Fatal("a truncated archive was accepted")
 	}
 	if entries, _ := os.ReadDir(root); len(entries) != 0 {
@@ -84,10 +84,10 @@ func TestIncompleteDownloadIsNotCached(t *testing.T) {
 func TestSafePathFiltersConfigurationAndTraversal(t *testing.T) {
 	for _, raw := range []string{"repo/../secret", "repo/.git/config", "repo/.claude/settings.json", "repo/addons/CLAUDE.md", "repo/.mcp.json", "repo/AGENTS.md", "repo/addons/.codex/config.toml", "repo/.agents/skills/x.md", "/repo/module.py", "module.py"} {
 		if _, ok := SafePath(raw); ok {
-			t.Errorf("unsafe snapshot path accepted: %s", raw)
+			t.Errorf("unsafe archive path accepted: %s", raw)
 		}
 	}
 	if name, ok := SafePath("repo/addons/module.py"); !ok || name != filepath.FromSlash("addons/module.py") {
-		t.Errorf("valid snapshot path rejected: %s", name)
+		t.Errorf("valid archive path rejected: %s", name)
 	}
 }

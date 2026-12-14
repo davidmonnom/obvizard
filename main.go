@@ -14,10 +14,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"obvizard/internal/app"
+	"obvizard/internal/archivecache"
 	"obvizard/internal/formername"
 	"obvizard/internal/gitrepo"
 	"obvizard/internal/sandbox"
-	"obvizard/internal/sourcecache"
 	"obvizard/internal/storage"
 )
 
@@ -53,7 +53,7 @@ func main() {
 	sandbox.RunIfRequested()
 	// And as the tool server an assistant starts.
 	app.RunToolsIfRequested()
-	cacheRoot, err := sourcecache.DefaultRoot()
+	cacheRoot, err := archivecache.DefaultRoot()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -65,9 +65,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	cache := sourcecache.New(cacheRoot, sourcecache.DefaultLimit)
+	cache := archivecache.New(cacheRoot, archivecache.DefaultLimit)
 	saved := app.NewStorageService(databasePath)
-	reviews := app.NewReviewService(cache, repositories(), concurrentReviews, saved, sessionsRoot)
+	clones := repositories()
+	reviews := app.NewReviewService(cache, clones, concurrentReviews, saved, sessionsRoot)
 
 	obvizard := application.New(application.Options{
 		Name:        "Obvizard",
@@ -75,7 +76,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(&app.WorkspaceService{}),
 			application.NewService(saved),
-			application.NewService(app.NewSourceCacheService(cache)),
+			application.NewService(app.NewCodeCacheService(cache, clones)),
 			application.NewService(reviews),
 			application.NewService(app.NewChatService(reviews, concurrentChats)),
 			application.NewService(app.NewUpdateService(appVersion(), reviews)),

@@ -140,6 +140,7 @@ func (s *Store) Worktree(ctx context.Context, token string, c Checkout, destinat
 		Remove(staging)
 		return err
 	}
+	markUsed(repo)
 	return nil
 }
 
@@ -179,14 +180,7 @@ func ValidRef(ref string) bool {
 
 // lock waits until no other check uses the repository.
 func (s *Store) lock(repository string, progress func(string)) func() {
-	key := strings.ToLower(repository)
-	s.mu.Lock()
-	lock := s.locks[key]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		s.locks[key] = lock
-	}
-	s.mu.Unlock()
+	lock := s.repositoryLock(repository)
 	if !lock.TryLock() {
 		progress("Waiting for another check that uses this repository")
 		lock.Lock()
@@ -194,10 +188,28 @@ func (s *Store) lock(repository string, progress func(string)) func() {
 	return lock.Unlock
 }
 
+// repositoryLock is the lock of one repository's clone.
+func (s *Store) repositoryLock(repository string) *sync.Mutex {
+	key := strings.ToLower(repository)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lock := s.locks[key]
+	if lock == nil {
+		lock = &sync.Mutex{}
+		s.locks[key] = lock
+	}
+	return lock
+}
+
+// clonePath is where a repository's clone is. GitHub names are
+// case-insensitive, so the folder name is in lower case.
+func (s *Store) clonePath(repository string) string {
+	return filepath.Join(s.root, filepath.FromSlash(strings.ToLower(repository))+".git")
+}
+
 // repository returns the clone of a repository, creating it empty if needed.
-// GitHub names are case-insensitive, so the folder name is in lower case.
 func (s *Store) repository(ctx context.Context, repository string) (string, error) {
-	path := filepath.Join(s.root, filepath.FromSlash(strings.ToLower(repository))+".git")
+	path := s.clonePath(repository)
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		return path, nil
 	}

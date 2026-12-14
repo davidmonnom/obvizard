@@ -26,11 +26,11 @@ func TestConversationsFollowTheSavedReports(t *testing.T) {
 		t.Fatalf("queue: %v, %v", ok, err)
 	}
 	for i, id := range []string{"first", "second"} {
-		if err := store.SaveConversation(ctx, Conversation{ID: id, Agent: "claude", Session: "s-" + id, Snapshots: `[]`, Created: int64(i)}); err != nil {
+		if err := store.SaveConversation(ctx, Conversation{ID: id, Agent: "claude", Session: "s-" + id, Folders: `[]`, Created: int64(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SaveConversation(ctx, Conversation{ID: "first", Agent: "claude", Snapshots: `[]`}); err == nil {
+	if err := store.SaveConversation(ctx, Conversation{ID: "first", Agent: "claude", Folders: `[]`}); err == nil {
 		t.Fatal("a conversation was saved twice")
 	}
 
@@ -80,7 +80,7 @@ func TestConversationsIgnoreReportsThatArentJSON(t *testing.T) {
 		t.Fatalf("queue: %v, %v", ok, err)
 	}
 	// A draft without a report has report = ''.
-	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "codex", Snapshots: `[]`}); err != nil {
+	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "codex", Folders: `[]`}); err != nil {
 		t.Fatal(err)
 	}
 	if unreferenced, err := store.UnreferencedConversations(ctx); err != nil || len(unreferenced) != 1 {
@@ -91,7 +91,7 @@ func TestConversationsIgnoreReportsThatArentJSON(t *testing.T) {
 func TestChatMessagesBelongToTheirConversation(t *testing.T) {
 	ctx := t.Context()
 	store := openAt(t, filepath.Join(t.TempDir(), "obvizard.db"))
-	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "claude", Snapshots: `[]`, Created: 1}); err != nil {
+	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "claude", Folders: `[]`, Created: 1}); err != nil {
 		t.Fatal(err)
 	}
 	question, err := store.AddChatMessage(ctx, "c", ChatMessage{Role: "user", Text: "Why?", At: 10})
@@ -121,7 +121,7 @@ func TestChatMessagesBelongToTheirConversation(t *testing.T) {
 	if err := store.SetConversationSession(ctx, "c", "new-session"); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := store.Conversation(ctx, "c"); err != nil || c.Session != "new-session" || c.Snapshots != `[{"folder":"app"}]` {
+	if c, err := store.Conversation(ctx, "c"); err != nil || c.Session != "new-session" || c.Folders != `[{"folder":"app"}]` {
 		t.Fatalf("conversation = %+v, %v", c, err)
 	}
 	if err := store.SetConversationSession(ctx, "gone", "x"); !errors.Is(err, ErrNoConversation) {
@@ -161,7 +161,7 @@ func TestChatMessagesKeepTheirUsage(t *testing.T) {
 	old.Close()
 
 	store := openAt(t, path)
-	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "claude", Snapshots: `[]`}); err != nil {
+	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "claude", Folders: `[]`}); err != nil {
 		t.Fatal(err)
 	}
 	used := agent.Consumption{InputTokens: 48000, CachedInputTokens: 40000, OutputTokens: 1200, Turns: 6, DurationMS: 42000, ObvizardToolCalls: 3}

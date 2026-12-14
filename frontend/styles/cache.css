@@ -114,3 +114,22 @@ td.cache-actions>*+* {
 .cache-undo:empty {
   display: none;
 }
+
+.cache-note {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* Archives without history: a second part of the card, under the clones. */
+.cache-archives {
+  display: grid;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.cache-archives h3 {
+  font: 600 14px/20px var(--font-sans);
+  color: var(--ink);
+}

@@ -73,7 +73,7 @@ func validateFields(finding *Finding) string {
 	return ""
 }
 
-// sourceExcerpt reads the lines around the citation in the snapshot.
+// sourceExcerpt reads the lines around the citation in the code of the check.
 func (c citation) sourceExcerpt(ctx context.Context, finding *Finding, evidence string) ([]CodeLine, string) {
 	if reason := validateFields(finding); reason != "" {
 		return nil, reason
@@ -87,7 +87,7 @@ func (c citation) sourceExcerpt(ctx context.Context, finding *Finding, evidence 
 	}
 	root, err := os.OpenRoot(repository)
 	if err != nil {
-		return nil, "Obvizard could not open the cited repository snapshot."
+		return nil, "Obvizard could not open the code of the cited repository."
 	}
 	defer root.Close()
 	file, err := root.Open(filepath.FromSlash(finding.Path))

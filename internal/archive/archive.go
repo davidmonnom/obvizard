@@ -1,10 +1,11 @@
-// Package snapshot writes the code of a commit into an analysis folder,
-// from the download cache when possible and from GitHub otherwise.
+// Package archive writes the code of a commit into an analysis folder from
+// the archive GitHub serves for it, through the download cache when possible.
+// Checks use it when Git can't check the code out (see internal/gitrepo).
 //
 // Archives come from the network and are untrusted: extraction refuses path
 // traversal, links, and the files that configure Claude Code or Codex
 // (assistantfiles.Reserved).
-package snapshot
+package archive
 
 import (
 	"archive/tar"
@@ -18,8 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"obvizard/internal/archivecache"
 	"obvizard/internal/assistantfiles"
-	"obvizard/internal/sourcecache"
 )
 
 const (
@@ -36,11 +37,11 @@ type Source interface {
 // Writer writes commits into folders. Cache may be nil.
 type Writer struct {
 	Source Source
-	Cache  *sourcecache.Cache
+	Cache  *archivecache.Cache
 }
 
 // Write unpacks repository at sha into directory, which must not exist yet.
-func (w Writer) Write(ctx context.Context, repository, sha, directory string, label sourcecache.Label, progress func(string)) error {
+func (w Writer) Write(ctx context.Context, repository, sha, directory string, label archivecache.Label, progress func(string)) error {
 	if w.Cache != nil {
 		if done, err := w.fromCache(ctx, sha, directory, label, progress); done || err != nil {
 			return err
@@ -72,7 +73,7 @@ func (w Writer) Write(ctx context.Context, repository, sha, directory string, la
 
 // fromCache unpacks a cached archive. A damaged one is discarded so the
 // caller downloads it again.
-func (w Writer) fromCache(ctx context.Context, sha, directory string, label sourcecache.Label, progress func(string)) (bool, error) {
+func (w Writer) fromCache(ctx context.Context, sha, directory string, label archivecache.Label, progress func(string)) (bool, error) {
 	file, ok := w.Cache.Open(sha)
 	if !ok {
 		return false, nil

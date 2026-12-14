@@ -6,30 +6,30 @@ import (
 	"path/filepath"
 	"strings"
 
+	"obvizard/internal/archive"
 	"obvizard/internal/github"
 	"obvizard/internal/gitrepo"
-	"obvizard/internal/snapshot"
 )
 
 // Code writes the code a check reads into its analysis folder.
 type Code interface {
 	// Write puts the code of s into destination, which must not exist yet.
 	// The folder appears only once complete: a failed write leaves nothing.
-	Write(ctx context.Context, s Snapshot, destination string, progress func(string)) error
+	Write(ctx context.Context, s CodeFolder, destination string, progress func(string)) error
 }
 
 // Archives downloads the code as GitHub archives, through the download cache.
 // The folders have no Git history.
 type Archives struct {
-	Writer snapshot.Writer
+	Writer archive.Writer
 }
 
-func (a Archives) Write(ctx context.Context, s Snapshot, destination string, progress func(string)) error {
+func (a Archives) Write(ctx context.Context, s CodeFolder, destination string, progress func(string)) error {
 	partial := destination + restoringSuffix
 	if err := os.RemoveAll(partial); err != nil {
 		return err
 	}
-	if err := writeSnapshot(ctx, a.Writer, s, partial, progress); err != nil {
+	if err := writeArchive(ctx, a.Writer, s, partial, progress); err != nil {
 		os.RemoveAll(partial)
 		return err
 	}
@@ -48,14 +48,14 @@ type Repositories struct {
 	Token string
 }
 
-func (r Repositories) Write(ctx context.Context, s Snapshot, destination string, progress func(string)) error {
+func (r Repositories) Write(ctx context.Context, s CodeFolder, destination string, progress func(string)) error {
 	return r.Store.Worktree(ctx, r.Token, checkoutOf(s), destination, destination+restoringSuffix, progress)
 }
 
-// checkoutOf says what to fetch for a snapshot: its commit and the base of
+// checkoutOf says what to fetch for a code folder: its commit and the base of
 // its pull request, or failing that, the references that lead to them.
 // Commits of forks are fetched from the base repository.
-func checkoutOf(s Snapshot) gitrepo.Checkout {
+func checkoutOf(s CodeFolder) gitrepo.Checkout {
 	c := gitrepo.Checkout{Repository: s.Repository, SHA: s.SHA}
 	if github.IsCommitSHA(s.BaseSHA) {
 		c.Also = []string{s.BaseSHA}
@@ -66,7 +66,7 @@ func checkoutOf(s Snapshot) gitrepo.Checkout {
 		if pr, err := github.ParsePullRequest(s.PullURL); err == nil {
 			refs = append(refs, "refs/pull/"+pr.Number+"/head")
 		}
-		// The branch of a pull request's snapshot is its head, in a fork maybe.
+		// The branch of a pull request's folder is its head, in a fork maybe.
 		branch = s.BaseBranch
 	}
 	if branch != "" {
@@ -85,7 +85,7 @@ type Fallback struct {
 	Primary, Secondary Code
 }
 
-func (f Fallback) Write(ctx context.Context, s Snapshot, destination string, progress func(string)) error {
+func (f Fallback) Write(ctx context.Context, s CodeFolder, destination string, progress func(string)) error {
 	err := f.Primary.Write(ctx, s, destination, progress)
 	if err == nil || ctx.Err() != nil {
 		return err

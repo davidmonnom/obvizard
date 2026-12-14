@@ -59,12 +59,13 @@ type Session struct {
 	// ID names the conversation for the assistant, or is "" when the
 	// assistant couldn't keep it.
 	ID string `json:"id"`
-	// Snapshots are the code folders of the analysis folder.
-	Snapshots []Snapshot `json:"snapshots"`
+	// Folders are the code folders of the analysis folder. Saved
+	// conversations keep the former JSON name.
+	Folders []CodeFolder `json:"snapshots"`
 }
 
-// Snapshot is a repository the assistant read, at one commit.
-type Snapshot struct {
+// CodeFolder is a repository the assistant read, at one commit.
+type CodeFolder struct {
 	// Folder is its name in the analysis folder.
 	Folder string `json:"folder"`
 	// Remote is where its code was downloaded from, and Repository the
@@ -145,8 +146,8 @@ type run struct {
 	commitMessages map[string]string
 	diffs          map[string]diff
 	// keep saves the conversation, to be continued in the same folder.
-	keep      bool
-	snapshots []Snapshot
+	keep    bool
+	folders []CodeFolder
 	// citations is what the correction of citations used, if it ran.
 	citations *agent.Consumption
 	// skipped are the files of each repository's diff left out as noise.
@@ -191,7 +192,7 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 	// Only the small files stay with a kept conversation: the diffs and the
 	// prompts. The code takes space, and Restore brings it back. Pruning
 	// first also removes the worktrees from the clones.
-	Prune(dir, r.snapshots)
+	Prune(dir, r.folders)
 	if err != nil || !r.keep {
 		os.RemoveAll(dir)
 	}
@@ -241,7 +242,7 @@ func (r *run) check(ctx context.Context, req Request, pulls []prepared) (Result,
 		}
 		return Result{}, err
 	}
-	return Result{Report: report, Session: Session{ID: session, Snapshots: r.snapshots}}, nil
+	return Result{Report: report, Session: Session{ID: session, Folders: r.folders}}, nil
 }
 
 // prepare reads a pull request's metadata and diff, then reads the metadata
@@ -272,7 +273,7 @@ func (r *run) progress(stage Stage, repository string) func(string) {
 	return func(message string) { r.observe.Progress(stage, repository+" · "+message) }
 }
 
-// addPull writes the head snapshot and diff of a pull request.
+// addPull writes the head folder and diff of a pull request.
 func (r *run) addPull(ctx context.Context, pull prepared) error {
 	pr, head, base := pull.pr, pull.metadata.Head, pull.metadata.Base
 	report := r.progress(StageSources, pr.Repo)
@@ -290,14 +291,14 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 		remote = base.Repo.FullName
 	}
 	destination := filepath.Join(r.dir, pr.Repo)
-	snapshot := Snapshot{
+	folder := CodeFolder{
 		Folder: pr.Repo, Remote: remote, Repository: base.Repo.FullName, SHA: head.SHA,
 		Branch: head.Ref, PullURL: pr.URL(), Title: pull.metadata.Title, BaseSHA: base.SHA, BaseBranch: base.Ref,
 	}
-	if err := r.Code.Write(ctx, snapshot, destination, report); err != nil {
+	if err := r.Code.Write(ctx, folder, destination, report); err != nil {
 		return fmt.Errorf("%s sources at commit %.*s: %w", pr.Repo, shortSHA, head.SHA, err)
 	}
-	r.snapshots = append(r.snapshots, snapshot)
+	r.folders = append(r.folders, folder)
 	// The assistant reads the diff without the noise; citations are still
 	// checked against the whole of it.
 	kept, skipped := filterDiff(pull.diff, func(path string) bool { return r.Addons.Ignored(pr, path) })
@@ -332,11 +333,11 @@ func (r *run) addContextRepository(ctx context.Context, fullName, branch string)
 	if err != nil {
 		return fmt.Errorf("Branch %s in context repository %s: %w", branch, repo, err)
 	}
-	snapshot := Snapshot{Folder: repo, Remote: fullName, Repository: fullName, SHA: sha, Branch: branch}
-	if err := r.Code.Write(ctx, snapshot, filepath.Join(r.dir, repo), report); err != nil {
+	folder := CodeFolder{Folder: repo, Remote: fullName, Repository: fullName, SHA: sha, Branch: branch}
+	if err := r.Code.Write(ctx, folder, filepath.Join(r.dir, repo), report); err != nil {
 		return fmt.Errorf("Sources for context repository %s: %w", repo, err)
 	}
-	r.snapshots = append(r.snapshots, snapshot)
+	r.folders = append(r.folders, folder)
 	r.sources = append(r.sources, Source{Repository: repo, SHA: sha, Branch: branch})
 	report(fmt.Sprintf("Sources are ready at commit %.*s", shortSHA, sha))
 	return nil
@@ -403,7 +404,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + " Review this manifest:\n" + string(manifest),
+		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + " Review this manifest:\n" + string(manifest),
 		Persist: r.keep, Tools: offered,
 	}, r.observer(StageClaude))
 	if err != nil {

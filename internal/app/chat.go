@@ -444,15 +444,15 @@ func (s *ChatService) prepare(ctx context.Context, conversation storage.Conversa
 	if err := assistant.CheckLogin(ctx); err != nil {
 		return nil, "", "", err
 	}
-	var snapshots []review.Snapshot
-	if err := json.Unmarshal([]byte(conversation.Snapshots), &snapshots); err != nil {
+	var folders []review.CodeFolder
+	if err := json.Unmarshal([]byte(conversation.Folders), &folders); err != nil {
 		return nil, "", "", errors.New("The code of this check can't be found again.")
 	}
 	dir := s.reviews.conversations.folder(conversation.ID)
 	token := github.Token(ctx)
 	gh := github.NewClient(token, nil)
 	report := func(message string) { progress("Preparing the code · " + message) }
-	if err := review.Restore(ctx, s.reviews.code(gh, token), dir, snapshots, report); err != nil {
+	if err := review.Restore(ctx, s.reviews.code(gh, token), dir, folders, report); err != nil {
 		return nil, "", "", err
 	}
 	prompt, err := review.WriteChatPrompt(dir)

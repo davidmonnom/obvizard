@@ -72,7 +72,7 @@ func (r *run) retryCitations(ctx context.Context, rejected []rejection) (map[int
 	// never kept.
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: citationMaxTurns,
-		Input: snapshotFolders(r.sources) + " Correct only these rejected citations:\n" + string(input),
+		Input: folderList(r.sources) + " Correct only these rejected citations:\n" + string(input),
 	}, r.observer(StageReport))
 	if err != nil {
 		return nil, err

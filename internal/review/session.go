@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"obvizard/internal/archive"
+	"obvizard/internal/archivecache"
 	"obvizard/internal/github"
 	"obvizard/internal/gitrepo"
-	"obvizard/internal/snapshot"
-	"obvizard/internal/sourcecache"
 )
 
 //go:embed prompts/chat.md
@@ -27,11 +27,11 @@ const (
 	restoringSuffix = "~restoring"
 )
 
-// writeSnapshot writes the code of s into destination, from the cache or
+// writeArchive writes the code of s into destination, from the cache or
 // GitHub. A deleted fork has no head repository: GitHub serves its commits
 // from the base repository.
-func writeSnapshot(ctx context.Context, writer snapshot.Writer, s Snapshot, destination string, progress func(string)) error {
-	label := sourcecache.Label{Repository: s.Repository, Branch: s.Branch, PullURL: s.PullURL, Title: s.Title}
+func writeArchive(ctx context.Context, writer archive.Writer, s CodeFolder, destination string, progress func(string)) error {
+	label := archivecache.Label{Repository: s.Repository, Branch: s.Branch, PullURL: s.PullURL, Title: s.Title}
 	err := writer.Write(ctx, s.Remote, s.SHA, destination, label, progress)
 	if errors.Is(err, github.ErrUnavailable) && !strings.EqualFold(s.Remote, s.Repository) {
 		if removeErr := os.RemoveAll(destination); removeErr != nil {
@@ -42,11 +42,11 @@ func writeSnapshot(ctx context.Context, writer snapshot.Writer, s Snapshot, dest
 	return err
 }
 
-// snapshotFolder is where a snapshot's code goes in dir. A folder name is a
+// folderPath is where a folder's code goes in dir. A folder name is a
 // repository name: it can't leave dir.
-func snapshotFolder(dir string, s Snapshot) (string, error) {
+func folderPath(dir string, s CodeFolder) (string, error) {
 	if s.Folder == "" || !filepath.IsLocal(s.Folder) || strings.ContainsAny(s.Folder, `/\`) {
-		return "", fmt.Errorf("invalid snapshot folder %q", s.Folder)
+		return "", fmt.Errorf("invalid folder folder %q", s.Folder)
 	}
 	return filepath.Join(dir, s.Folder), nil
 }
@@ -54,12 +54,12 @@ func snapshotFolder(dir string, s Snapshot) (string, error) {
 // Restore brings back the code folders Prune removed, at the same commits, so
 // the assistant finds the files where it read them. Code writes each folder
 // under another name first, so a folder that exists is always complete.
-func Restore(ctx context.Context, code Code, dir string, snapshots []Snapshot, progress func(string)) error {
+func Restore(ctx context.Context, code Code, dir string, folders []CodeFolder, progress func(string)) error {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return errors.New("The code of this check is no longer on this computer.")
 	}
-	for _, s := range snapshots {
-		folder, err := snapshotFolder(dir, s)
+	for _, s := range folders {
+		folder, err := folderPath(dir, s)
 		if err != nil {
 			return err
 		}
@@ -77,10 +77,10 @@ func Restore(ctx context.Context, code Code, dir string, snapshots []Snapshot, p
 // Prune removes the code folders of an analysis folder, and any left half
 // restored, with their worktree entries when they come from a Git clone. The
 // diffs and prompts stay.
-func Prune(dir string, snapshots []Snapshot) error {
+func Prune(dir string, folders []CodeFolder) error {
 	var errs []error
-	for _, s := range snapshots {
-		folder, err := snapshotFolder(dir, s)
+	for _, s := range folders {
+		folder, err := folderPath(dir, s)
 		if err != nil {
 			errs = append(errs, err)
 			continue

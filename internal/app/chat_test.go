@@ -335,8 +335,8 @@ func TestKeeperRemovesOnlyConversationsNoReportUses(t *testing.T) {
 	}
 
 	// Another process's recent conversation is left alone, an old one isn't.
-	other := storage.Conversation{ID: strings.Repeat("b", 32), Agent: "codex", Snapshots: "[]", Created: time.Now().UnixMilli()}
-	old := storage.Conversation{ID: strings.Repeat("c", 32), Agent: "codex", Snapshots: "[]", Created: time.Now().Add(-2 * conversationGrace).UnixMilli()}
+	other := storage.Conversation{ID: strings.Repeat("b", 32), Agent: "codex", Folders: "[]", Created: time.Now().UnixMilli()}
+	old := storage.Conversation{ID: strings.Repeat("c", 32), Agent: "codex", Folders: "[]", Created: time.Now().Add(-2 * conversationGrace).UnixMilli()}
 	for _, c := range []storage.Conversation{other, old} {
 		if err := store.SaveConversation(ctx, c); err != nil {
 			t.Fatal(err)
@@ -373,7 +373,7 @@ func TestKeeperTidiesWhatAnEarlierRunLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := keeper.finish(ctx, kept.ID, review.Session{ID: "s", Snapshots: []review.Snapshot{{Folder: "project"}}}); err != nil {
+	if err := keeper.finish(ctx, kept.ID, review.Session{ID: "s", Folders: []review.CodeFolder{{Folder: "project"}}}); err != nil {
 		t.Fatal(err)
 	}
 	draft := storage.Draft{Primary: chatDraft}

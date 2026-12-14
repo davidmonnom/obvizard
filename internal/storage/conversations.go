@@ -17,8 +17,9 @@ type Conversation struct {
 	Agent string `json:"agent"`
 	// Session names the assistant's conversation, or is "" when it has none.
 	Session string `json:"session"`
-	// Snapshots lists the code folders of the check, as JSON.
-	Snapshots string `json:"snapshots"`
+	// Folders lists the code folders of the check (review.CodeFolder), as
+	// JSON. The column keeps its former name, snapshots.
+	Folders string `json:"snapshots"`
 	// Created is in Unix milliseconds.
 	Created int64 `json:"created"`
 }
@@ -51,11 +52,11 @@ const conversationOfReport = `CASE WHEN json_valid(reviews.report)
 
 // SaveConversation records the conversation of a check that just finished.
 func (s *Store) SaveConversation(ctx context.Context, c Conversation) error {
-	if c.ID == "" || c.Agent == "" || !json.Valid([]byte(c.Snapshots)) {
+	if c.ID == "" || c.Agent == "" || !json.Valid([]byte(c.Folders)) {
 		return errors.New("invalid conversation")
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO conversations(id, agent, session, snapshots, created)
-		VALUES (?, ?, ?, ?, ?)`, c.ID, c.Agent, c.Session, c.Snapshots, c.Created)
+		VALUES (?, ?, ?, ?, ?)`, c.ID, c.Agent, c.Session, c.Folders, c.Created)
 	return err
 }
 
@@ -63,7 +64,7 @@ func (s *Store) SaveConversation(ctx context.Context, c Conversation) error {
 func (s *Store) Conversation(ctx context.Context, id string) (Conversation, error) {
 	c := Conversation{ID: id}
 	err := s.db.QueryRowContext(ctx, `SELECT agent, session, snapshots, created FROM conversations WHERE id = ?`, id).
-		Scan(&c.Agent, &c.Session, &c.Snapshots, &c.Created)
+		Scan(&c.Agent, &c.Session, &c.Folders, &c.Created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Conversation{}, ErrNoConversation
 	}
@@ -93,7 +94,7 @@ func (s *Store) conversations(ctx context.Context, query string) ([]Conversation
 	list := []Conversation{}
 	for rows.Next() {
 		var c Conversation
-		if err := rows.Scan(&c.ID, &c.Agent, &c.Session, &c.Snapshots, &c.Created); err != nil {
+		if err := rows.Scan(&c.ID, &c.Agent, &c.Session, &c.Folders, &c.Created); err != nil {
 			return nil, err
 		}
 		list = append(list, c)
@@ -103,11 +104,11 @@ func (s *Store) conversations(ctx context.Context, query string) ([]Conversation
 
 // FinishConversation records the conversation and the code of a check that
 // ended well.
-func (s *Store) FinishConversation(ctx context.Context, id, session, snapshots string) error {
-	if !json.Valid([]byte(snapshots)) {
+func (s *Store) FinishConversation(ctx context.Context, id, session, folders string) error {
+	if !json.Valid([]byte(folders)) {
 		return errors.New("invalid conversation")
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE conversations SET session = ?, snapshots = ? WHERE id = ?`, session, snapshots, id)
+	result, err := s.db.ExecContext(ctx, `UPDATE conversations SET session = ?, snapshots = ? WHERE id = ?`, session, folders, id)
 	if err != nil {
 		return err
 	}

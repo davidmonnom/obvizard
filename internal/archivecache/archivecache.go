@@ -1,12 +1,12 @@
-// Package sourcecache keeps the source archives downloaded from GitHub, so a
-// new check of the same commit skips the download.
+// Package archivecache keeps the source archives downloaded from GitHub, so
+// a new check of the same commit skips the download.
 //
 // Archives are named by commit SHA: a commit has the same content in a fork
 // and in its base repository. Next to each "<sha>.tar.gz", a "<sha>.json"
 // record says where it came from and whether the user asked to keep it.
 // When the cache outgrows its limit, the versions used longest ago go first;
 // kept versions are never removed to make room.
-package sourcecache
+package archivecache
 
 import (
 	"encoding/json"
