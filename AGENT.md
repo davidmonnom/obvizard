@@ -5,7 +5,7 @@ Obvizard catches obvious mistakes before human review and provides a final doubl
 ## Code
 
 - Keep changes focused, name things explicitly, comment on intent and test edge cases.
-- Go owns jobs, GitHub access, the code of checks (Git clones in `internal/gitrepo`, archives in `internal/archive`) and SQLite. Use `gofmt`. Isolate project rules in `internal/addon/` and `frontend/src/addons/`: each family of repositories, such as Odoo, is one addon package (`internal/addon/<name>/`), listed in `internal/addon/all`, holding everything specific to it: context repository, checks, tools, review guidance and noise rules. The core never names one.
+- Go owns jobs, GitHub access, the code of checks (Git clones in `internal/gitrepo`, archives in `internal/archive`) and SQLite. Use `gofmt`. Isolate project rules in `internal/addons/` and `frontend/src/addons/`: each family of repositories, such as Odoo, is one addon package (`internal/addons/<name>/`), listed in `internal/addons/all`, holding everything specific to it: context repository, checks, tools, review guidance and noise rules. The core never names one.
 - Follow [frontend conventions](frontend/AGENT.md) with strict TypeScript, named exports, snake_case filenames, four spaces, double quotes and braces.
 - Use TanStack Query for native calls. Match review events by job ID and generation. Cancel stale previews and unsubscribe on unmount.
 - Regenerate bindings after API changes. Never edit or commit `frontend/bindings/`, `frontend/dist/` or `bin/`.

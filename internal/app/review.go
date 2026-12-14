@@ -8,7 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"obvizard/internal/addon/all"
+	"obvizard/internal/addons/all"
 	"obvizard/internal/agent"
 	"obvizard/internal/archive"
 	"obvizard/internal/archivecache"
@@ -29,7 +29,7 @@ const (
 )
 
 // addons are the repository families Obvizard knows about, listed in
-// internal/addon/all. The rest of the code treats every repository the same way.
+// internal/addons/all. The rest of the code treats every repository the same way.
 var addons = all.Addons()
 
 // ReviewApproval is specific to one check. It is never restored from a saved report.

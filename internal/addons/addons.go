@@ -1,4 +1,4 @@
-// Package addon lets a family of repositories adapt how Obvizard checks
+// Package addons lets a family of repositories adapt how Obvizard checks
 // their pull requests, without the rest of the code knowing about them.
 //
 // The core treats every repository the same way. An addon recognises its
@@ -6,8 +6,8 @@
 // set of pull requests that can't be checked together, offer the assistant
 // tools that know how its code is organised, guide the review, or leave out
 // the files that are noise. Each addon lives in
-// its own package under internal/addon.
-package addon
+// its own package under internal/addons.
+package addons
 
 import (
 	"strings"

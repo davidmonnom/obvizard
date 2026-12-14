@@ -6,7 +6,7 @@ package odoo
 import (
 	"fmt"
 
-	"obvizard/internal/addon"
+	"obvizard/internal/addons"
 	"obvizard/internal/github"
 )
 
@@ -21,7 +21,7 @@ var counterpart = map[string]string{
 // Addon is the Odoo addon.
 type Addon struct{}
 
-var _ addon.Addon = Addon{}
+var _ addons.Addon = Addon{}
 
 func isOdoo(pr github.PullRequest) bool {
 	_, ok := counterpart[pr.Repo]
@@ -40,8 +40,8 @@ func (Addon) ContextRepository(pulls []github.PullRequest) string {
 // CheckPulls requires Community and Enterprise pull requests checked together
 // to target the same branch, since the two repositories share their branches.
 // Pull requests from other repositories are left alone.
-func (Addon) CheckPulls(pulls []addon.Pull) error {
-	var first *addon.Pull
+func (Addon) CheckPulls(pulls []addons.Pull) error {
+	var first *addons.Pull
 	for i := range pulls {
 		if !isOdoo(pulls[i].PR) {
 			continue

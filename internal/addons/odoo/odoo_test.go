@@ -3,7 +3,7 @@ package odoo
 import (
 	"testing"
 
-	"obvizard/internal/addon"
+	"obvizard/internal/addons"
 	"obvizard/internal/github"
 )
 
@@ -37,20 +37,20 @@ func TestContextRepositoryOffersTheOtherOdooRepository(t *testing.T) {
 func TestCheckPullsRequiresOdooPairsOnTheSameBranch(t *testing.T) {
 	community, enterprise := pr(t, "https://github.com/odoo/odoo/pull/1"), pr(t, "https://github.com/odoo/enterprise/pull/2")
 	other := pr(t, "https://github.com/acme/app/pull/3")
-	if err := (Addon{}).CheckPulls([]addon.Pull{{PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "17.0"}}); err == nil {
+	if err := (Addon{}).CheckPulls([]addons.Pull{{PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "17.0"}}); err == nil {
 		t.Error("Odoo pair on different branches was accepted")
 	}
-	if err := (Addon{}).CheckPulls([]addon.Pull{{PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "18.0"}}); err != nil {
+	if err := (Addon{}).CheckPulls([]addons.Pull{{PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "18.0"}}); err != nil {
 		t.Errorf("Odoo pair on the same branch: %v", err)
 	}
-	if err := (Addon{}).CheckPulls([]addon.Pull{{PR: community, BaseBranch: "18.0"}, {PR: other, BaseBranch: "main"}}); err != nil {
+	if err := (Addon{}).CheckPulls([]addons.Pull{{PR: community, BaseBranch: "18.0"}, {PR: other, BaseBranch: "main"}}); err != nil {
 		t.Errorf("mixed pair: %v", err)
 	}
 	// With a third pull request from elsewhere, the Odoo ones must still share their branch.
-	if err := (Addon{}).CheckPulls([]addon.Pull{{PR: other, BaseBranch: "main"}, {PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "17.0"}}); err == nil {
+	if err := (Addon{}).CheckPulls([]addons.Pull{{PR: other, BaseBranch: "main"}, {PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "17.0"}}); err == nil {
 		t.Error("Odoo pull requests on different branches were accepted next to another one")
 	}
-	if err := (Addon{}).CheckPulls([]addon.Pull{{PR: other, BaseBranch: "main"}, {PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "18.0"}}); err != nil {
+	if err := (Addon{}).CheckPulls([]addons.Pull{{PR: other, BaseBranch: "main"}, {PR: community, BaseBranch: "18.0"}, {PR: enterprise, BaseBranch: "18.0"}}); err != nil {
 		t.Errorf("three pull requests: %v", err)
 	}
 }

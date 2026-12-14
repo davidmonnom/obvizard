@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"obvizard/internal/addon"
+	"obvizard/internal/addons"
 	"obvizard/internal/github"
 )
 
@@ -41,12 +41,12 @@ func scopeOf(pr github.PullRequest, metadata github.PullMetadata) PullScope {
 
 // PreviewPulls reads only the metadata of the PRs entered by the user.
 // The context repository is derived locally: it is not queried until the user opts in.
-func PreviewPulls(ctx context.Context, gh *github.Client, addons addon.Set, primary, companion string) (Preview, error) {
+func PreviewPulls(ctx context.Context, gh *github.Client, known addons.Set, primary, companion string) (Preview, error) {
 	pulls, err := ParsePulls(primary, companion)
 	if err != nil {
 		return Preview{}, err
 	}
-	preview := Preview{ContextRepository: addons.ContextRepository(pulls)}
+	preview := Preview{ContextRepository: known.ContextRepository(pulls)}
 	for _, pr := range pulls {
 		meta, err := gh.PullMetadata(ctx, pr)
 		if err != nil {
@@ -60,8 +60,8 @@ func PreviewPulls(ctx context.Context, gh *github.Client, addons addon.Set, prim
 var errScopeChanged = errors.New("The pull request or its sources changed. Review the repositories again before starting.")
 
 // ValidateScope rejects missing approvals, reordered PRs and unexpected context.
-func ValidateScope(addons addon.Set, pulls []github.PullRequest, approved []PullScope, includeContext bool) error {
-	if len(pulls) == 0 || len(pulls) != len(approved) || (includeContext && addons.ContextRepository(pulls) == "") {
+func ValidateScope(known addons.Set, pulls []github.PullRequest, approved []PullScope, includeContext bool) error {
+	if len(pulls) == 0 || len(pulls) != len(approved) || (includeContext && known.ContextRepository(pulls) == "") {
 		return errScopeChanged
 	}
 	for i, pr := range pulls {

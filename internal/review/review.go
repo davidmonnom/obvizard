@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"obvizard/internal/addon"
+	"obvizard/internal/addons"
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
 	"obvizard/internal/tools"
@@ -123,7 +123,7 @@ type Reviewer struct {
 	GitHub *github.Client
 	Code   Code
 	Agent  agent.Agent
-	Addons addon.Set
+	Addons addons.Set
 	// Tools serves read-only tools to the assistant, or is nil.
 	Tools *tools.Launcher
 }
@@ -171,9 +171,9 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 		pulls = append(pulls, pull)
 		observe.Progress(StageGitHub, fmt.Sprintf("%s · branch %s · commit %.*s", pr, pull.metadata.Base.Ref, shortSHA, pull.metadata.Head.SHA))
 	}
-	targets := make([]addon.Pull, len(pulls))
+	targets := make([]addons.Pull, len(pulls))
 	for i, pull := range pulls {
-		targets[i] = addon.Pull{PR: pull.pr, BaseBranch: pull.metadata.Base.Ref}
+		targets[i] = addons.Pull{PR: pull.pr, BaseBranch: pull.metadata.Base.Ref}
 	}
 	if err := rv.Addons.CheckPulls(targets); err != nil {
 		return Result{}, err

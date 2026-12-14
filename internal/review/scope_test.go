@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"obvizard/internal/addon"
+	"obvizard/internal/addons"
 	"obvizard/internal/agent"
 	"obvizard/internal/archive"
 	"obvizard/internal/archivecache"
@@ -47,12 +47,12 @@ func (contextAddon) ContextRepository(pulls []github.PullRequest) string {
 	}
 	return ""
 }
-func (contextAddon) CheckPulls([]addon.Pull) error            { return nil }
+func (contextAddon) CheckPulls([]addons.Pull) error           { return nil }
 func (contextAddon) Tools([]github.PullRequest) []tools.Tool  { return nil }
 func (contextAddon) Instructions([]github.PullRequest) string { return "" }
 func (contextAddon) Ignored(github.PullRequest, string) bool  { return false }
 
-var testAddons = addon.Set{contextAddon{}}
+var testAddons = addons.Set{contextAddon{}}
 
 func TestRepositoryScope(t *testing.T) {
 	for _, tc := range []struct {
