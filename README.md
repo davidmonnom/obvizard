@@ -3,6 +3,13 @@
 </h1>
 
 <p align="center">
+  <a href="https://github.com/davidmonnom/obvizard/actions/workflows/macos.yml"><img src="https://github.com/davidmonnom/obvizard/actions/workflows/macos.yml/badge.svg?branch=main" alt="macOS checks on main"></a>
+  <a href="https://github.com/davidmonnom/obvizard/actions/workflows/linux.yml"><img src="https://github.com/davidmonnom/obvizard/actions/workflows/linux.yml/badge.svg?branch=main" alt="Linux checks on main"></a>
+  <a href="https://github.com/davidmonnom/obvizard/releases/latest"><img src="https://img.shields.io/github/v/release/davidmonnom/obvizard?label=version&amp;color=7952C2" alt="Latest release"></a>
+  <a href="https://github.com/davidmonnom/obvizard/releases"><img src="https://img.shields.io/github/downloads/davidmonnom/obvizard/total?color=26766F" alt="Total release downloads"></a>
+</p>
+
+<p align="center">
   <strong>Catch the obvious before code review.</strong><br>
   Obvizard uses Claude Code or Codex to spot small mistakes in GitHub pull requests,<br>
   like a typo or a call that still uses an old function name.
