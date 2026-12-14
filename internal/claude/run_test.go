@@ -349,3 +349,38 @@ func TestDescribeToolNamesObvizardTools(t *testing.T) {
 		}
 	}
 }
+
+func TestRunReportsWhatItUsed(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	dir := t.TempDir()
+	stream := strings.Join([]string{
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"` + dir + `/a.py"}},{"type":"tool_use","name":"mcp__obvizard__changed_files","input":{}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__obvizard__base_file","input":{"path":"a.py"}}]}}`,
+		`{"type":"result","structured_output":{"ok":true},"num_turns":4,"total_cost_usd":0.42,` +
+			`"usage":{"input_tokens":1000,"cache_creation_input_tokens":2000,"cache_read_input_tokens":30000,"output_tokens":900}}`,
+	}, "\n")
+	fake := &fakeClaude{t: t, stream: stream}
+	result, err := New("/bin/claude", fake.command).Run(t.Context(), agent.Task{Dir: dir}, &recorder{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := result.Consumption
+	got.DurationMS = 0
+	want := agent.Consumption{InputTokens: 33000, CachedInputTokens: 30000, CacheWriteTokens: 2000, OutputTokens: 900, Turns: 4, ToolCalls: 3, ObvizardToolCalls: 2, CostUSD: 0.42}
+	if got != want {
+		t.Fatalf("consumption = %+v, want %+v", got, want)
+	}
+
+	// A continued conversation reports the cost of all of it: it is left out.
+	fake.save = true
+	fake.stream = `{"type":"result","result":"Sure.","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tokens":10,"output_tokens":5}}`
+	answer, err := New("/bin/claude", fake.command).Chat(t.Context(), agent.ChatTask{Dir: dir}, &recorder{})
+	if err != nil || answer.Consumption.CostUSD != 0.42 {
+		t.Fatalf("new conversation = %+v, %v", answer.Consumption, err)
+	}
+	fake.stream = `{"type":"result","result":"Yes.","num_turns":1,"total_cost_usd":0.9,"usage":{"input_tokens":10,"output_tokens":5}}`
+	answer, err = New("/bin/claude", fake.command).Chat(t.Context(), agent.ChatTask{Dir: dir, Session: answer.Session}, &recorder{})
+	if err != nil || answer.Consumption.CostUSD != 0 || answer.Consumption.InputTokens != 10 || answer.Consumption.OutputTokens != 5 {
+		t.Fatalf("continued conversation = %+v, %v", answer.Consumption, err)
+	}
+}

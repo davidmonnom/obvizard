@@ -2,6 +2,7 @@ import { Clipboard } from "@wailsio/runtime";
 import type { Finding, Report } from "../../bindings/obvizard/internal/review";
 import type { Draft } from "./drafts";
 import { shortNameOf } from "./assistant";
+import { describeConsumption, isConsumption } from "./consumption";
 import { draftUrls } from "./pulls";
 import { kindLabels, severityLabels, severityOf, severityOrder, verdictOf } from "./status";
 
@@ -103,6 +104,10 @@ export function reportMarkdown(report: Report, draft: Draft): string {
         for (const { location, message } of reasons) {
             lines.push(location ? `- \`${location}\` ${message}` : `- ${message}`);
         }
+    }
+    const usage = isConsumption(report.usage?.total) ? describeConsumption(report.usage.total) : "";
+    if (usage) {
+        lines.push("", `_${reader} used ${usage}._`);
     }
     return lines.join("\n");
 }

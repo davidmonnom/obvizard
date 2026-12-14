@@ -147,6 +147,8 @@ type run struct {
 	// keep saves the conversation, to be continued in the same folder.
 	keep      bool
 	snapshots []Snapshot
+	// citations is what the correction of citations used, if it ran.
+	citations *agent.Consumption
 }
 
 // Run checks the pull requests and returns the verified report.
@@ -409,6 +411,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 		}
 	}
 	verified, omissions := r.verify(ctx, parsed.Findings)
+	report.Usage = r.usage(result.Consumption, offered != nil)
 	report.Omissions = omissions
 	report.Omitted = len(omissions)
 	report.Complete = report.Complete && report.Omitted == 0
@@ -485,4 +488,18 @@ func (r *run) offerTools() *agent.Tools {
 		r.observe.Progress(StageClaude, "Tools offered · "+strings.Join(offered.Names, ", "))
 	}
 	return offered
+}
+
+// usage sums up what the assistant used for the check.
+func (r *run) usage(review agent.Consumption, tools bool) *Usage {
+	u := &Usage{Review: review, Citations: r.citations, Total: review, Tools: tools}
+	if r.citations != nil {
+		u.Total = review.Plus(*r.citations)
+	}
+	for _, source := range r.sources {
+		if hasHistory(filepath.Join(r.dir, source.Repository)) {
+			u.History = true
+		}
+	}
+	return u
 }

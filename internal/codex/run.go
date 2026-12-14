@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"obvizard/internal/agent"
 	"obvizard/internal/bounded"
@@ -135,7 +136,7 @@ func (c Codex) Run(ctx context.Context, task agent.Task, observer agent.Observer
 	if task.Persist {
 		session = result.thread
 	}
-	return agent.Result{Output: answer, Session: session}, nil
+	return agent.Result{Output: answer, Session: session, Consumption: result.consumption}, nil
 }
 
 // Chat answers a message, continuing task.Session or starting a kept
@@ -161,7 +162,7 @@ func (c Codex) Chat(ctx context.Context, task agent.ChatTask, observer agent.Cha
 	if session == "" {
 		session = task.Session
 	}
-	return agent.ChatResult{Session: session, Text: answer}, nil
+	return agent.ChatResult{Session: session, Text: answer, Consumption: result.consumption}, nil
 }
 
 // ResumeCommand continues a conversation in a terminal, in Codex's read-only
@@ -174,6 +175,7 @@ func (c Codex) ResumeCommand(session, effort string) []string {
 func (c Codex) stream(ctx context.Context, dir string, args []string, input string, observer agent.Observer) (streamResult, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	started := time.Now()
 	cmd := c.command(streamCtx, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(input)
@@ -190,7 +192,9 @@ func (c Codex) stream(ctx context.Context, dir string, args []string, input stri
 	if streamErr != nil {
 		cancel()
 	}
-	if waitErr := cmd.Wait(); waitErr != nil || streamErr != nil || !result.completed {
+	waitErr := cmd.Wait()
+	result.consumption.DurationMS = time.Since(started).Milliseconds()
+	if waitErr != nil || streamErr != nil || !result.completed {
 		output := result.failure + "\n" + stderr.String()
 		if sessionMissing(output) {
 			return result, agent.ErrSessionNotFound
@@ -237,6 +241,12 @@ type streamEvent struct {
 		Command string `json:"command"`
 		Text    string `json:"text"`
 	} `json:"item"`
+	// Usage counts the tokens of a turn, on turn.completed.
+	Usage *struct {
+		InputTokens       int64 `json:"input_tokens"`
+		CachedInputTokens int64 `json:"cached_input_tokens"`
+		OutputTokens      int64 `json:"output_tokens"`
+	} `json:"usage"`
 }
 
 type streamResult struct {
@@ -246,6 +256,8 @@ type streamResult struct {
 	// messages are every message of the assistant, for a conversation.
 	messages []string
 	failure  string
+	// consumption adds up the turns, and the commands Codex ran.
+	consumption agent.Consumption
 }
 
 func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamResult, error) {
@@ -273,6 +285,10 @@ func handle(event streamEvent, dir string, observer agent.Observer, result *stre
 		observer.Activity("Codex session started · inspecting sources")
 	case "item.started":
 		if event.Item != nil && event.Item.Type == "command_execution" {
+			result.consumption.ToolCalls++
+			if strings.Contains(event.Item.Command, "--obvizard-tools") {
+				result.consumption.ObvizardToolCalls++
+			}
 			observer.Activity(describeCommand(event.Item.Command, dir))
 		}
 	case "item.completed":
@@ -290,6 +306,12 @@ func handle(event streamEvent, dir string, observer agent.Observer, result *stre
 		}
 	case "turn.completed":
 		result.completed = true
+		// Codex counts cached tokens among the input tokens already.
+		if u := event.Usage; u != nil {
+			result.consumption.InputTokens += u.InputTokens
+			result.consumption.CachedInputTokens += u.CachedInputTokens
+			result.consumption.OutputTokens += u.OutputTokens
+		}
 	case "turn.failed":
 		if event.Error != nil {
 			result.failure += event.Error.Message + "\n"

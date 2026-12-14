@@ -59,6 +59,21 @@ type Report struct {
 	// Conversation names the conversation that wrote the report, to continue
 	// it. Reports saved before conversations were kept have none.
 	Conversation string `json:"conversation,omitempty"`
+	// Usage is what the assistant used. Reports saved before it was
+	// recorded have none.
+	Usage *Usage `json:"usage,omitempty"`
+}
+
+// Usage is what the assistant used for a check: the review itself, the
+// correction of its citations when there was one, and both together.
+type Usage struct {
+	Review    agent.Consumption  `json:"review"`
+	Citations *agent.Consumption `json:"citations,omitempty"`
+	Total     agent.Consumption  `json:"total"`
+	// Tools says whether Obvizard's tools were offered, and History whether
+	// the code had its Git history: what changes how much a check reads.
+	Tools   bool `json:"tools"`
+	History bool `json:"history"`
 }
 
 // Finding is a point the assistant raised, with a citation verified in the code.

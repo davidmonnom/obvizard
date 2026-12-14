@@ -90,7 +90,8 @@ const schema = `
 		text TEXT NOT NULL,
 		at INTEGER NOT NULL,
 		restarted INTEGER NOT NULL DEFAULT 0,
-		stopped INTEGER NOT NULL DEFAULT 0
+		stopped INTEGER NOT NULL DEFAULT 0,
+		usage TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX IF NOT EXISTS chat_messages_by_conversation ON chat_messages (conversation, id);
 `
@@ -121,6 +122,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("initialize Obvizard storage: %w", err)
+	}
+	if err := addColumn(ctx, db, "chat_messages", "usage", `TEXT NOT NULL DEFAULT ''`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("upgrade Obvizard storage: %w", err)
 	}
 	if err := renamePreferences(ctx, db); err != nil {
 		_ = db.Close()
@@ -321,4 +326,18 @@ func renamePreferences(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// addColumn adds a column to a table made by an older version. Table, column
+// and definition are constants of this package.
+func addColumn(ctx context.Context, db *sql.DB, table, column, definition string) error {
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	_, err := db.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition)
+	return err
 }

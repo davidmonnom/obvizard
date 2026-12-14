@@ -1,10 +1,13 @@
 package storage
 
 import (
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"obvizard/internal/agent"
 )
 
 func conversationIDs(conversations []Conversation) []string {
@@ -140,4 +143,39 @@ func TestChatMessagesBelongToTheirConversation(t *testing.T) {
 	if messages, _ := store.ChatMessages(ctx, "c"); len(messages) != 0 {
 		t.Fatalf("messages of a deleted conversation remain: %+v", messages)
 	}
+}
+
+func TestChatMessagesKeepTheirUsage(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "obvizard.db")
+	// A database from before answers recorded what they used.
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `CREATE TABLE chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation TEXT NOT NULL,
+		role TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, restarted INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0);
+		INSERT INTO chat_messages(conversation, role, text, at) VALUES ('c', 'user', 'Why?', 1);`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	store := openAt(t, path)
+	if err := store.SaveConversation(ctx, Conversation{ID: "c", Agent: "claude", Snapshots: `[]`}); err != nil {
+		t.Fatal(err)
+	}
+	used := agent.Consumption{InputTokens: 48000, CachedInputTokens: 40000, OutputTokens: 1200, Turns: 6, DurationMS: 42000, ObvizardToolCalls: 3}
+	if _, err := store.AddChatMessage(ctx, "c", ChatMessage{Role: "assistant", Text: "Because.", At: 2, Usage: &used}); err != nil {
+		t.Fatal(err)
+	}
+	messages, err := store.ChatMessages(ctx, "c")
+	if err != nil || len(messages) != 2 {
+		t.Fatalf("messages = %+v, %v", messages, err)
+	}
+	if messages[0].Usage != nil || messages[1].Usage == nil || *messages[1].Usage != used {
+		t.Fatalf("usage = %+v, %+v", messages[0].Usage, messages[1].Usage)
+	}
+	// Opening it again leaves the column as it is.
+	store.Close()
+	openAt(t, path)
 }

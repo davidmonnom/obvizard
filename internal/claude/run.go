@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"obvizard/internal/agent"
 	"obvizard/internal/sandbox"
@@ -148,7 +149,8 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 	}
 	// A review that can't be continued is still a review: its conversation
 	// will be started again from the report.
-	return agent.Result{Output: result.Structured, Session: kept.saved(result.SessionID)}, nil
+	// A review starts its conversation, so the cost estimate is its own.
+	return agent.Result{Output: result.Structured, Session: kept.saved(result.SessionID), Consumption: result.consumption(true)}, nil
 }
 
 // Chat answers a message, continuing task.Session or starting a new
@@ -179,7 +181,8 @@ func (c Claude) Chat(ctx context.Context, task agent.ChatTask, observer agent.Ch
 	if answer == "" {
 		return agent.ChatResult{}, errors.New("Claude Code did not answer.")
 	}
-	return agent.ChatResult{Session: kept.saved(result.SessionID), Text: answer}, nil
+	// A continued conversation reports the cost of all of it: it is left out.
+	return agent.ChatResult{Session: kept.saved(result.SessionID), Text: answer, Consumption: result.consumption(task.Session == "")}, nil
 }
 
 // ResumeCommand continues a conversation in a terminal, with the same
@@ -192,6 +195,7 @@ func (c Claude) ResumeCommand(session, effort string) []string {
 func (c Claude) stream(ctx context.Context, dir string, writable, args []string, input string, observer agent.Observer) (streamResult, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	started := time.Now()
 	cmd := c.command(streamCtx, writable, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(input)
@@ -211,7 +215,9 @@ func (c Claude) stream(ctx context.Context, dir string, writable, args []string,
 	if streamErr != nil {
 		cancel()
 	}
-	if waitErr := cmd.Wait(); waitErr != nil || streamErr != nil || result.IsError {
+	waitErr := cmd.Wait()
+	result.duration = time.Since(started)
+	if waitErr != nil || streamErr != nil || result.IsError {
 		output := result.Result + "\n" + strings.Join(result.Errors, "\n") + "\n" + stderr.String()
 		if strings.Contains(output, "No conversation found") {
 			return result, agent.ErrSessionNotFound
@@ -241,15 +247,19 @@ func explainFailure(output string) error {
 
 // streamEvent is one line of Claude Code's stream-json output.
 type streamEvent struct {
-	Type       string          `json:"type"`
-	Subtype    string          `json:"subtype"`
-	IsError    bool            `json:"is_error"`
-	Result     string          `json:"result"`
-	Errors     []string        `json:"errors"`
-	SessionID  string          `json:"session_id"`
-	RateLimit  *rateLimit      `json:"rate_limit_info"`
-	Structured json.RawMessage `json:"structured_output"`
-	Message    struct {
+	Type      string     `json:"type"`
+	Subtype   string     `json:"subtype"`
+	IsError   bool       `json:"is_error"`
+	Result    string     `json:"result"`
+	Errors    []string   `json:"errors"`
+	SessionID string     `json:"session_id"`
+	RateLimit *rateLimit `json:"rate_limit_info"`
+	// Usage, TotalCostUSD and NumTurns sum up the run, on the result.
+	Usage        *resultUsage    `json:"usage"`
+	TotalCostUSD float64         `json:"total_cost_usd"`
+	NumTurns     int             `json:"num_turns"`
+	Structured   json.RawMessage `json:"structured_output"`
+	Message      struct {
 		Content []struct {
 			Type  string         `json:"type"`
 			Name  string         `json:"name"`
@@ -272,6 +282,35 @@ type streamResult struct {
 	streamEvent
 	// Answer is every text block of the assistant, separated by a blank line.
 	Answer string
+	// toolCalls counts the tools Claude called, and obvizardCalls those of
+	// Obvizard's server; duration is how long the run took.
+	toolCalls, obvizardCalls int
+	duration                 time.Duration
+}
+
+// resultUsage is the token count of a run, on its result event.
+type resultUsage struct {
+	InputTokens              int64 `json:"input_tokens"`
+	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
+	OutputTokens             int64 `json:"output_tokens"`
+}
+
+// consumption is what the run used. Claude Code reports input tokens apart
+// from those read from or written to the cache: they are added together.
+func (r streamResult) consumption(withCost bool) agent.Consumption {
+	c := agent.Consumption{
+		Turns: r.NumTurns, DurationMS: r.duration.Milliseconds(),
+		ToolCalls: r.toolCalls, ObvizardToolCalls: r.obvizardCalls,
+	}
+	if u := r.Usage; u != nil {
+		c.InputTokens = u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
+		c.CachedInputTokens, c.CacheWriteTokens, c.OutputTokens = u.CacheReadInputTokens, u.CacheCreationInputTokens, u.OutputTokens
+	}
+	if withCost {
+		c.CostUSD = r.TotalCostUSD
+	}
+	return c
 }
 
 // textStream sends the answer to a chat observer as it is written, with a
@@ -343,6 +382,10 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 						answer = append(answer, strings.TrimSpace(block.Text))
 					}
 				case "tool_use":
+					result.toolCalls++
+					if strings.HasPrefix(block.Name, "mcp__") {
+						result.obvizardCalls++
+					}
 					if message := describeTool(block.Name, block.Input, dir); message != "" {
 						observer.Activity(message)
 					}

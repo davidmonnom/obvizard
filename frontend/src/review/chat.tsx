@@ -23,6 +23,7 @@ import { errorMessage } from "../lib/errors";
 import { copyText } from "../lib/report";
 import { Alert } from "../ui/common";
 import { Markdown } from "./markdown";
+import { describeConsumption, isConsumption } from "../lib/consumption";
 
 const suggestions = [
     "Why does the first finding matter?",
@@ -66,6 +67,9 @@ function Answer({ message, agent }: { message: ChatMessage; agent: string }) {
             )}
             <Markdown text={message.text} />
             {message.stopped && <p className="chat-note">You stopped this answer.</p>}
+            {isConsumption(message.usage) && (
+                <p className="chat-usage">{describeConsumption(message.usage)}</p>
+            )}
         </li>
     );
 }

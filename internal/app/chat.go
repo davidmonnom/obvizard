@@ -298,7 +298,7 @@ func (s *ChatService) answer(ctx context.Context, cancel context.CancelFunc, ent
 	defer s.reviews.conversations.release(conversation.ID)
 	turnID := entry.turn.TurnID
 	observer := &chatObserver{service: s, ctx: ctx, conversation: conversation.ID, turnID: turnID}
-	answer, restarted, err := s.write(ctx, conversation, workspace, effort, question, observer)
+	result, restarted, err := s.write(ctx, conversation, workspace, effort, question, observer)
 	// Stopped by the person, not by the app closing.
 	stopped := ctx.Err() != nil && s.ctx.Err() == nil
 
@@ -308,7 +308,7 @@ func (s *ChatService) answer(ctx context.Context, cancel context.CancelFunc, ent
 	switch {
 	case err == nil:
 		message, saveErr := s.store().AddChatMessage(s.ctx, conversation.ID, storage.ChatMessage{
-			Role: "assistant", Text: answer, At: time.Now().UnixMilli(), Restarted: restarted,
+			Role: "assistant", Text: result.Text, At: time.Now().UnixMilli(), Restarted: restarted, Usage: &result.Consumption,
 		})
 		if saveErr != nil {
 			err = saveErr
@@ -363,7 +363,7 @@ func (s *ChatService) answer(ctx context.Context, cancel context.CancelFunc, ent
 
 // write restores the code, then continues the assistant's conversation, or
 // starts a new one from the report when the assistant no longer has it.
-func (s *ChatService) write(parent context.Context, conversation storage.Conversation, workspace WorkspaceConfig, effort string, question storage.ChatMessage, observer *chatObserver) (answer string, restarted bool, err error) {
+func (s *ChatService) write(parent context.Context, conversation storage.Conversation, workspace WorkspaceConfig, effort string, question storage.ChatMessage, observer *chatObserver) (answer agent.ChatResult, restarted bool, err error) {
 	ctx, stop := context.WithTimeout(parent, chatTimeout)
 	defer stop()
 	defer func() {
@@ -372,13 +372,13 @@ func (s *ChatService) write(parent context.Context, conversation storage.Convers
 		}
 	}()
 	if !s.slot(ctx) {
-		return "", false, ctx.Err()
+		return agent.ChatResult{}, false, ctx.Err()
 	}
 	defer func() { <-s.slots }()
 
 	assistant, dir, prompt, err := s.prepare(ctx, conversation, workspace, observer.Activity)
 	if err != nil {
-		return "", false, err
+		return agent.ChatResult{}, false, err
 	}
 	turn, _ := s.update(conversation.ID, observer.turnID, func(turn *ChatTurn) { turn.Status = ChatRunning })
 	s.emitState(turn)
@@ -391,23 +391,23 @@ func (s *ChatService) write(parent context.Context, conversation storage.Convers
 		result, err := assistant.Chat(ctx, task, observer)
 		if err == nil {
 			s.keepSession(conversation, result.Session)
-			return result.Text, false, nil
+			return result, false, nil
 		}
 		if !errors.Is(err, agent.ErrSessionNotFound) {
-			return "", false, err
+			return agent.ChatResult{}, false, err
 		}
 	}
 	observer.Activity("Starting the conversation again from the report")
 	task.Session = ""
 	if task.Message, err = s.seed(ctx, conversation.ID, question); err != nil {
-		return "", false, err
+		return agent.ChatResult{}, false, err
 	}
 	result, err := assistant.Chat(ctx, task, observer)
 	if err != nil {
-		return "", false, err
+		return agent.ChatResult{}, false, err
 	}
 	s.keepSession(conversation, result.Session)
-	return result.Text, true, nil
+	return result, true, nil
 }
 
 // effortOf is the effort to answer with: the one configured in Settings, or,

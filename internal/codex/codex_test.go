@@ -192,3 +192,20 @@ func TestToolRulesAndActivity(t *testing.T) {
 		t.Errorf("activity = %q", got)
 	}
 }
+
+func TestReadStreamAddsUpWhatCodexUsed(t *testing.T) {
+	stream := strings.Join([]string{
+		`{"type":"thread.started","thread_id":"t"}`,
+		`{"type":"item.started","item":{"type":"command_execution","command":"bash -lc 'rg total'"}}`,
+		`{"type":"item.started","item":{"type":"command_execution","command":"bash -lc \"'/opt/obvizard' '--obvizard-tools' 'call' '/c' changed_files '{}'\""}}`,
+		`{"type":"turn.completed","usage":{"input_tokens":5000,"cached_input_tokens":4000,"output_tokens":300}}`,
+	}, "\n")
+	result, err := readStream(strings.NewReader(stream), "/c", &recorder{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := agent.Consumption{InputTokens: 5000, CachedInputTokens: 4000, OutputTokens: 300, ToolCalls: 2, ObvizardToolCalls: 1}
+	if result.consumption != want {
+		t.Fatalf("consumption = %+v, want %+v", result.consumption, want)
+	}
+}

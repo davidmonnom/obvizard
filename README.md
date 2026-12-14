@@ -43,6 +43,7 @@
 - **Code references** — each finding points to a line verified against the exact commit.
 - **Local history** — search past checks and copy a report as Markdown.
 - **Ask follow-up questions** — continue the assistant's conversation about a check, in the Chat tab or in your terminal.
+- **Usage** — see the tokens each check and each answer used, compared with the check before it and your other checks.
 
 ## ✦ Installation
 

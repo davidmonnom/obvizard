@@ -63,6 +63,43 @@ type Result struct {
 	Output json.RawMessage
 	// Session names the saved conversation, or is "" when none was saved.
 	Session string
+	// Consumption is what the run used.
+	Consumption Consumption
+}
+
+// Consumption is what one run of an assistant used, as it reported it. A
+// figure the assistant doesn't report stays zero.
+type Consumption struct {
+	// InputTokens counts every token read, those read from the prompt cache
+	// and those written to it included.
+	InputTokens int64 `json:"inputTokens"`
+	// CachedInputTokens are the input tokens read from the prompt cache, and
+	// CacheWriteTokens those written to it, which Claude Code reports apart.
+	CachedInputTokens int64 `json:"cachedInputTokens,omitempty"`
+	CacheWriteTokens  int64 `json:"cacheWriteTokens,omitempty"`
+	OutputTokens      int64 `json:"outputTokens"`
+	// Turns are the requests to the model, as Claude Code counts them.
+	Turns int `json:"turns,omitempty"`
+	// DurationMS is how long the run took, in milliseconds.
+	DurationMS int64 `json:"durationMs"`
+	// ToolCalls counts every tool call, and ObvizardToolCalls those to
+	// Obvizard's own tools.
+	ToolCalls         int `json:"toolCalls,omitempty"`
+	ObvizardToolCalls int `json:"obvizardToolCalls,omitempty"`
+	// CostUSD is Claude Code's own estimate, at list prices, which a
+	// subscription doesn't charge: zero when unknown.
+	CostUSD float64 `json:"costUsd,omitempty"`
+}
+
+// Plus adds two runs together.
+func (c Consumption) Plus(o Consumption) Consumption {
+	return Consumption{
+		InputTokens: c.InputTokens + o.InputTokens, CachedInputTokens: c.CachedInputTokens + o.CachedInputTokens,
+		CacheWriteTokens: c.CacheWriteTokens + o.CacheWriteTokens, OutputTokens: c.OutputTokens + o.OutputTokens,
+		Turns: c.Turns + o.Turns, DurationMS: c.DurationMS + o.DurationMS,
+		ToolCalls: c.ToolCalls + o.ToolCalls, ObvizardToolCalls: c.ObvizardToolCalls + o.ObvizardToolCalls,
+		CostUSD: c.CostUSD + o.CostUSD,
+	}
 }
 
 // ChatTask is one message sent in a conversation about a check.
@@ -89,6 +126,10 @@ type ChatResult struct {
 	Session string
 	// Text is the whole answer, in Markdown.
 	Text string
+	// Consumption is what the answer used. Claude Code's cost estimate is
+	// left out when the conversation was continued: it counts the whole
+	// conversation then.
+	Consumption Consumption
 }
 
 // ErrSessionNotFound reports that a saved conversation can't be continued,

@@ -77,6 +77,7 @@ func (r *run) retryCitations(ctx context.Context, rejected []rejection) (map[int
 	if err != nil {
 		return nil, err
 	}
+	r.citations = &result.Consumption
 	var answer struct {
 		Corrections []correction `json:"corrections"`
 	}

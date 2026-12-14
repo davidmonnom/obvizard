@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+
+	"obvizard/internal/agent"
 )
 
 // Conversation is what is needed to continue talking about a finished check:
@@ -34,6 +36,8 @@ type ChatMessage struct {
 	Restarted bool `json:"restarted,omitempty"`
 	// Stopped marks an answer the person stopped before its end.
 	Stopped bool `json:"stopped,omitempty"`
+	// Usage is what the assistant used to answer, when it is known.
+	Usage *agent.Consumption `json:"usage,omitempty"`
 }
 
 // ErrNoConversation reports that a conversation was removed.
@@ -159,9 +163,17 @@ func (s *Store) AddChatMessage(ctx context.Context, conversation string, message
 	if message.Role != "user" && message.Role != "assistant" {
 		return ChatMessage{}, errors.New("invalid chat message")
 	}
-	result, err := s.db.ExecContext(ctx, `INSERT INTO chat_messages(conversation, role, text, at, restarted, stopped)
-		SELECT id, ?, ?, ?, ?, ? FROM conversations WHERE id = ?`,
-		message.Role, message.Text, message.At, message.Restarted, message.Stopped, conversation)
+	usage := ""
+	if message.Usage != nil {
+		data, err := json.Marshal(message.Usage)
+		if err != nil {
+			return ChatMessage{}, err
+		}
+		usage = string(data)
+	}
+	result, err := s.db.ExecContext(ctx, `INSERT INTO chat_messages(conversation, role, text, at, restarted, stopped, usage)
+		SELECT id, ?, ?, ?, ?, ?, ? FROM conversations WHERE id = ?`,
+		message.Role, message.Text, message.At, message.Restarted, message.Stopped, usage, conversation)
 	if err != nil {
 		return ChatMessage{}, err
 	}
@@ -192,7 +204,7 @@ func (s *Store) LastChatMessageAt(ctx context.Context, conversation string) (int
 
 // ChatMessages returns the messages of a conversation, oldest first.
 func (s *Store) ChatMessages(ctx context.Context, conversation string) ([]ChatMessage, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, role, text, at, restarted, stopped FROM chat_messages
+	rows, err := s.db.QueryContext(ctx, `SELECT id, role, text, at, restarted, stopped, usage FROM chat_messages
 		WHERE conversation = ? ORDER BY id`, conversation)
 	if err != nil {
 		return nil, err
@@ -201,8 +213,16 @@ func (s *Store) ChatMessages(ctx context.Context, conversation string) ([]ChatMe
 	messages := []ChatMessage{}
 	for rows.Next() {
 		var m ChatMessage
-		if err := rows.Scan(&m.ID, &m.Role, &m.Text, &m.At, &m.Restarted, &m.Stopped); err != nil {
+		var usage string
+		if err := rows.Scan(&m.ID, &m.Role, &m.Text, &m.At, &m.Restarted, &m.Stopped, &usage); err != nil {
 			return nil, err
+		}
+		// A usage that can't be read is only left out.
+		if usage != "" {
+			var u agent.Consumption
+			if json.Unmarshal([]byte(usage), &u) == nil {
+				m.Usage = &u
+			}
 		}
 		messages = append(messages, m)
 	}

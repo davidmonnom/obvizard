@@ -116,6 +116,9 @@ func TestRepositoryScope(t *testing.T) {
 			if strings.Contains(a.task.Input, `"repository":"`+otherRepo+`"`) != tc.optIn || strings.Contains(string(a.task.Schema), `"`+otherRepo+`"`) != tc.optIn {
 				t.Fatalf("wrong assistant scope: %s", a.task.Input)
 			}
+			if u := result.Report.Usage; u == nil || !u.Tools || u.History || u.Citations != nil {
+				t.Fatalf("usage = %+v", u)
+			}
 			// The tools read the same code as the assistant.
 			if a.task.Tools == nil || !strings.Contains(a.task.Input, "Obvizard's read-only tools are available: base_file, blame") ||
 				len(a.manifest.Sources) != count || a.manifest.Sources[0].PullURL != pr.URL() || a.manifest.Sources[0].BaseSHA == "" {

@@ -12,9 +12,11 @@ import type {
 } from "../../bindings/obvizard/internal/app";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { Effort, Stage } from "../../bindings/obvizard/internal/review";
+import type { Consumption } from "../../bindings/obvizard/internal/agent";
 import type { Report } from "../../bindings/obvizard/internal/review";
 import type { Review } from "../../bindings/obvizard/internal/storage";
 import { assistantName, isAssistant } from "./assistant";
+import { isConsumption } from "./consumption";
 import { draftKey } from "./drafts";
 import type { Draft } from "./drafts";
 import { parseStored } from "./storage";
@@ -66,6 +68,8 @@ export interface ReviewRun {
     triage?: Record<string, Triage>;
     /** The findings of the check before this one, to show what changed. Absent for a first check. */
     previous?: PastFinding[];
+    /** What the check before this one used, to compare with. Absent when it didn't record it. */
+    previousUsage?: Consumption;
 }
 
 /** The assistant of a check, by its program name. Reports from before the choice existed were Claude Code's. */
@@ -126,6 +130,7 @@ function restoreRun(stored: string, generation?: number): ReviewRun | undefined 
         generation: generation || run.generation || undefined,
         triage: restoreTriage(run.triage),
         previous: Array.isArray(run.previous) ? run.previous.filter(isPastFinding) : undefined,
+        previousUsage: isConsumption(run.previousUsage) ? run.previousUsage : undefined,
     };
 }
 
@@ -163,7 +168,7 @@ export class ReviewQueue {
     /** The result shown before a new check started, to compare with and carry choices from. */
     private readonly baselines = new Map<
         string,
-        { previous: PastFinding[]; triage?: Record<string, Triage> }
+        { previous: PastFinding[]; triage?: Record<string, Triage>; usage?: Consumption }
     >();
     /** Choices on findings are written one after another, per check. */
     private readonly triageWrites = new Map<string, Promise<void>>();
@@ -389,6 +394,7 @@ export class ReviewQueue {
         this.baselines.set(key, {
             previous: pastFindings(shown.report.findings ?? []),
             triage: shown.triage,
+            usage: shown.report.usage?.total,
         });
     }
 
@@ -470,6 +476,7 @@ export class ReviewQueue {
         const baseline = this.baselines.get(key);
         if (run.status === "done" && baseline && run.report) {
             run.previous = baseline.previous;
+            run.previousUsage = baseline.usage;
             run.triage = carryTriage(baseline.triage, baseline.previous, run.report.findings ?? []);
         }
         if (run.status === "done") {
