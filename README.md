@@ -43,6 +43,34 @@
 - **Code references** — each finding points to a line verified against the exact commit.
 - **Local history** — search past checks and copy a report as Markdown.
 
+## ✦ Installation
+
+### macOS · Apple Silicon
+
+Download the [macOS ZIP](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-darwin-arm64.zip). In the download folder, run `shasum -a 256 obvizard-darwin-arm64.zip` and compare the result with [SHA256SUMS](https://github.com/davidmonnom/obvizard/releases/latest/download/SHA256SUMS).
+
+If the checksum matches, unzip the archive, drag `obvizard.app` into **Applications** and open it.
+
+If [macOS can’t verify the developer](https://support.apple.com/en-us/102445) and you trust the release, run the following in Terminal. `xattr -cr` clears all extended attributes from the app bundle, including the quarantine flag.
+
+```sh
+cd /Applications
+xattr -cr obvizard.app
+open obvizard.app
+```
+
+### Linux · AMD64
+
+Install GTK 4 and WebKitGTK 6.0. On Ubuntu 24.04 or Debian 13, run `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4`.
+
+Download the [Linux archive](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz), then run these commands from the folder containing it.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
+"$HOME/.local/bin/obvizard"
+```
+
 ## ✦ Your first check
 
 1. **Set your ground rules.** Sign in to Claude Code or Codex on your computer. In Obvizard, choose a Markdown file with your review guidelines.
