@@ -67,6 +67,7 @@ type jobEntry struct {
 type jobs struct {
 	mu       sync.Mutex
 	entries  map[string]*jobEntry
+	chats    int
 	updating bool
 }
 
@@ -199,12 +200,30 @@ func (job ReviewJob) copy() ReviewJob {
 	return job
 }
 
-// Reserve the idle queue under the same lock as add, so a new review cannot
-// start between checking for work and handing the restart to Wails.
-func (j *jobs) beginUpdate() bool {
+// Count chats from registration through the final database write, including
+// time spent waiting for an assistant slot.
+func (j *jobs) beginChat() bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.updating {
+		return false
+	}
+	j.chats++
+	return true
+}
+
+func (j *jobs) endChat() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.chats--
+}
+
+// Reserve the idle queue under the same lock as add and beginChat, so no
+// new work can start before Wails takes over the restart.
+func (j *jobs) beginUpdate() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.updating || j.chats != 0 {
 		return false
 	}
 	for _, entry := range j.entries {

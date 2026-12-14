@@ -347,9 +347,14 @@ export function Chat({ conversation }: { conversation: string }) {
                     <button
                         type="button"
                         className="button secondary"
+                        disabled={view.stop === "pending"}
                         onClick={() => void session.cancel()}
                     >
-                        Stop
+                        {view.stop === "pending"
+                            ? "Stopping…"
+                            : view.stop === "failed"
+                              ? "Retry stop"
+                              : "Stop"}
                     </button>
                 ) : (
                     <button type="submit" className="button primary" disabled={!text.trim()}>

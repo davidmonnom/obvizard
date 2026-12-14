@@ -26,6 +26,7 @@ export interface ChatView {
     messages: ChatMessage[];
     /** The answer being written, or the last one that ended without an answer. */
     turn?: ChatTurn;
+    stop?: "pending" | "failed";
     /** A message that got no answer, to put back in the composer once. */
     unsent?: string;
 }
@@ -37,6 +38,8 @@ export interface ChatView {
 export class Conversation {
     view: ChatView = { loading: true, agent: "", resumable: false, messages: [] };
     private sequence = 0;
+    private starting?: Promise<void>;
+    private readonly finished = new Set<string>();
 
     constructor(
         readonly id: string,
@@ -44,7 +47,7 @@ export class Conversation {
     ) {}
 
     connect() {
-        // Events that come before the history are newer than it.
+        // Keep live progress when the history request returns an older snapshot.
         let heard = false;
         let ended = false;
         const offState = Events.On(ChatStateEvent, ({ data }) => {
@@ -72,8 +75,12 @@ export class Conversation {
                 }
                 const messages = history.messages ?? [];
                 const known = new Set(messages.map((message) => message.id));
-                // The turn an event already shows has its own question.
-                const asked = this.view.turn?.question?.id;
+                // An in-flight event can arrive before history with the completed answer.
+                const finishedInHistory =
+                    history.turn &&
+                    history.turn.turnId === this.view.turn?.turnId &&
+                    !isAnswering(history.turn);
+                const asked = finishedInHistory ? undefined : this.view.turn?.question?.id;
                 this.update({
                     loading: false,
                     agent: history.agent,
@@ -84,9 +91,9 @@ export class Conversation {
                         ...this.view.messages.filter((message) => !known.has(message.id)),
                     ].filter((message) => message.id !== asked),
                 });
-                // A turn that ended with an answer is already in the messages.
-                if (!heard && history.turn && history.turn.status !== ChatStatus.ChatDone) {
-                    this.receive(history.turn, true);
+                // The answer can finish between reading the messages and reading the turn.
+                if (history.turn && (!heard || finishedInHistory)) {
+                    this.receive(history.turn);
                 }
             })
             .catch((error: unknown) => {
@@ -117,6 +124,7 @@ export class Conversation {
         // Shown at once; the backend's first event replaces it.
         this.update({
             unsent: undefined,
+            stop: undefined,
             turn: {
                 conversation: this.id,
                 turnId,
@@ -128,16 +136,19 @@ export class Conversation {
             },
         });
         try {
-            await ChatService.SendChatMessage({
+            this.starting = ChatService.SendChatMessage({
                 conversation: this.id,
                 turnId,
                 message,
                 workspace,
                 effort,
             });
+            await this.starting;
         } catch (error) {
-            if (this.view.turn?.turnId === turnId) {
+            if (this.view.turn?.turnId === turnId && isAnswering(this.view.turn)) {
+                this.finished.add(turnId);
                 this.update({
+                    stop: undefined,
                     unsent: message,
                     turn: {
                         ...this.view.turn,
@@ -147,17 +158,39 @@ export class Conversation {
                     },
                 });
             }
+        } finally {
+            if (!this.view.turn || this.view.turn.turnId === turnId) {
+                this.starting = undefined;
+            }
         }
     }
 
     async cancel() {
-        if (!isAnswering(this.view.turn)) {
+        const turnId = this.view.turn?.turnId;
+        if (!turnId || !isAnswering(this.view.turn) || this.view.stop === "pending") {
             return;
         }
+        const active = () => this.view.turn?.turnId === turnId && isAnswering(this.view.turn);
+        this.update({ stop: "pending" });
         try {
-            this.receive(await ChatService.CancelChat(this.id));
+            // Stop is available as soon as the optimistic question appears.
+            await this.starting;
+            if (active()) {
+                this.receive(await ChatService.CancelChat(this.id, turnId));
+            }
         } catch {
-            // The answer ended meanwhile: its own event says how.
+            if (!active()) {
+                return;
+            }
+            const history = await ChatService.ChatHistory(this.id).catch(() => null);
+            if (!active()) {
+                return;
+            }
+            if (history?.turn?.turnId === turnId && !isAnswering(history.turn)) {
+                this.receive(history.turn);
+            } else {
+                this.update({ stop: "failed" });
+            }
         }
     }
 
@@ -166,11 +199,17 @@ export class Conversation {
         this.view = { ...this.view, unsent: undefined };
     }
 
-    private receive(turn: ChatTurn, restoring = false) {
+    private receive(turn: ChatTurn) {
         const shown = this.view.turn;
-        // A late event of an earlier turn never replaces the current one.
-        if (shown && shown.turnId !== turn.turnId && isAnswering(shown) && !restoring) {
+        // A finished turn leaves the live view. A late state must not bring it back.
+        if (
+            this.finished.has(turn.turnId) ||
+            (shown && shown.turnId !== turn.turnId && isAnswering(shown))
+        ) {
             return;
+        }
+        if (!isAnswering(turn)) {
+            this.finished.add(turn.turnId);
         }
         if (turn.status === ChatStatus.ChatDone || (turn.answer && !isAnswering(turn))) {
             const saved = [turn.question, turn.answer].filter((message) => message != null);
@@ -182,6 +221,7 @@ export class Conversation {
                 ],
                 // A stopped answer still shows that it was stopped, in its message.
                 turn: undefined,
+                stop: undefined,
                 resumable: turn.resumable,
             });
             return;
@@ -189,6 +229,7 @@ export class Conversation {
         const question = turn.question?.id;
         this.update({
             turn,
+            stop: isAnswering(turn) ? this.view.stop : undefined,
             unsent: turn.unsent || this.view.unsent,
             // The turn shows its question, which may already be saved.
             messages: question

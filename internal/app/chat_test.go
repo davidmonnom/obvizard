@@ -111,13 +111,6 @@ func testChat(t *testing.T, session string, assistant *chatAgent) (*ChatService,
 	events := &chatEvents{states: make(chan ChatTurn, 64)}
 	chat.events = events
 	chat.assistant = func(WorkspaceConfig) (agent.Agent, error) { return assistant, nil }
-	t.Cleanup(func() {
-		chat.mu.Lock()
-		defer chat.mu.Unlock()
-		for _, timer := range chat.idle {
-			timer.Stop()
-		}
-	})
 	return chat, events, conversation
 }
 
@@ -242,7 +235,10 @@ func TestChatAnswersOneMessageAtATimeAndKeepsAStoppedAnswer(t *testing.T) {
 	if !chat.reviews.conversations.isHeld(conversation.ID) {
 		t.Fatal("the conversation isn't held while it is answered")
 	}
-	turn, err := chat.CancelChat(t.Context(), conversation.ID)
+	if _, err := chat.CancelChat(t.Context(), conversation.ID, "earlier"); err == nil {
+		t.Fatal("a delayed stop was accepted for a different turn")
+	}
+	turn, err := chat.CancelChat(t.Context(), conversation.ID, "t1")
 	if err != nil || turn.Status != ChatCancelled || turn.Answer == nil || !turn.Answer.Stopped || turn.Answer.Text != "Partial" {
 		t.Fatalf("cancelled turn = %+v, %v", turn, err)
 	}
@@ -251,6 +247,30 @@ func TestChatAnswersOneMessageAtATimeAndKeepsAStoppedAnswer(t *testing.T) {
 	}
 	if history, _ := chat.ChatHistory(t.Context(), conversation.ID); len(history.Messages) != 2 {
 		t.Fatalf("messages = %+v", history.Messages)
+	}
+}
+
+func TestChatAndUpdateExcludeEachOther(t *testing.T) {
+	chat, events, conversation := testChat(t, "s-1", &chatAgent{})
+	engine := &testInstaller{}
+	updates := NewUpdateService("1.0.0", chat.reviews)
+	updates.engine, updates.available = engine, "1.1.0"
+
+	// A question waiting for a slot already counts as work in progress.
+	chat.slots <- struct{}{}
+	send(t, chat, conversation.ID, "t1", "Why?")
+	if err := updates.InstallUpdate(t.Context(), "1.1.0"); err == nil || engine.downloads != 0 {
+		t.Fatal("an update started during a chat")
+	}
+	if _, err := chat.CancelChat(t.Context(), conversation.ID, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	events.ended(t)
+	if err := updates.InstallUpdate(t.Context(), "1.1.0"); err != nil || engine.restarts != 1 {
+		t.Fatalf("update after Stop: %v, restarts = %d", err, engine.restarts)
+	}
+	if err := chat.SendChatMessage(ChatRequest{Conversation: conversation.ID, TurnID: "t2", Message: "Again?"}); err == nil {
+		t.Fatal("a chat started during an update")
 	}
 }
 
@@ -265,10 +285,16 @@ func TestChatRefusesConversationsNoReportUses(t *testing.T) {
 
 func TestTerminalCommandContinuesTheSession(t *testing.T) {
 	chat, _, conversation := testChat(t, "s-1", &chatAgent{})
+	keeper := chat.reviews.conversations
+	keeper.scheduleIdle(conversation.ID)
 	launch, err := chat.ContinueInTerminal(t.Context(), TerminalRequest{Conversation: conversation.ID, Effort: review.EffortMedium})
 	folder := chat.reviews.conversations.folder(conversation.ID)
 	if err != nil || launch.Opened || launch.Command != "cd '"+folder+"' && '/bin/claude' '--resume' 's-1' '--effort' 'medium'" {
 		t.Fatalf("launch = %+v, %v", launch, err)
+	}
+	keeper.scheduleIdle(conversation.ID)
+	if _, timer := keeper.nextIdle(); timer != nil {
+		t.Fatal("scheduled cleanup while the terminal may be reading the code")
 	}
 	withoutSession, _, conversation := testChat(t, "", &chatAgent{})
 	if _, err := withoutSession.ContinueInTerminal(t.Context(), TerminalRequest{Conversation: conversation.ID}); err == nil {
@@ -386,10 +412,39 @@ func TestKeeperTidiesWhatAnEarlierRunLeft(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folder, "project")); err != nil {
 		t.Fatalf("the code of a conversation in use was removed: %v", err)
 	}
-	keeper.now = func() time.Time { return now.Add(chatIdle + time.Minute) }
-
-	if err := keeper.tidy(ctx); err != nil {
+	// Another process answers before the first deadline. The running
+	// sweeper must defer cleanup again without another app startup.
+	if _, err := reviews.saved.store.AddChatMessage(ctx, kept.ID, storage.ChatMessage{Role: "assistant", Text: "Because.", At: now.Add(5 * time.Minute).UnixMilli()}); err != nil {
 		t.Fatal(err)
+	}
+	expire := func(at time.Time) {
+		t.Helper()
+		keeper.now = func() time.Time { return at }
+		id, timer := keeper.nextIdle()
+		if id != kept.ID {
+			t.Fatalf("next idle conversation = %q, want %q", id, kept.ID)
+		}
+		select {
+		case <-timer:
+			if err := keeper.pruneIdle(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("idle cleanup did not fire")
+		}
+	}
+	expire(now.Add(chatIdle))
+	if _, err := os.Stat(filepath.Join(folder, "project")); err != nil {
+		t.Fatalf("recent answer lost its source: %v", err)
+	}
+	keeper.hold(kept.ID)
+	if _, timer := keeper.nextIdle(); timer != nil {
+		t.Fatal("scheduled cleanup during an active chat")
+	}
+	keeper.release(kept.ID)
+	expire(now.Add(chatIdle + 5*time.Minute))
+	if _, timer := keeper.nextIdle(); timer != nil {
+		t.Fatal("cleanup still scheduled after pruning")
 	}
 	for path, exists := range map[string]bool{
 		filepath.Join(folder, "project"): false, filepath.Join(folder, "project~restoring"): false,

@@ -48,6 +48,11 @@ type conversationKeeper struct {
 	// mine are the conversations this process created, whose checks it
 	// knows: they need no grace period.
 	mine map[string]bool
+	// Both restored chats and recent chats found at startup use the same
+	// deadlines. A terminal may read the code until the next app launch.
+	idle      map[string]time.Time
+	terminals map[string]bool
+	pruning   map[string]chan struct{}
 
 	sweeps chan struct{}
 }
@@ -55,7 +60,9 @@ type conversationKeeper struct {
 func newConversationKeeper(root string, saved *StorageService) *conversationKeeper {
 	return &conversationKeeper{
 		root: root, saved: saved, now: time.Now,
-		held: map[string]int{}, mine: map[string]bool{}, sweeps: make(chan struct{}, 1),
+		held: map[string]int{}, mine: map[string]bool{},
+		idle: map[string]time.Time{}, terminals: map[string]bool{}, pruning: map[string]chan struct{}{},
+		sweeps: make(chan struct{}, 1),
 	}
 }
 
@@ -108,8 +115,13 @@ func (k *conversationKeeper) finish(ctx context.Context, id string, session revi
 
 func (k *conversationKeeper) hold(id string) {
 	k.mu.Lock()
-	defer k.mu.Unlock()
 	k.held[id]++
+	done := k.pruning[id]
+	k.mu.Unlock()
+	// Never restore a snapshot while the previous copy is being removed.
+	if done != nil {
+		<-done
+	}
 }
 
 // release lets go of a conversation, which the sweep it asks for removes if
@@ -146,18 +158,84 @@ func (k *conversationKeeper) discard(ctx context.Context, conversation storage.C
 	errs = append(errs, os.RemoveAll(folder), k.saved.store.DeleteConversation(ctx, conversation.ID))
 	k.mu.Lock()
 	delete(k.mine, conversation.ID)
+	delete(k.idle, conversation.ID)
+	delete(k.terminals, conversation.ID)
 	k.mu.Unlock()
 	return errors.Join(errs...)
 }
 
-// recentlyUsed says whether a conversation had a message lately. A question is
-// saved before its answer starts, and an answer lasts at most chatTimeout.
-func (k *conversationKeeper) recentlyUsed(ctx context.Context, id string) bool {
-	messages, err := k.saved.store.ChatMessages(ctx, id)
-	if err != nil || len(messages) == 0 {
-		return err != nil
+// scheduleIdle runs before release, which wakes the sweeper.
+func (k *conversationKeeper) scheduleIdle(id string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.terminals[id] {
+		k.idle[id] = k.now().Add(chatIdle)
 	}
-	return messages[len(messages)-1].At > k.now().Add(-chatIdle).UnixMilli()
+}
+
+func (k *conversationKeeper) keepForTerminal(id string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.terminals[id] = true
+	delete(k.idle, id)
+}
+
+func (k *conversationKeeper) nextIdle() (string, <-chan time.Time) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var next string
+	for id, deadline := range k.idle {
+		if k.held[id] == 0 && (next == "" || deadline.Before(k.idle[next])) {
+			next = id
+		}
+	}
+	if next == "" {
+		return "", nil
+	}
+	return next, time.After(k.idle[next].Sub(k.now()))
+}
+
+// pruneIdle rechecks the last message at expiry in case another process
+// has continued this conversation since startup.
+func (k *conversationKeeper) pruneIdle(ctx context.Context, id string) error {
+	k.mu.Lock()
+	if k.held[id] > 0 || k.terminals[id] || k.idle[id].After(k.now()) {
+		k.mu.Unlock()
+		return nil
+	}
+	delete(k.idle, id)
+	done := make(chan struct{})
+	k.pruning[id] = done
+	k.mu.Unlock()
+	defer func() {
+		k.mu.Lock()
+		delete(k.pruning, id)
+		close(done)
+		k.mu.Unlock()
+	}()
+
+	last, err := k.saved.store.LastChatMessageAt(ctx, id)
+	if err != nil {
+		return err
+	}
+	if deadline := time.UnixMilli(last).Add(chatIdle); deadline.After(k.now()) {
+		k.mu.Lock()
+		k.idle[id] = deadline
+		k.mu.Unlock()
+		return nil
+	}
+	conversation, err := k.saved.store.Conversation(ctx, id)
+	if errors.Is(err, storage.ErrNoConversation) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var snapshots []review.Snapshot
+	if err := json.Unmarshal([]byte(conversation.Snapshots), &snapshots); err != nil {
+		return err
+	}
+	return review.Prune(k.folder(id), snapshots)
 }
 
 // sweep removes the conversations no saved report refers to, except those in
@@ -203,7 +281,12 @@ func (k *conversationKeeper) start(ctx context.Context) {
 	}
 	go func() {
 		for {
+			id, idle := k.nextIdle()
 			select {
+			case <-idle:
+				if err := k.pruneIdle(ctx, id); err != nil && ctx.Err() == nil {
+					log.Printf("could not remove the code of a quiet conversation: %v", err)
+				}
 			case <-ctx.Done():
 				return
 			case <-k.sweeps:
@@ -227,13 +310,7 @@ func (k *conversationKeeper) tidy(ctx context.Context) error {
 	var errs []error
 	for _, conversation := range conversations {
 		known[conversation.ID] = true
-		if k.isHeld(conversation.ID) || k.recentlyUsed(ctx, conversation.ID) {
-			continue
-		}
-		var snapshots []review.Snapshot
-		if json.Unmarshal([]byte(conversation.Snapshots), &snapshots) == nil {
-			errs = append(errs, review.Prune(k.folder(conversation.ID), snapshots))
-		}
+		errs = append(errs, k.pruneIdle(ctx, conversation.ID))
 	}
 	entries, err := os.ReadDir(k.root)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

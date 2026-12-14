@@ -178,6 +178,18 @@ func (s *Store) DeleteChatMessage(ctx context.Context, conversation string, id i
 	return err
 }
 
+// LastChatMessageAt reads just the timestamp needed for idle cleanup, or zero
+// for a conversation with no messages.
+func (s *Store) LastChatMessageAt(ctx context.Context, conversation string) (int64, error) {
+	var at int64
+	err := s.db.QueryRowContext(ctx, `SELECT at FROM chat_messages
+		WHERE conversation = ? ORDER BY id DESC LIMIT 1`, conversation).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return at, err
+}
+
 // ChatMessages returns the messages of a conversation, oldest first.
 func (s *Store) ChatMessages(ctx context.Context, conversation string) ([]ChatMessage, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, role, text, at, restarted, stopped FROM chat_messages

@@ -146,10 +146,6 @@ type ChatService struct {
 
 	mu    sync.Mutex
 	turns map[string]*chatEntry
-	idle  map[string]*time.Timer
-	// terminals are the conversations continued in a terminal: their code
-	// stays until Obvizard starts again.
-	terminals map[string]bool
 }
 
 // NewChatService answers up to concurrent messages at once. Its slots are
@@ -157,7 +153,7 @@ type ChatService struct {
 func NewChatService(reviews *ReviewService, concurrent int) *ChatService {
 	return &ChatService{
 		reviews: reviews, ctx: context.Background(), slots: make(chan struct{}, concurrent), assistant: newAgent,
-		turns: map[string]*chatEntry{}, idle: map[string]*time.Timer{}, terminals: map[string]bool{},
+		turns: map[string]*chatEntry{},
 	}
 }
 
@@ -231,11 +227,12 @@ func (s *ChatService) SendChatMessage(request ChatRequest) error {
 		cancel()
 		return errors.New("Wait for the answer to the previous message.")
 	}
-	s.turns[conversation.ID] = entry
-	if timer, ok := s.idle[conversation.ID]; ok {
-		timer.Stop()
-		delete(s.idle, conversation.ID)
+	if !s.reviews.jobs.beginChat() {
+		s.mu.Unlock()
+		cancel()
+		return errors.New("Wait for Obvizard to finish updating before sending a message.")
 	}
+	s.turns[conversation.ID] = entry
 	s.mu.Unlock()
 
 	question, err := s.store().AddChatMessage(s.ctx, conversation.ID, storage.ChatMessage{Role: "user", Text: message, At: time.Now().UnixMilli()})
@@ -243,6 +240,8 @@ func (s *ChatService) SendChatMessage(request ChatRequest) error {
 		s.mu.Lock()
 		delete(s.turns, conversation.ID)
 		s.mu.Unlock()
+		s.reviews.jobs.endChat()
+		close(entry.done)
 		cancel()
 		return err
 	}
@@ -253,14 +252,15 @@ func (s *ChatService) SendChatMessage(request ChatRequest) error {
 	return nil
 }
 
-// CancelChat stops the answer being written, and waits for it to stop.
-func (s *ChatService) CancelChat(ctx context.Context, conversationID string) (ChatTurn, error) {
+// A delayed Stop must never cancel the next turn in the same conversation.
+func (s *ChatService) CancelChat(ctx context.Context, conversationID, turnID string) (ChatTurn, error) {
 	s.mu.Lock()
 	entry, ok := s.turns[conversationID]
-	s.mu.Unlock()
-	if !ok {
-		return ChatTurn{}, errors.New("No answer is being written.")
+	if !ok || entry.turn.TurnID != turnID {
+		s.mu.Unlock()
+		return ChatTurn{}, errors.New("This answer is no longer being written.")
 	}
+	s.mu.Unlock()
 	entry.cancel()
 	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
@@ -354,8 +354,9 @@ func (s *ChatService) answer(ctx context.Context, cancel context.CancelFunc, ent
 			turn.Status, turn.Error = ChatError, err.Error()
 		}
 	})
+	s.reviews.jobs.endChat()
 	close(entry.done)
-	s.scheduleIdle(conversation)
+	s.reviews.conversations.scheduleIdle(conversation.ID)
 	if ok {
 		s.emitState(turn)
 	}
@@ -492,42 +493,6 @@ func (s *ChatService) keepSession(conversation storage.Conversation, session str
 	}
 }
 
-// scheduleIdle removes the restored code once the conversation has been
-// quiet for a while. A conversation continued in a terminal keeps it, as the
-// terminal may still read it.
-func (s *ChatService) scheduleIdle(conversation storage.Conversation) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.terminals[conversation.ID] {
-		return
-	}
-	if timer, ok := s.idle[conversation.ID]; ok {
-		timer.Stop()
-	}
-	s.idle[conversation.ID] = time.AfterFunc(chatIdle, func() { s.pruneIdle(conversation.ID) })
-}
-
-func (s *ChatService) pruneIdle(conversationID string) {
-	s.mu.Lock()
-	delete(s.idle, conversationID)
-	entry, busy := s.turns[conversationID]
-	busy = (busy && !entry.turn.ended()) || s.terminals[conversationID]
-	s.mu.Unlock()
-	if busy {
-		return
-	}
-	conversation, err := s.store().Conversation(s.ctx, conversationID)
-	if err != nil {
-		return
-	}
-	var snapshots []review.Snapshot
-	if json.Unmarshal([]byte(conversation.Snapshots), &snapshots) == nil {
-		if err := review.Prune(s.reviews.conversations.folder(conversationID), snapshots); err != nil {
-			log.Printf("could not remove the code of a quiet conversation: %v", err)
-		}
-	}
-}
-
 // ContinueInTerminal restores the code, then returns the command that
 // continues the conversation, and opens it in a terminal when asked.
 func (s *ChatService) ContinueInTerminal(ctx context.Context, request TerminalRequest) (TerminalLaunch, error) {
@@ -546,13 +511,7 @@ func (s *ChatService) ContinueInTerminal(ctx context.Context, request TerminalRe
 	if err != nil {
 		return TerminalLaunch{}, err
 	}
-	s.mu.Lock()
-	s.terminals[conversation.ID] = true
-	if timer, ok := s.idle[conversation.ID]; ok {
-		timer.Stop()
-		delete(s.idle, conversation.ID)
-	}
-	s.mu.Unlock()
+	s.reviews.conversations.keepForTerminal(conversation.ID)
 	argv := assistant.ResumeCommand(conversation.Session, effortOf(request.Effort))
 	launch := TerminalLaunch{Command: terminal.Line(dir, argv)}
 	if !request.Open {

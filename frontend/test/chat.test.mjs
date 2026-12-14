@@ -260,3 +260,92 @@ test("an answer that ends before the history keeps its answer", async () => {
     assert.equal(conversation.view.resumable, false);
     disconnect();
 });
+
+test("Stop waits for registration and targets only the requested turn", async () => {
+    chatStub({ agent: "Codex", resumable: true, messages: [] });
+    const conversation = new Conversation("waiting", () => {});
+    const disconnect = conversation.connect();
+    await tick();
+    const registration = Promise.withResolvers();
+    ChatService.SendChatMessage = () => registration.promise;
+    const stops = [];
+    ChatService.CancelChat = async (id, turnId) => {
+        stops.push([id, turnId]);
+        return { conversation: id, turnId, status: "cancelled", unsent: "Why?" };
+    };
+
+    const sending = conversation.send("Why?", {}, "low");
+    const { turnId } = conversation.view.turn;
+    const stopping = conversation.cancel();
+    await conversation.cancel();
+    await tick();
+    assert.equal(stops.length, 0);
+    registration.resolve();
+    await Promise.all([sending, stopping]);
+    assert.deepEqual(stops, [["waiting", turnId]]);
+    assert.equal(conversation.view.unsent, "Why?");
+    assert.equal(conversation.view.stop, undefined);
+    disconnect();
+});
+
+test("a failed Stop can be retried and a missed completion is recovered", async () => {
+    chatStub({ agent: "Codex", resumable: true, messages: [] });
+    const conversation = new Conversation("retry", () => {});
+    const disconnect = conversation.connect();
+    await tick();
+    await conversation.send("Why?", {}, "low");
+    const turn = { ...conversation.view.turn, status: "running" };
+    ChatService.ChatHistory = async () => ({ turn });
+    await conversation.cancel();
+    assert.equal(conversation.view.stop, "failed");
+    const answer = { id: 2, role: "assistant", text: "Because." };
+    ChatService.ChatHistory = async () => ({ turn: { ...turn, status: "done", answer } });
+    await conversation.cancel();
+    assert.equal(conversation.view.turn, undefined);
+    assert.equal(conversation.view.messages.at(-1), answer);
+    disconnect();
+});
+
+test("a late event cannot revive a finished turn, including after reopening", async () => {
+    const question = { id: 1, role: "user", text: "Why?" };
+    const answer = { id: 2, role: "assistant", text: "Because." };
+    const turn = { conversation: "finished", turnId: "t1", status: "done", question, answer };
+    for (const restored of [false, true]) {
+        chatStub({
+            agent: "Codex",
+            resumable: true,
+            messages: restored ? [question] : [],
+            turn: restored ? turn : undefined,
+        });
+        const conversation = new Conversation("finished", () => {});
+        const disconnect = conversation.connect();
+        await tick();
+        if (!restored) {
+            Events.emit("chat:state", turn);
+        }
+        Events.emit("chat:state", { ...turn, status: "running", answer: undefined });
+        Events.emit("chat:text", { ...turn, delta: "late" });
+        assert.equal(conversation.view.turn, undefined);
+        assert.deepEqual(conversation.view.messages, [question, answer]);
+        disconnect();
+    }
+});
+
+test("a completed history supersedes a running event received while opening chat", async () => {
+    const question = { id: 1, role: "user", text: "Why?" };
+    const answer = { id: 2, role: "assistant", text: "Because." };
+    const running = { conversation: "opening", turnId: "t1", status: "running", question };
+    chatStub({
+        agent: "Codex",
+        resumable: true,
+        messages: [question, answer],
+        turn: { ...running, status: "done", answer },
+    });
+    const conversation = new Conversation("opening", () => {});
+    const disconnect = conversation.connect();
+    Events.emit("chat:state", running);
+    await tick();
+    assert.equal(conversation.view.turn, undefined);
+    assert.deepEqual(conversation.view.messages, [question, answer]);
+    disconnect();
+});
