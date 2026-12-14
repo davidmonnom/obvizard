@@ -155,7 +155,20 @@
   line-height: 18px;
 }
 
-.check-option .effort-select {
+.check-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.check-select .icon {
+  position: absolute;
+  right: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.check-select .effort-select {
   width: 100%;
 }
 

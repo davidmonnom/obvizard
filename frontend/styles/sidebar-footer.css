@@ -84,36 +84,12 @@
   }
 }
 
-#usage-windows:empty {
-  display: none;
+.usage .mana-bar[data-status="rejected"] {
+  --mana-color: var(--fix);
 }
 
-.usage-window progress {
-  display: block;
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--track);
-}
-
-.usage-window progress::-webkit-progress-bar {
-  background: var(--track);
-}
-
-.usage-window progress::-webkit-progress-value {
-  background: var(--primary);
-  border-radius: var(--radius-pill);
-}
-
-.usage-window[data-status="rejected"] progress::-webkit-progress-value {
-  background: var(--fix);
-}
-
-.usage-window[data-status="allowed_warning"] progress::-webkit-progress-value {
-  background: var(--look);
+.usage .mana-bar[data-status="allowed_warning"] {
+  --mana-color: var(--look);
 }
 
 #usage-note {

@@ -1,5 +1,6 @@
 import { useApp } from "./app";
 import { assistantName, assistantShortName } from "./lib/assistant";
+import { Icon } from "./ui/icon";
 import { Kbd } from "./ui/common";
 import { ariaShortcut, shortcut } from "./lib/platform";
 
@@ -63,7 +64,9 @@ export function Welcome() {
                             key={field}
                             data-state={ok ? "ok" : active ? "current" : "todo"}
                         >
-                            <span className="step-num">{ok ? "✓" : index + 1}</span>
+                            <span className="step-num">
+                                {ok ? <Icon name="check" /> : index + 1}
+                            </span>
                             <div>
                                 <strong>{title}</strong>
                                 <p>

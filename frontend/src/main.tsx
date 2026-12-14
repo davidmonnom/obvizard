@@ -54,9 +54,11 @@ function Toolbar({ settings, draft }: { settings?: boolean; draft?: Draft }) {
                                 <>
                                     <button
                                         className="toolbar-link"
+                                        title="Open on GitHub"
+                                        aria-label="Open on GitHub"
                                         onClick={() => openGitHub(draft.primary)}
                                     >
-                                        Open on GitHub
+                                        <span>Open on GitHub</span>
                                         <Icon name="external" />
                                     </button>
                                     <span className="toolbar-divider" aria-hidden="true" />

@@ -14,6 +14,10 @@
   transition: background-color var(--fast), border-color var(--fast), color var(--fast);
 }
 
+:where(.button.primary, .check-button.primary, .new-review) {
+  box-shadow: var(--shadow-action);
+}
+
 .button.primary {
   background: var(--primary);
   color: var(--on-primary);
@@ -116,7 +120,7 @@
   padding: 0 34px 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%236B5E86' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
+  background: var(--surface);
   font: 500 14px/1 var(--font-sans);
   color: var(--ink);
   appearance: none;

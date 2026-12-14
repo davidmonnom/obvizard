@@ -37,6 +37,9 @@
 }
 
 .facts-header .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-right: -10px;
   white-space: nowrap;
 }

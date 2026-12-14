@@ -66,13 +66,7 @@ function Stepper({ run }: { run: ReviewRun }) {
                         aria-current={current ? "step" : undefined}
                     >
                         <span className="stepper-dot" aria-hidden="true">
-                            {failed ? (
-                                "!"
-                            ) : done ? (
-                                <Icon name="check" className="stepper-check" />
-                            ) : (
-                                index + 1
-                            )}
+                            {failed ? "!" : done ? <Icon name="check" /> : index + 1}
                         </span>
                         <span className="stepper-label">{stepNames[id] ?? label}</span>
                         <span className="visually-hidden">, {state}</span>

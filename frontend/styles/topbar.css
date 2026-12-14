@@ -10,6 +10,7 @@
 }
 
 .toolbar-inner {
+  container-type: inline-size;
   height: 100%;
   display: flex;
   align-items: center;
@@ -311,6 +312,32 @@
 .toolbar-actions .icon-button {
   width: var(--control-small);
   height: var(--control-small);
+}
+
+/* Preserve the PR number and the menu even with a wide sidebar. */
+@container (max-width: 670px) {
+  .toolbar-link,
+  .toolbar-copy.button {
+    width: var(--control-small);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .toolbar-link span,
+  .toolbar-copy span,
+  .toolbar-divider {
+    display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .toolbar-actions .check-button-start {
+    padding: 0 10px;
+  }
+
+  .toolbar-actions .check-button-start .icon+span {
+    display: none;
+  }
 }
 
 .page-alerts {

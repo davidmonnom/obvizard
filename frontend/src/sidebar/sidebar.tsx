@@ -4,7 +4,7 @@ import { type Draft, draftKey } from "../lib/drafts";
 import { draftRepositories, draftTitle, pairLabel, prNumber, rawTitle } from "../lib/pulls";
 import { isActive } from "../lib/reviews";
 import { outcome } from "../lib/status";
-import { Kbd, RelativeTime } from "../ui/common";
+import { Kbd, ManaBar, RelativeTime } from "../ui/common";
 import { Brand } from "../ui/decoration";
 import { Icon } from "../ui/icon";
 import { runningStep } from "../lib/groups";
@@ -92,11 +92,7 @@ function QueueRow({ draft }: { draft: Draft }) {
                     )
                 )}
             </span>
-            {step && (
-                <span className="queue-bar" aria-hidden="true">
-                    <span style={{ width: step.width + "%" }} />
-                </span>
-            )}
+            {step && <ManaBar value={step.width} />}
         </button>
     );
 }

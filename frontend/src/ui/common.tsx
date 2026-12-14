@@ -12,6 +12,30 @@ export function Pill({ tone, children }: { tone?: Tone; children: ReactNode }) {
     );
 }
 
+export function ManaBar({
+    value,
+    label,
+    status,
+}: {
+    value: number;
+    label?: string;
+    status?: string;
+}) {
+    const percent = Math.max(0, Math.min(100, value));
+    return (
+        <span
+            className="mana-bar"
+            data-status={status}
+            role={label ? "progressbar" : undefined}
+            aria-label={label}
+            aria-valuenow={label ? percent : undefined}
+            aria-hidden={!label || undefined}
+        >
+            <span className="mana-fill" style={{ width: percent + "%" }} />
+        </span>
+    );
+}
+
 export function Kbd({ children }: { children: string }) {
     return (
         <kbd className="kbd-hint" aria-hidden="true">

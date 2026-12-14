@@ -295,6 +295,10 @@
   transition: background-color var(--fast);
 }
 
+.queue-row[aria-current="true"]::before {
+  left: 3px;
+}
+
 .queue-row:hover {
   background: var(--surface-soft);
 }
@@ -396,22 +400,13 @@
 }
 
 /* Progress sits in the card's bottom edge, so a running card keeps the same 64px. */
-.queue-bar {
+.queue-row .mana-bar {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 5px;
-  height: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-  overflow: hidden;
-}
-
-.queue-bar span {
-  display: block;
-  height: 100%;
-  background: var(--primary);
-  transition: width var(--slow) ease-out;
+  bottom: 4px;
+  height: 5px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 /* The edge of the sidebar: an 8px grip over the whole height, with a small bar in the middle. */

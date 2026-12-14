@@ -4,6 +4,63 @@
   transition: background-color var(--slow), border-color var(--slow), color var(--slow), box-shadow var(--slow);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* A reached limit stays still, even when other gauges shimmer. */
+  :where(.mana-bar:not([data-status="rejected"])) .mana-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 4px 2px at 53% 35%, white, transparent),
+      radial-gradient(circle 1px at 42% 70%, white, transparent),
+      linear-gradient(110deg, transparent 26%, rgb(255 255 255 / 12%) 40%, rgb(255 255 255 / 56%) 52%, transparent 68%);
+    animation: mana-shimmer 5s ease-in-out infinite;
+  }
+
+  .queue-row .mana-fill::after {
+    animation-delay: -2.5s;
+    animation-duration: 3.5s;
+  }
+
+  .sparkle:not(.sparkle-dot) {
+    animation: twinkle 7s steps(2) infinite;
+  }
+
+  .content-sparkles .sparkle:first-child {
+    animation-delay: -2s;
+  }
+
+  .content-sparkles .sparkle:nth-child(2) {
+    animation-delay: -5.5s;
+  }
+
+  .content-sparkles .sparkle:nth-child(4) {
+    animation-delay: -4s;
+  }
+}
+
+@keyframes mana-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+
+  42%, 100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes twinkle {
+  0%, 88%, 100% {
+    opacity: var(--sparkle-opacity);
+    transform: scale(1);
+  }
+
+  94% {
+    opacity: .24;
+    transform: scale(.55);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   *,

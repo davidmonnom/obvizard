@@ -36,7 +36,7 @@ export function Facts({ draft, run }: { draft: Draft; run?: ReviewRun }) {
                                 aria-label={"Open on GitHub: " + label}
                                 onClick={() => openGitHub(url)}
                             >
-                                Open on GitHub ↗
+                                Open on GitHub <Icon name="external" />
                             </button>
                         </div>
                         {source && (

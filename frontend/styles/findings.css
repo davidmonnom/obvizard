@@ -184,11 +184,16 @@
 
 /* The number is plain text, never a badge. */
 .finding-number {
+  position: relative;
   flex: none;
   min-width: 16px;
   font: 500 13px/20px var(--font-sans);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.finding-card[aria-current="true"] .finding-number::before {
+  left: -16px;
 }
 
 .finding-meta {

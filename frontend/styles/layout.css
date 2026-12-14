@@ -1,4 +1,4 @@
-/* ---------- Decorations: 4-pointed stars and dots in the margins, never on content ---------- */
+/* ---------- Pixel sparkles in the margins ---------- */
 .sparkles {
   pointer-events: none;
 }
@@ -6,6 +6,7 @@
 .sparkle {
   position: absolute;
   height: auto;
+  shape-rendering: crispEdges;
   fill: var(--gold);
   opacity: var(--sparkle-opacity);
 }

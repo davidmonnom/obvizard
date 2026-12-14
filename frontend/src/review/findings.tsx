@@ -57,13 +57,24 @@ interface CardProps {
     finding: Finding;
     number: number;
     open: boolean;
+    active: boolean;
     onToggle: () => void;
     onCopy: () => void;
-    onFocus: () => void;
+    onSelect: () => void;
 }
 
-function FindingCard({ finding, number, open, onToggle, onCopy, onFocus }: CardProps) {
+function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect }: CardProps) {
     const id = "finding-" + number;
+    const cardProps = {
+        className: "finding-card",
+        "data-open": open,
+        "aria-current": active || undefined,
+        "aria-labelledby": id + "-title",
+        tabIndex: -1,
+        onFocus: onSelect,
+        // WebKit can leave focus outside a button when it is clicked.
+        onPointerDown: onSelect,
+    };
     const level = severityOf(finding);
     const kind = finding.kind && kindLabels[finding.kind];
     const location = [finding.repository, finding.path].filter(Boolean).join("/");
@@ -88,7 +99,7 @@ function FindingCard({ finding, number, open, onToggle, onCopy, onFocus }: CardP
     // Folded, the whole card is one button: severity first (a coloured dot), then the title.
     if (!open) {
         return (
-            <article className="finding-card" data-open="false" tabIndex={-1} onFocus={onFocus}>
+            <article {...cardProps}>
                 <h3 className="finding-heading">
                     <button
                         id={id + "-open"}
@@ -123,13 +134,7 @@ function FindingCard({ finding, number, open, onToggle, onCopy, onFocus }: CardP
     }
 
     return (
-        <article
-            className="finding-card"
-            data-open="true"
-            tabIndex={-1}
-            aria-labelledby={id + "-title"}
-            onFocus={onFocus}
-        >
+        <article {...cardProps}>
             <div className="finding-meta">
                 {numberLabel}
                 {level && <Pill tone={severityTones[level]}>{severityLabels[level]}</Pill>}
@@ -171,12 +176,14 @@ function FindingCard({ finding, number, open, onToggle, onCopy, onFocus }: CardP
                         aria-keyshortcuts="C"
                         onClick={onCopy}
                     >
+                        <Icon name="copy" />
                         Copy as PR comment
                     </button>
                     <button
                         className="button secondary small"
                         onClick={() => openGitHub(finding.pullRequest, inDiff)}
                     >
+                        <Icon name="external" />
                         {inDiff ? "Open on GitHub" : "Open the pull request"}
                     </button>
                 </div>
@@ -188,7 +195,7 @@ function FindingCard({ finding, number, open, onToggle, onCopy, onFocus }: CardP
 export function Findings({ points, multiple }: { points: Finding[]; multiple: boolean }) {
     const { copy, settings } = useApp();
     const [opened, setOpened] = useState(new Set([0]));
-    const selected = useRef(-1);
+    const [selected, setSelected] = useState(0);
     const list = useRef<HTMLDivElement>(null);
 
     function setOpen(index: number, open: boolean) {
@@ -214,7 +221,7 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
         }
         const key = event.key.toLowerCase();
         if (key === "c") {
-            const point = points[points.length === 1 ? 0 : selected.current];
+            const point = points[selected];
             if (point) {
                 event.preventDefault();
                 void copy(reviewComment(point, multiple));
@@ -222,8 +229,7 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
         } else if (key === "z" || key === "a") {
             // Z goes to the next finding, A to the previous one (the letters, whatever the layout).
             const cards = Array.from(list.current!.querySelectorAll<HTMLElement>("article"));
-            const current = cards.findIndex((card) => card.contains(document.activeElement));
-            const index = current + (key === "z" ? 1 : -1);
+            const index = selected + (key === "z" ? 1 : -1);
             const card = cards[index];
             if (card) {
                 event.preventDefault();
@@ -255,10 +261,9 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
                         finding={finding}
                         number={index + 1}
                         open={opened.has(index)}
+                        active={selected === index}
                         onToggle={() => setOpen(index, !opened.has(index))}
-                        onFocus={() => {
-                            selected.current = index;
-                        }}
+                        onSelect={() => setSelected(index)}
                         onCopy={() => copy(reviewComment(finding, multiple))}
                     />
                 ))}

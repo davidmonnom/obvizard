@@ -84,44 +84,50 @@ function Options() {
         <Menu summary={assistantName(config.agent) + " · " + effortName(effort)}>
             <label className="check-option">
                 <span className="check-option-title">Who reads the code</span>
-                <select
-                    className="effort-select"
-                    aria-label="Assistant that reads the code"
-                    title="Assistant that reads the code. Also set in Settings."
-                    value={config.agent}
-                    onChange={({ target }) => {
-                        if (isAssistant(target.value)) {
-                            setAgent(target.value);
-                        }
-                    }}
-                >
-                    {Object.entries(names).map(([key, agent]) => (
-                        <option value={key} key={key}>
-                            {agent.name}
-                        </option>
-                    ))}
-                </select>
+                <span className="check-select">
+                    <select
+                        className="effort-select"
+                        aria-label="Assistant that reads the code"
+                        title="Assistant that reads the code. Also set in Settings."
+                        value={config.agent}
+                        onChange={({ target }) => {
+                            if (isAssistant(target.value)) {
+                                setAgent(target.value);
+                            }
+                        }}
+                    >
+                        {Object.entries(names).map(([key, agent]) => (
+                            <option value={key} key={key}>
+                                {agent.name}
+                            </option>
+                        ))}
+                    </select>
+                    <Icon name="chevronDown" />
+                </span>
                 <span className="check-option-hint">Also set in Settings.</span>
             </label>
             <label className="check-option">
                 <span className="check-option-title">How thorough</span>
-                <select
-                    className="effort-select"
-                    aria-label="How thorough the check is"
-                    title="How thorough the check is. A thorough check takes longer and uses more of your assistant's usage."
-                    value={effort}
-                    onChange={({ target }) => {
-                        if (isLevel(target.value)) {
-                            changeEffort(target.value);
-                        }
-                    }}
-                >
-                    {Object.entries(labels).map(([key, label]) => (
-                        <option value={key} key={key}>
-                            {label}
-                        </option>
-                    ))}
-                </select>
+                <span className="check-select">
+                    <select
+                        className="effort-select"
+                        aria-label="How thorough the check is"
+                        title="How thorough the check is. A thorough check takes longer and uses more of your assistant's usage."
+                        value={effort}
+                        onChange={({ target }) => {
+                            if (isLevel(target.value)) {
+                                changeEffort(target.value);
+                            }
+                        }}
+                    >
+                        {Object.entries(labels).map(([key, label]) => (
+                            <option value={key} key={key}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                    <Icon name="chevronDown" />
+                </span>
                 <span className="check-option-hint">
                     Thorough takes longer and uses more of the assistant's usage.
                 </span>
@@ -150,27 +156,32 @@ export function Actions({ draft }: { draft: Draft }) {
 
     const report = run?.report;
     const again = run?.status === "done";
+    const action = again ? "Check again" : run ? "Try again" : "Start the check";
     return (
         <>
             {report && (
                 <button
-                    className="button secondary small"
+                    className="button secondary small toolbar-copy"
+                    title="Copy report"
+                    aria-label="Copy report"
                     onClick={() => copy(reportMarkdown(report, draft))}
                 >
-                    Copy report
+                    <Icon name="copy" />
+                    <span>Copy report</span>
                 </button>
             )}
             <div className="check-button primary">
                 <button
                     className="check-button-start"
+                    aria-label={action}
                     disabled={saving}
                     aria-keyshortcuts={ariaShortcut("Enter")}
                     // The shortcut lives in the tooltip, as on the other buttons.
-                    title={`${again ? "Check again" : run ? "Try again" : "Start the check"}  ${shortcut("Enter")}`}
+                    title={`${action}  ${shortcut("Enter")}`}
                     onClick={() => start(draft)}
                 >
                     {again && <Icon name="rerun" />}
-                    {again ? "Check again" : run ? "Try again" : "Start the check"}
+                    <span>{action}</span>
                 </button>
                 <Options />
             </div>

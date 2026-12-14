@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Wizard } from "./wizard";
 
 export function Brand({ children }: { children?: ReactNode }) {
@@ -20,60 +20,46 @@ export function Brand({ children }: { children?: ReactNode }) {
                 </span>
             </span>
             <span className="brand-sparkles sparkles" aria-hidden="true">
-                <svg className="sparkle" data-tone="gold" viewBox="0 0 24 24">
-                    <path d="M12 1.9l2.9 7.2 7.2 2.9-7.2 2.9-2.9 7.2-2.9-7.2-7.2-2.9 7.2-2.9z" />
-                </svg>
-                <svg className="sparkle sparkle-dot" data-tone="violet" viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="12" />
-                </svg>
+                <Sparkle tone="gold" />
+                <Sparkle tone="violet" dot />
             </span>
         </div>
+    );
+}
+
+function Sparkle({
+    tone,
+    dot,
+    style,
+}: {
+    tone: "gold" | "violet" | "coral";
+    dot?: boolean;
+    style?: CSSProperties;
+}) {
+    return (
+        <svg
+            className={dot ? "sparkle sparkle-dot" : "sparkle"}
+            data-tone={tone}
+            style={style}
+            viewBox="0 0 9 9"
+        >
+            {dot ? (
+                <rect width="9" height="9" />
+            ) : (
+                <path d="M4 0h1v2h1v1h1v1h2v1H7v1H6v1H5v2H4V7H3V6H2V5H0V4h2V3h1V2h1z" />
+            )}
+        </svg>
     );
 }
 
 export function Sparkles() {
     return (
         <div className="sparkles content-sparkles" aria-hidden="true">
-            <svg
-                className="sparkle"
-                data-tone="gold"
-                style={{ top: 28, right: 40, width: 22 }}
-                viewBox="0 0 24 24"
-            >
-                <path d="M12 1.9l2.9 7.2 7.2 2.9-7.2 2.9-2.9 7.2-2.9-7.2-7.2-2.9 7.2-2.9z" />
-            </svg>
-            <svg
-                className="sparkle"
-                data-tone="violet"
-                style={{ top: 72, right: 22, width: 11 }}
-                viewBox="0 0 24 24"
-            >
-                <path d="M12 1.9l2.9 7.2 7.2 2.9-7.2 2.9-2.9 7.2-2.9-7.2-7.2-2.9 7.2-2.9z" />
-            </svg>
-            <svg
-                className="sparkle sparkle-dot"
-                data-tone="coral"
-                style={{ top: 46, right: 92, width: 7 }}
-                viewBox="0 0 24 24"
-            >
-                <circle cx="12" cy="12" r="12" />
-            </svg>
-            <svg
-                className="sparkle"
-                data-tone="gold"
-                style={{ bottom: 36, left: 24, width: 16 }}
-                viewBox="0 0 24 24"
-            >
-                <path d="M12 1.9l2.9 7.2 7.2 2.9-7.2 2.9-2.9 7.2-2.9-7.2-7.2-2.9 7.2-2.9z" />
-            </svg>
-            <svg
-                className="sparkle sparkle-dot"
-                data-tone="violet"
-                style={{ bottom: 72, left: 44, width: 6 }}
-                viewBox="0 0 24 24"
-            >
-                <circle cx="12" cy="12" r="12" />
-            </svg>
+            <Sparkle tone="gold" style={{ top: 28, right: 40, width: 18 }} />
+            <Sparkle tone="violet" style={{ top: 72, right: 22, width: 9 }} />
+            <Sparkle tone="coral" dot style={{ top: 46, right: 92, width: 6 }} />
+            <Sparkle tone="gold" style={{ bottom: 36, left: 24, width: 14 }} />
+            <Sparkle tone="violet" dot style={{ bottom: 72, left: 44, width: 5 }} />
         </div>
     );
 }

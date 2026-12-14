@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ManaBar } from "../ui/common";
 import { Icon } from "../ui/icon";
 import { useClock } from "../lib/hooks";
 import { relativeTime } from "../lib/format";
@@ -135,20 +136,13 @@ export function UsageView({ agent, shown, note, tooltip, refresh }: UsageProps) 
                     </button>
                 )}
             </div>
-            <div id="usage-windows">
-                {shown && (
-                    <div className="usage-window" data-status={shown.status}>
-                        <progress
-                            max={100}
-                            value={Math.min(
-                                100,
-                                shown.percent ?? (shown.status === "rejected" ? 100 : 0)
-                            )}
-                            aria-label={labels[shown.key] + " used"}
-                        />
-                    </div>
-                )}
-            </div>
+            {shown && (
+                <ManaBar
+                    value={shown.percent ?? (shown.status === "rejected" ? 100 : 0)}
+                    label={labels[shown.key] + " used"}
+                    status={shown.status}
+                />
+            )}
             <p id="usage-note">{note}</p>
         </section>
     );
