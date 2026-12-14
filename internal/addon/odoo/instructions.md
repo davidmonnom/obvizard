@@ -9,4 +9,4 @@ These pull requests change Odoo, whose code is spread over modules and, for Ente
 - Access: a new model needs rows in `ir.model.access.csv`; record rules and groups live in XML data files.
 - Stable branches (such as `17.0` or `saas-18.2`) follow Odoo's stable policy: no change to the data model (stored fields, model or XML ID removals) without a migration. Report such changes.
 - Tests: Python tests use `@tagged` and `TransactionCase` or `HttpCase`; tours are under `static/tests/tours`. Check that a changed test still exercises the fixed case.
-- Translation files (`i18n/*.po`, `*.pot`), libraries under `static/lib` and minified files are left out of the diff as noise. Don't report them.
+- Translation files (`i18n/*.po`, `*.pot`), libraries under `static/lib` and minified files are left out of the diff as noise; `changed_files` lists them apart. Read one only when the pull request is about it, such as a library update, or when its place in the list looks unexpected.

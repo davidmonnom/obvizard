@@ -1,6 +1,7 @@
-// Package review runs a check: it reads one or two pull requests from GitHub,
-// writes their code into a temporary folder, asks a coding assistant to look for
-// obvious problems, and keeps only the findings it can verify in the code.
+// Package review runs a check: it reads up to five pull requests from GitHub,
+// checks their code out into an analysis folder (Git worktrees, or archives
+// without Git), asks a coding assistant to look for obvious problems, and
+// keeps only the findings it can verify in the code.
 package review
 
 import "obvizard/internal/agent"

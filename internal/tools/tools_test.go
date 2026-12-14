@@ -39,6 +39,16 @@ func write(t *testing.T, path, content string) {
 
 const pullURL = "https://github.com/acme/app/pull/7"
 
+// gitPath is Git's absolute path, as Obvizard records it in a manifest.
+func gitPath(t *testing.T) string {
+	t.Helper()
+	path, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("Git is not installed")
+	}
+	return path
+}
+
 // check prepares an analysis folder with the code of a pull request: a Git
 // worktree when history is true, files alone otherwise, and its diff.
 func check(t *testing.T, history bool) *Workspace {
@@ -62,7 +72,7 @@ func check(t *testing.T, history bool) *Workspace {
 	m := Manifest{Sources: []Source{{Folder: "app", SHA: head, BaseSHA: base, PullURL: pullURL}}, Tools: Names(Generic())}
 	if history {
 		gitIn(t, repo, "worktree", "add", "--quiet", "--detach", filepath.Join(dir, "app"), head)
-		m.Git = "git"
+		m.Git = gitPath(t)
 	} else {
 		// The archive's folder: the files of the head commit, without Git.
 		if err := os.MkdirAll(filepath.Join(dir, "app"), 0o700); err != nil {
@@ -172,6 +182,16 @@ func TestToolsRefuseBadArguments(t *testing.T) {
 		if out, err := callTool(t, w, c.tool, c.input); err == nil {
 			t.Errorf("%s %s was accepted:\n%s", c.tool, c.input, out)
 		}
+	}
+}
+
+func TestManifestRunsOnlyAnAbsoluteGit(t *testing.T) {
+	dir := t.TempDir()
+	if err := WriteManifest(dir, Manifest{Git: "git", Sources: []Source{{Folder: "app"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Error("a manifest naming git without its path was accepted")
 	}
 }
 
@@ -285,7 +305,7 @@ func TestLauncherOffersTheRegistryTools(t *testing.T) {
 		}
 		return Generic()
 	}
-	l := Launcher{Executable: "/bin/obvizard", Git: "git", Registry: registry}
+	l := Launcher{Executable: "/bin/obvizard", Git: "/usr/bin/git", Registry: registry}
 	offered, err := l.Offer(dir, []Source{{Folder: "app", SHA: strings.Repeat("a", 40), PullURL: pullURL}})
 	if err != nil || offered == nil {
 		t.Fatalf("offer = %+v, %v", offered, err)

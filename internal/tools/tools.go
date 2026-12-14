@@ -94,6 +94,10 @@ func ReadManifest(dir string) (Manifest, error) {
 			return m, fmt.Errorf("invalid folder %q", source.Folder)
 		}
 	}
+	// Obvizard writes the path of the Git it found: anything else is not run.
+	if m.Git != "" && !filepath.IsAbs(m.Git) {
+		return m, fmt.Errorf("invalid Git executable %q", m.Git)
+	}
 	return m, nil
 }
 

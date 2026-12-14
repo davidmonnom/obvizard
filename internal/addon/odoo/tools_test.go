@@ -55,7 +55,11 @@ func odooCheck(t *testing.T, history bool) *tools.Workspace {
 	}
 	if history {
 		// Each folder becomes a worktree of a repository holding its files.
-		m.Git = "git"
+		git, err := exec.LookPath("git")
+		if err != nil {
+			t.Skip("Git is not installed")
+		}
+		m.Git = git
 		for i, source := range m.Sources {
 			folder := filepath.Join(dir, source.Folder)
 			repo := t.TempDir()
