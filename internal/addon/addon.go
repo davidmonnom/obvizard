@@ -3,12 +3,15 @@
 //
 // The core treats every repository the same way. An addon recognises its
 // own repositories and can suggest a repository to read as context, reject a
-// set of pull requests that can't be checked together, or offer the
-// assistant tools that know how its code is organised. Each addon lives in
+// set of pull requests that can't be checked together, offer the assistant
+// tools that know how its code is organised, guide the review, or leave out
+// the files that are noise. Each addon lives in
 // its own package under internal/addon.
 package addon
 
 import (
+	"strings"
+
 	"obvizard/internal/github"
 	"obvizard/internal/tools"
 )
@@ -35,6 +38,13 @@ type Addon interface {
 	// recognises one of the pull requests. Their names must not clash with
 	// tools.Generic or another addon's: prefix them with the addon's name.
 	Tools(pulls []github.PullRequest) []tools.Tool
+	// Instructions returns guidance for reviewing the pull requests, in
+	// English and Markdown, added to the review rules, or "".
+	Instructions(pulls []github.PullRequest) string
+	// Ignored reports whether a file a pull request changes is noise for a
+	// review, such as translations or vendored libraries: its diff is left
+	// out of what the assistant reads first.
+	Ignored(pr github.PullRequest, path string) bool
 }
 
 // Set is the addons in use. The first that answers wins.
@@ -67,4 +77,26 @@ func (s Set) Tools(pulls []github.PullRequest) []tools.Tool {
 		all = append(all, a.Tools(pulls)...)
 	}
 	return all
+}
+
+// Instructions gathers the guidance of every addon that recognises the pull
+// requests, one after another.
+func (s Set) Instructions(pulls []github.PullRequest) string {
+	var parts []string
+	for _, a := range s {
+		if text := strings.TrimSpace(a.Instructions(pulls)); text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// Ignored reports whether any addon finds a changed file to be noise.
+func (s Set) Ignored(pr github.PullRequest, path string) bool {
+	for _, a := range s {
+		if a.Ignored(pr, path) {
+			return true
+		}
+	}
+	return false
 }

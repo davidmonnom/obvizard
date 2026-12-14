@@ -47,8 +47,10 @@ func (contextAddon) ContextRepository(pulls []github.PullRequest) string {
 	}
 	return ""
 }
-func (contextAddon) CheckPulls([]addon.Pull) error           { return nil }
-func (contextAddon) Tools([]github.PullRequest) []tools.Tool { return nil }
+func (contextAddon) CheckPulls([]addon.Pull) error            { return nil }
+func (contextAddon) Tools([]github.PullRequest) []tools.Tool  { return nil }
+func (contextAddon) Instructions([]github.PullRequest) string { return "" }
+func (contextAddon) Ignored(github.PullRequest, string) bool  { return false }
 
 var testAddons = addon.Set{contextAddon{}}
 

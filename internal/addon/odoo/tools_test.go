@@ -170,3 +170,39 @@ func testViewsToolNamesEachView(t *testing.T, w *tools.Workspace) {
 		"enterprise/sale_subscription/views/sale_order_views.xml:3 sale_subscription.sale_subscription_order_view_form (inherits sale.view_order_form)",
 	)
 }
+
+func TestOdooNoiseIsLeftOut(t *testing.T) {
+	odoo, _ := github.ParsePullRequest("https://github.com/odoo/odoo/pull/1")
+	other, _ := github.ParsePullRequest("https://github.com/acme/app/pull/1")
+	cases := map[string]bool{
+		"addons/sale/i18n/fr.po":                   true,
+		"addons/sale/i18n/sale.pot":                true,
+		"addons/l10n_be/i18n_extra/nl.po":          true,
+		"addons/web/static/lib/luxon/luxon.js":     true,
+		"addons/web/static/src/x.min.js":           true,
+		"addons/web/static/src/x.min.css":          true,
+		"addons/sale/models/sale_order.py":         false,
+		"addons/sale/i18n/README.md":               false,
+		"odoo/tools/lib/helper.py":                 false,
+		"addons/web/static/src/core/l10n/dates.js": false,
+	}
+	for file, want := range cases {
+		if got := (Addon{}).Ignored(odoo, file); got != want {
+			t.Errorf("Ignored(%s) = %v", file, got)
+		}
+	}
+	if (Addon{}).Ignored(other, "addons/sale/i18n/fr.po") {
+		t.Error("noise of another repository was left out")
+	}
+}
+
+func TestInstructionsAreForOdooOnly(t *testing.T) {
+	odoo, _ := github.ParsePullRequest("https://github.com/odoo/enterprise/pull/1")
+	other, _ := github.ParsePullRequest("https://github.com/acme/app/pull/1")
+	if text := (Addon{}).Instructions([]github.PullRequest{other, odoo}); !strings.Contains(text, "odoo_model") || !strings.HasPrefix(text, "## Odoo") {
+		t.Errorf("instructions = %q", text)
+	}
+	if text := (Addon{}).Instructions([]github.PullRequest{other}); text != "" {
+		t.Errorf("instructions for another repository = %q", text)
+	}
+}

@@ -50,6 +50,9 @@ type Source struct {
 	// BaseSHA and PullURL are set for the code of a pull request.
 	BaseSHA string `json:"baseSha,omitempty"`
 	PullURL string `json:"pullUrl,omitempty"`
+	// Skipped are the files of the pull request left out of its diff as
+	// noise, such as translations.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // Pulls are the pull requests of the check, for addons to recognise.

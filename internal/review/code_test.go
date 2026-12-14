@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"obvizard/internal/agent"
 )
 
 func TestCheckoutOfFetchesTheBaseAndFallsBackToReferences(t *testing.T) {
@@ -96,5 +98,44 @@ func TestHistoryNoteNamesTheWorktrees(t *testing.T) {
 	}
 	if note := historyNote(dir, sources[1:]); note != "" {
 		t.Errorf("an archive got a note: %q", note)
+	}
+}
+
+func TestFilterDiffLeavesOutNoise(t *testing.T) {
+	diff := "diff --git a/app/x.py b/app/x.py\n@@ -1 +1 @@\n-a\n+b\n" +
+		"diff --git a/app/i18n/fr.po b/app/i18n/fr.po\n@@ -1 +1 @@\n-msgstr \"a\"\n+msgstr \"b\"\n" +
+		"diff --git a/app/y.py b/app/y.py\n@@ -1 +1 @@\n-c\n+d"
+	kept, skipped := filterDiff([]byte(diff), func(path string) bool { return strings.HasSuffix(path, ".po") })
+	want := "diff --git a/app/x.py b/app/x.py\n@@ -1 +1 @@\n-a\n+b\n" + "diff --git a/app/y.py b/app/y.py\n@@ -1 +1 @@\n-c\n+d"
+	if string(kept) != want || !slices.Equal(skipped, []string{"app/i18n/fr.po"}) {
+		t.Errorf("kept = %q, skipped = %q", kept, skipped)
+	}
+	if kept, skipped := filterDiff([]byte(diff), func(string) bool { return false }); string(kept) != diff || skipped != nil {
+		t.Errorf("nothing to leave out: %q, %q", kept, skipped)
+	}
+	header := skippedHeader(skipped)
+	if !strings.HasPrefix(header, "# Obvizard left 1 files out") || !strings.Contains(header, "#   app/i18n/fr.po\n") {
+		t.Errorf("header = %q", header)
+	}
+}
+
+func TestGuidanceComesBeforeTheOperatorInstructions(t *testing.T) {
+	rules := withGuidance(reviewRules, "## Odoo\n\nFollow models.")
+	guidance, operator := strings.Index(rules, "## Odoo"), strings.LastIndex(rules, operatorHeading)
+	if guidance < 0 || operator < guidance || !strings.HasSuffix(strings.TrimSpace(rules), operatorHeading) {
+		t.Errorf("rules end:\n%s", rules[max(0, guidance-200):])
+	}
+	if withGuidance(reviewRules, " ") != reviewRules {
+		t.Error("empty guidance changed the rules")
+	}
+}
+
+func TestReadingNoteFollowsTheTools(t *testing.T) {
+	if note := readingNote(nil); !strings.Contains(note, "Read each matching <repository>.diff") {
+		t.Errorf("without tools: %q", note)
+	}
+	note := readingNote(&agent.Tools{Names: []string{"base_file", "changed_files"}})
+	if !strings.Contains(note, "Start with changed_files") || !strings.Contains(note, "only if the tools fail") {
+		t.Errorf("with tools: %q", note)
 	}
 }

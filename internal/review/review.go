@@ -149,6 +149,10 @@ type run struct {
 	snapshots []Snapshot
 	// citations is what the correction of citations used, if it ran.
 	citations *agent.Consumption
+	// skipped are the files of each repository's diff left out as noise.
+	skipped map[string][]string
+	// guidance is what the addons say about reviewing these pull requests.
+	guidance string
 }
 
 // Run checks the pull requests and returns the verified report.
@@ -181,7 +185,7 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 	r := &run{
 		Reviewer: rv, dir: dir, observe: observe, instructions: req.Instructions, effort: req.Effort,
 		commitMessages: make(map[string]string, len(pulls)), diffs: make(map[string]diff, len(pulls)),
-		keep: req.Dir != "",
+		keep: req.Dir != "", guidance: rv.Addons.Instructions(req.Pulls),
 	}
 	result, err := r.check(ctx, req, pulls)
 	// Only the small files stay with a kept conversation: the diffs and the
@@ -294,7 +298,18 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 		return fmt.Errorf("%s sources at commit %.*s: %w", pr.Repo, shortSHA, head.SHA, err)
 	}
 	r.snapshots = append(r.snapshots, snapshot)
-	if err := os.WriteFile(filepath.Join(r.dir, pr.Repo+diffFileExtension), pull.diff, 0o400); err != nil {
+	// The assistant reads the diff without the noise; citations are still
+	// checked against the whole of it.
+	kept, skipped := filterDiff(pull.diff, func(path string) bool { return r.Addons.Ignored(pr, path) })
+	if len(skipped) > 0 {
+		report(fmt.Sprintf("Left out %d files as noise, such as translations", len(skipped)))
+		if r.skipped == nil {
+			r.skipped = map[string][]string{}
+		}
+		r.skipped[pr.Repo] = skipped
+		kept = append([]byte(skippedHeader(skipped)), kept...)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, pr.Repo+diffFileExtension), kept, 0o400); err != nil {
 		return err
 	}
 	r.diffs[pr.URL()] = newDiff(pull.diff)
@@ -374,7 +389,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	if err != nil {
 		return Report{}, "", err
 	}
-	promptPath, err := writePrompt(r.dir, reviewPromptName, reviewRules, r.instructions, outputLanguage)
+	promptPath, err := writePrompt(r.dir, reviewPromptName, withGuidance(reviewRules, r.guidance), r.instructions, outputLanguage)
 	if err != nil {
 		return Report{}, "", err
 	}
@@ -388,7 +403,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + toolNote(offered) + " Read each matching <repository>.diff for sources with a pullUrl. Review this manifest:\n" + string(manifest),
+		Input:   snapshotFolders(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + " Review this manifest:\n" + string(manifest),
 		Persist: r.keep, Tools: offered,
 	}, r.observer(StageClaude))
 	if err != nil {
@@ -477,7 +492,7 @@ func (r *run) offerTools() *agent.Tools {
 	}
 	sources := make([]tools.Source, len(r.sources))
 	for i, s := range r.sources {
-		sources[i] = tools.Source{Folder: s.Repository, SHA: s.SHA, BaseSHA: s.BaseSHA, PullURL: s.PullURL}
+		sources[i] = tools.Source{Folder: s.Repository, SHA: s.SHA, BaseSHA: s.BaseSHA, PullURL: s.PullURL, Skipped: r.skipped[s.Repository]}
 	}
 	offered, err := r.Tools.Offer(r.dir, sources)
 	if err != nil {

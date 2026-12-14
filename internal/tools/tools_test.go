@@ -130,6 +130,15 @@ func TestToolsWithHistory(t *testing.T) {
 	mustCall(t, w, "history", `{"path":"app/orders.py"}`, "Include the tax in the total", "Add orders")
 }
 
+func TestChangedFilesNamesTheNoiseLeftOut(t *testing.T) {
+	w := check(t, false)
+	w.Sources[0].Skipped = []string{"app/i18n/fr.po"}
+	mustCall(t, w, "changed_files", `{}`, "3 files changed in app", "Left out as noise, such as translations or vendored libraries (1):\napp/i18n/fr.po\n")
+	if _, err := callTool(t, w, "file_diff", `{"path":"app/i18n/fr.po"}`); err == nil || !strings.Contains(err.Error(), "as noise") {
+		t.Errorf("file_diff of a file left out: %v", err)
+	}
+}
+
 func TestToolsWithoutHistory(t *testing.T) {
 	w := check(t, false)
 	mustCall(t, w, "changed_files", `{}`, "modified +1 -1\tapp/orders.py")

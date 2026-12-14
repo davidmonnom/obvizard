@@ -90,15 +90,44 @@ func historyNote(dir string, sources []Source) string {
 		" If you can run commands, read-only Git commands such as git diff, git show <baseSha>:<path>, git log and git blame work there."
 }
 
-// toolNote points the assistant to Obvizard's tools, which save reading
-// whole diffs and rebuilding the old code from them.
-func toolNote(offered *agent.Tools) string {
+// readingNote says how to read the changes: with Obvizard's tools, which
+// save reading whole diffs and rebuilding the old code from them, or from the
+// diffs when there are none.
+func readingNote(offered *agent.Tools) string {
 	if offered == nil || len(offered.Names) == 0 {
-		return ""
+		return " Read each matching <repository>.diff for sources with a pullUrl."
 	}
 	return " Obvizard's read-only tools are available: " + strings.Join(offered.Names, ", ") + "." +
-		" Start with changed_files and file_diff rather than the whole diff, and read the old code with base_file," +
-		" or search with revision base."
+		" Start with changed_files, then read the diff of the files that matter with file_diff, and the old code" +
+		" with base_file or search with revision base. Read a whole <repository>.diff only if the tools fail."
+}
+
+// operatorHeading starts the operator's own instructions in the review rules.
+const operatorHeading = "Operator instructions:"
+
+// withGuidance adds the addons' guidance to the review rules, before the
+// operator's instructions, which have the last word.
+func withGuidance(rules, guidance string) string {
+	guidance = strings.TrimSpace(guidance)
+	at := strings.LastIndex(rules, operatorHeading)
+	if guidance == "" || at < 0 {
+		return rules
+	}
+	return rules[:at] + "Guidance for these repositories, from Obvizard:\n\n" + guidance + "\n\n" + rules[at:]
+}
+
+// skippedHeader opens a diff whose noise was left out, saying what is missing.
+func skippedHeader(skipped []string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# Obvizard left %d files out of this diff as noise, such as translations or vendored libraries:\n", len(skipped))
+	for i, file := range skipped {
+		if i == 20 {
+			fmt.Fprintf(&b, "#   and %d more\n", len(skipped)-i)
+			break
+		}
+		b.WriteString("#   " + file + "\n")
+	}
+	return b.String()
 }
 
 // writePrompt writes a read-only system prompt file into the analysis folder.

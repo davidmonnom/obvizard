@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -37,13 +38,23 @@ var changedFilesTool = Tool{
 			return "", err
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "%d files changed in %s:\n", len(files), s.Folder)
+		fmt.Fprintf(&b, "%d files changed in %s:\n", len(files)+len(s.Skipped), s.Folder)
 		for _, f := range files {
 			name := f.path
 			if f.status == "renamed" && f.oldPath != f.path {
 				name = f.oldPath + " -> " + f.path
 			}
 			fmt.Fprintf(&b, "%-8s +%d -%d\t%s\n", f.status, f.added, f.removed, name)
+		}
+		if len(s.Skipped) > 0 {
+			fmt.Fprintf(&b, "\nLeft out as noise, such as translations or vendored libraries (%d):\n", len(s.Skipped))
+			for i, file := range s.Skipped {
+				if i == 30 {
+					fmt.Fprintf(&b, "and %d more\n", len(s.Skipped)-i)
+					break
+				}
+				b.WriteString(file + "\n")
+			}
 		}
 		return b.String(), nil
 	},
@@ -86,6 +97,9 @@ var fileDiffTool = Tool{
 			if f.path == file || f.oldPath == file {
 				return f.text, nil
 			}
+		}
+		if slices.Contains(s.Skipped, file) {
+			return "", fmt.Errorf("Obvizard left %s out of the diff as noise, and this repository has no history to show it.", file)
 		}
 		return "", fmt.Errorf("The pull request doesn't change %s.", file)
 	},

@@ -158,3 +158,29 @@ func clipCodeLine(text string) string {
 	}
 	return text[:end] + "…"
 }
+
+// filterDiff leaves out of a unified diff the files ignored reports as
+// noise, and returns their paths. The files that stay are unchanged.
+func filterDiff(contents []byte, ignored func(path string) bool) ([]byte, []string) {
+	var kept bytes.Buffer
+	var skipped []string
+	keep := true
+	for len(contents) > 0 {
+		line, rest, found := bytes.Cut(contents, []byte("\n"))
+		contents = rest
+		if header, ok := bytes.CutPrefix(line, []byte("diff --git ")); ok {
+			keep = true
+			if _, file, ok := bytes.Cut(header, []byte(" b/")); ok && ignored(string(file)) {
+				keep = false
+				skipped = append(skipped, string(file))
+			}
+		}
+		if keep {
+			kept.Write(line)
+			if found {
+				kept.WriteByte('\n')
+			}
+		}
+	}
+	return kept.Bytes(), skipped
+}
