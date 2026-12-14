@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -16,6 +17,7 @@ import (
 	"obvizard/internal/review"
 	"obvizard/internal/snapshot"
 	"obvizard/internal/sourcecache"
+	"obvizard/internal/storage"
 )
 
 const reviewTimeout = 15 * time.Minute
@@ -54,17 +56,28 @@ type ReviewService struct {
 	// ctx lives as long as the application: Wails cancels it at shutdown.
 	ctx  context.Context
 	jobs jobs
+	// conversations keeps what is needed to continue a finished check.
+	conversations *conversationKeeper
 }
 
-// NewReviewService runs up to concurrent checks at once, sharing cache.
-func NewReviewService(cache *sourcecache.Cache, concurrent int, saved *StorageService) *ReviewService {
-	return &ReviewService{slots: make(chan struct{}, concurrent), cache: cache, saved: saved, ctx: context.Background()}
+// NewReviewService runs up to concurrent checks at once, sharing cache. The
+// checks that can be continued keep their analysis folder in sessions.
+func NewReviewService(cache *sourcecache.Cache, concurrent int, saved *StorageService, sessions string) *ReviewService {
+	service := &ReviewService{
+		slots: make(chan struct{}, concurrent), cache: cache, saved: saved, ctx: context.Background(),
+		conversations: newConversationKeeper(sessions, saved),
+	}
+	// A saved report can replace the last one that referred to a conversation.
+	saved.changed = service.conversations.sweepSoon
+	return service
 }
 
-// ServiceStartup connects the service to the application's events.
+// ServiceStartup connects the service to the application's events, then
+// tidies the conversations an earlier run left.
 func (s *ReviewService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	s.events = application.Get().Event
 	s.ctx = ctx
+	s.conversations.start(ctx)
 	return nil
 }
 
@@ -120,8 +133,12 @@ func (s *ReviewService) ReviewJobs() []ReviewJob {
 }
 
 // ForgetReview lets go of an ended check, once the page has saved its result.
+// Its conversation is kept as long as the saved report refers to it.
 func (s *ReviewService) ForgetReview(jobID string) {
-	s.jobs.forget(jobID)
+	if job, ok := s.jobs.forget(jobID); ok && job.Report != nil && job.Report.Conversation != "" {
+		s.conversations.release(job.Report.Conversation)
+		s.conversations.sweepSoon()
+	}
 }
 
 func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, request ReviewRequest, pulls []github.PullRequest) {
@@ -144,6 +161,9 @@ func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, 
 	report, err := s.run(ctx, request, pulls, progressEvents{ctx: ctx, events: s.events, jobID: request.JobID, journal: &s.jobs})
 	if ctx.Err() != nil {
 		err = stopped(ctx)
+	}
+	if err != nil && report.Conversation != "" {
+		s.dropConversation(report.Conversation)
 	}
 	s.end(request.JobID, report, err)
 }
@@ -186,10 +206,55 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	}
 	gh := github.NewClient(github.Token(ctx), nil)
 	reviewer := review.Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: s.cache}, Agent: assistant, Addons: addons}
-	return reviewer.Run(ctx, review.Request{
+	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
 		Instructions: instructions, Effort: effort,
-	}, observe)
+	}
+	// The app context outlives a stopped check, which must still be cleaned up.
+	conversation, err := s.conversations.create(s.ctx, request.Workspace.Agent)
+	if err != nil {
+		// The check is worth more than its conversation: it runs without.
+		log.Printf("could not keep the conversation of a check: %v", err)
+		result, err := reviewer.Run(ctx, reviewRequest, observe)
+		return result.Report, err
+	}
+	reviewRequest.Dir = s.conversations.folder(conversation.ID)
+	result, err := reviewer.Run(ctx, reviewRequest, observe)
+	if err != nil {
+		s.dropConversation(conversation.ID)
+		return review.Report{}, err
+	}
+	return s.keepConversation(conversation.ID, result), nil
+}
+
+// keepConversation records the conversation of a check that ended well, and
+// returns its report, which refers to it.
+func (s *ReviewService) keepConversation(id string, result review.Result) review.Report {
+	if err := s.conversations.finish(s.ctx, id, result.Session); err != nil {
+		// The report is verified already: it stays, without its conversation.
+		log.Printf("could not keep the conversation of a check: %v", err)
+		s.dropConversation(id)
+		return result.Report
+	}
+	result.Report.Conversation = id
+	return result.Report
+}
+
+// dropConversation removes the conversation of a check that didn't end well.
+func (s *ReviewService) dropConversation(id string) {
+	s.conversations.release(id)
+	if err := s.conversations.discard(s.ctx, storage.Conversation{ID: id, Agent: s.conversationAgent(id)}); err != nil {
+		log.Printf("could not remove the conversation of a check: %v", err)
+	}
+}
+
+// conversationAgent is the kind of assistant of a saved conversation.
+func (s *ReviewService) conversationAgent(id string) string {
+	conversation, err := s.saved.store.Conversation(s.ctx, id)
+	if err != nil {
+		return string(agent.KindClaude)
+	}
+	return conversation.Agent
 }
 
 // agentName is the program name of the assistant chosen in Settings, shown
@@ -215,7 +280,7 @@ func newAgent(config WorkspaceConfig) (agent.Agent, error) {
 		if err != nil {
 			return nil, err
 		}
-		return claude.New(claude.Sandboxed(path)), nil
+		return claude.New(path, claude.Sandboxed(path)), nil
 	default:
 		return nil, errors.New("Choose Claude Code or Codex in Settings.")
 	}

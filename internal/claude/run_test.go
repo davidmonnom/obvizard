@@ -3,7 +3,10 @@ package claude
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,10 +14,12 @@ import (
 )
 
 func TestFailedSandboxCheckStopsEveryClaudeCommand(t *testing.T) {
-	blocked := func(context.Context, ...string) *exec.Cmd {
+	// A chat prepares its transcript folder before running Claude Code.
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	blocked := func(context.Context, []string, ...string) *exec.Cmd {
 		return &exec.Cmd{Err: ErrSandbox}
 	}
-	assistant := New(blocked)
+	assistant := New("/bin/claude", blocked)
 	if _, err := Version(t.Context(), blocked); !errors.Is(err, ErrSandbox) {
 		t.Fatalf("version: %v", err)
 	}
@@ -24,15 +29,20 @@ func TestFailedSandboxCheckStopsEveryClaudeCommand(t *testing.T) {
 	if _, err := assistant.Run(t.Context(), agent.Task{}, &recorder{}); !errors.Is(err, ErrSandbox) {
 		t.Fatalf("review: %v", err)
 	}
+	if _, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: t.TempDir()}, &recorder{}); !errors.Is(err, ErrSandbox) {
+		t.Fatalf("chat: %v", err)
+	}
 }
 
 type recorder struct {
 	activity []string
 	usage    []agent.Usage
+	text     strings.Builder
 }
 
 func (r *recorder) Activity(message string) { r.activity = append(r.activity, message) }
 func (r *recorder) Usage(usage agent.Usage) { r.usage = append(r.usage, usage) }
+func (r *recorder) Text(delta string)       { r.text.WriteString(delta) }
 
 func TestReadStreamReportsToolsAndUsage(t *testing.T) {
 	stream := strings.Join([]string{
@@ -70,5 +80,202 @@ func TestEnvironmentLeavesOutTokens(t *testing.T) {
 		if strings.Contains(entry, "secret") {
 			t.Fatalf("token passed to Claude: %s", entry)
 		}
+	}
+}
+
+func TestProjectSlugMatchesClaudeCode(t *testing.T) {
+	// Checked against Claude Code 2.1: the transcript of a run in this folder
+	// was saved under this name.
+	got := projectSlug("/private/tmp/claude-501/s/045281417778/scratchpad/sess/work.dir_1")
+	if want := "-private-tmp-claude-501-s-045281417778-scratchpad-sess-work-dir-1"; got != want {
+		t.Fatalf("slug = %q, want %q", got, want)
+	}
+	if got := projectSlug("/Users/zoé/Caches/Obvizard/sessions/ab12"); got != "-Users-zo--Caches-Obvizard-sessions-ab12" {
+		t.Fatalf("slug = %q", got)
+	}
+}
+
+func TestNewSessionIsAUUID(t *testing.T) {
+	first, second := newSession(), newSession()
+	if !validSession(first) || first == second || first[14] != '4' {
+		t.Fatalf("sessions = %q, %q", first, second)
+	}
+	for _, session := range []string{"", "../../etc/passwd", "zzzzzzzz-zzzz-4zzz-8zzz-zzzzzzzzzzzz", first + "x"} {
+		if validSession(session) {
+			t.Errorf("%q accepted as a session", session)
+		}
+	}
+}
+
+// fakeClaude records each call and answers with stream, after saving the
+// transcript of the session it was given, as Claude Code does.
+type fakeClaude struct {
+	t        *testing.T
+	stream   string
+	save     bool
+	args     [][]string
+	writable [][]string
+}
+
+func (f *fakeClaude) command(ctx context.Context, writable []string, args ...string) *exec.Cmd {
+	f.args = append(f.args, args)
+	f.writable = append(f.writable, writable)
+	session := ""
+	for i, arg := range args {
+		if (arg == "--session-id" || arg == "--resume") && i+1 < len(args) {
+			session = args[i+1]
+		}
+	}
+	if f.save && session != "" && len(writable) == 1 {
+		if err := os.WriteFile(filepath.Join(writable[0], session+".jsonl"), []byte("{}\n"), 0o600); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	return exec.CommandContext(ctx, "/bin/sh", "-c", "/bin/cat > /dev/null; printf '%s\\n' \"$0\"", f.stream)
+}
+
+func argument(args []string, name string) (string, bool) {
+	i := slices.Index(args, name)
+	if i < 0 || i+1 >= len(args) {
+		return "", i >= 0
+	}
+	return args[i+1], true
+}
+
+func TestRunKeepsTheConversationOnlyWhenAsked(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	dir := t.TempDir()
+	fake := &fakeClaude{t: t, save: true, stream: `{"type":"result","structured_output":{"ok":true}}`}
+	assistant := New("/bin/claude", fake.command)
+
+	result, err := assistant.Run(t.Context(), agent.Task{Dir: dir, Effort: "low", MaxTurns: 3}, &recorder{})
+	if err != nil || result.Session != "" || string(result.Output) != `{"ok":true}` {
+		t.Fatalf("ephemeral run = %+v, %v", result, err)
+	}
+	if _, ok := argument(fake.args[0], "--no-session-persistence"); !ok || fake.writable[0] != nil {
+		t.Fatalf("ephemeral run arguments = %q, writable = %q", fake.args[0], fake.writable[0])
+	}
+
+	result, err = assistant.Run(t.Context(), agent.Task{Dir: dir, Effort: "low", MaxTurns: 3, Persist: true}, &recorder{})
+	if err != nil || !validSession(result.Session) {
+		t.Fatalf("kept run = %+v, %v", result, err)
+	}
+	folder, _ := TranscriptFolder(dir)
+	if session, _ := argument(fake.args[1], "--session-id"); session != result.Session || !slices.Equal(fake.writable[1], []string{folder}) {
+		t.Fatalf("kept run arguments = %q, writable = %q", fake.args[1], fake.writable[1])
+	}
+	if _, ok := argument(fake.args[1], "--no-session-persistence"); ok {
+		t.Fatal("a kept run was told not to keep its conversation")
+	}
+	for _, args := range fake.args {
+		if tools, _ := argument(args, "--tools"); tools != "Read,Glob,Grep" || !slices.Contains(args, "--safe-mode") {
+			t.Fatalf("a run was not read-only: %q", args)
+		}
+	}
+
+	// Without a saved transcript, the review stands but can't be continued.
+	fake.save = false
+	if result, err := assistant.Run(t.Context(), agent.Task{Dir: dir, Persist: true}, &recorder{}); err != nil || result.Session != "" {
+		t.Fatalf("run without transcript = %+v, %v", result, err)
+	}
+}
+
+func TestChatResumesAndStreamsTheAnswer(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	dir := t.TempDir()
+	stream := strings.Join([]string{
+		`{"type":"system","subtype":"init","session_id":"x"}`,
+		`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"text"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"The finding "}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"secret"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"holds."}}}`,
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"The finding holds."},{"type":"tool_use","name":"Read","input":{"file_path":"` + dir + `/app/a.py"}}]}}`,
+		`{"type":"stream_event","event":{"type":"message_start"}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"See a.py."}}}`,
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"See a.py."}]}}`,
+		`{"type":"result","subtype":"success","result":"See a.py."}`,
+	}, "\n")
+	fake := &fakeClaude{t: t, save: true, stream: stream}
+	assistant := New("/bin/claude", fake.command)
+	observer := &recorder{}
+
+	first, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: dir, Message: "Why?", Effort: "medium", MaxTurns: 5}, observer)
+	if err != nil || !validSession(first.Session) || first.Text != "The finding holds.\n\nSee a.py." {
+		t.Fatalf("new conversation = %+v, %v", first, err)
+	}
+	if observer.text.String() != first.Text || !slices.Contains(observer.activity, "Read · app/a.py") {
+		t.Fatalf("streamed %q, activity %q", observer.text.String(), observer.activity)
+	}
+	if _, ok := argument(fake.args[0], "--include-partial-messages"); !ok {
+		t.Fatalf("chat arguments = %q", fake.args[0])
+	}
+
+	second, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: dir, Session: first.Session, Message: "And?"}, &recorder{})
+	if err != nil || second.Session != first.Session {
+		t.Fatalf("resumed conversation = %+v, %v", second, err)
+	}
+	if session, _ := argument(fake.args[1], "--resume"); session != first.Session {
+		t.Fatalf("resume arguments = %q", fake.args[1])
+	}
+}
+
+func TestChatReportsAConversationClaudeNoLongerHas(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	dir := t.TempDir()
+	fake := &fakeClaude{t: t, stream: `{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: x"]}`}
+	assistant := New("/bin/claude", fake.command)
+
+	// Without a transcript, Claude Code isn't even started.
+	if _, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: dir, Session: newSession()}, &recorder{}); !errors.Is(err, agent.ErrSessionNotFound) || len(fake.args) != 0 {
+		t.Fatalf("missing transcript: %v, %d calls", err, len(fake.args))
+	}
+	if _, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: dir, Session: "../../x"}, &recorder{}); !errors.Is(err, agent.ErrSessionNotFound) {
+		t.Fatalf("invalid session: %v", err)
+	}
+	// With a transcript Claude Code can't read, its own answer says so.
+	session := newSession()
+	folder, _ := prepareTranscriptFolder(dir)
+	if err := os.WriteFile(transcriptPath(folder, session), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := assistant.Chat(t.Context(), agent.ChatTask{Dir: dir, Session: session}, &recorder{}); !errors.Is(err, agent.ErrSessionNotFound) {
+		t.Fatalf("unknown session: %v", err)
+	}
+}
+
+func TestRemoveTranscriptsDeletesOnlyThatFolder(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	root := t.TempDir()
+	dir, other := filepath.Join(root, "a"), filepath.Join(root, "b")
+	for _, folder := range []string{dir, other} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := prepareTranscriptFolder(folder); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept, _ := TranscriptFolder(other)
+	removed, _ := TranscriptFolder(dir)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveTranscripts(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(removed); !os.IsNotExist(err) {
+		t.Fatalf("transcripts of the removed folder remain: %v", err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatalf("transcripts of another folder were removed: %v", err)
+	}
+}
+
+func TestResumeCommandKeepsReadOnlyTools(t *testing.T) {
+	got := New("/opt/claude", nil).ResumeCommand("abc", "low")
+	if !slices.Equal(got, []string{"/opt/claude", "--resume", "abc", "--tools", "Read,Glob,Grep", "--effort", "low"}) {
+		t.Fatalf("command = %q", got)
 	}
 }

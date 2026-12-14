@@ -32,7 +32,7 @@ func testReviewService(t *testing.T) *ReviewService {
 	if ok, err := store.ReplaceDrafts(t.Context(), nil, []storage.Draft{draft}); !ok || err != nil {
 		t.Fatalf("setup: %v, %v", ok, err)
 	}
-	return NewReviewService(nil, 1, &StorageService{store: store})
+	return NewReviewService(nil, 1, &StorageService{store: store}, t.TempDir())
 }
 
 func (e *events) Emit(name string, data ...any) bool {

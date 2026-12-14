@@ -42,6 +42,7 @@
 - **Linked pull requests** — check up to five related PRs together, one per repository.
 - **Code references** — each finding points to a line verified against the exact commit.
 - **Local history** — search past checks and copy a report as Markdown.
+- **Ask follow-up questions** — continue the assistant's conversation about a check, in the Chat tab or in your terminal.
 
 ## ✦ Installation
 

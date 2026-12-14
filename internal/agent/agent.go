@@ -9,6 +9,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 )
 
@@ -34,7 +35,46 @@ type Task struct {
 	MaxTurns int
 	// Input is the request itself.
 	Input string
+	// Persist keeps the conversation, so it can be continued with Chat.
+	// Otherwise nothing of it is saved.
+	Persist bool
 }
+
+// Result is the answer of a run.
+type Result struct {
+	// Output is the JSON answer.
+	Output json.RawMessage
+	// Session names the saved conversation, or is "" when none was saved.
+	Session string
+}
+
+// ChatTask is one message sent in a conversation about a check.
+type ChatTask struct {
+	// Dir is the analysis folder of the check, at the same path as when the
+	// conversation started.
+	Dir string
+	// PromptPath is a file with the rules for the conversation.
+	PromptPath string
+	// Session is the conversation to continue, or "" to start a new one.
+	Session string
+	// Message is what the user wrote, or for a new conversation, the context
+	// it needs followed by that.
+	Message  string
+	Effort   string
+	MaxTurns int
+}
+
+// ChatResult is the assistant's answer to a message.
+type ChatResult struct {
+	// Session is the conversation the answer belongs to, to continue next time.
+	Session string
+	// Text is the whole answer, in Markdown.
+	Text string
+}
+
+// ErrSessionNotFound reports that a saved conversation can't be continued,
+// because the assistant no longer has it. A new conversation can replace it.
+var ErrSessionNotFound = errors.New("The assistant no longer has this conversation.")
 
 // Observer receives what the assistant does while it runs.
 type Observer interface {
@@ -44,6 +84,13 @@ type Observer interface {
 	Usage(Usage)
 }
 
+// ChatObserver also receives the answer while it is written.
+type ChatObserver interface {
+	Observer
+	// Text adds to the answer.
+	Text(delta string)
+}
+
 // Agent is a coding assistant.
 type Agent interface {
 	// Name is how the user knows it, such as "Claude Code".
@@ -51,7 +98,13 @@ type Agent interface {
 	// CheckLogin fails when the assistant has no signed-in session.
 	CheckLogin(ctx context.Context) error
 	// Run performs a task and returns its JSON answer.
-	Run(ctx context.Context, task Task, observer Observer) (json.RawMessage, error)
+	Run(ctx context.Context, task Task, observer Observer) (Result, error)
+	// Chat answers a message in a conversation, still read-only. It returns
+	// ErrSessionNotFound when task.Session can't be continued.
+	Chat(ctx context.Context, task ChatTask, observer ChatObserver) (ChatResult, error)
+	// ResumeCommand is the command that continues a conversation in a
+	// terminal, at the given effort, started from the analysis folder.
+	ResumeCommand(session, effort string) []string
 }
 
 // Usage is how much of a plan's rate limits has been used.

@@ -8,6 +8,7 @@ import { draftParsedTitle, draftUrls, prLabel, repositoryOf, sourceFor } from ".
 import { runAgent, type ReviewRun } from "../lib/reviews";
 import { Alert, RelativeTime } from "../ui/common";
 import { Activity } from "./activity";
+import { Chat } from "./chat";
 import { Facts } from "./facts";
 import { ReportView } from "./report";
 
@@ -122,7 +123,14 @@ function Tabs() {
     const {
         checks: { run, tab, setTab },
     } = useApp();
-    const tabs = { findings: "Findings", activity: "Activity", details: "Details" } as const;
+    const tabs = {
+        findings: "Findings",
+        chat: "Chat",
+        activity: "Activity",
+        details: "Details",
+    } as const;
+    // Reports saved before conversations were kept can't be continued.
+    const conversation = run?.report?.conversation;
 
     return (
         <div
@@ -156,7 +164,14 @@ function Tabs() {
                     role="tab"
                     aria-selected={tab === key}
                     tabIndex={tab === key ? 0 : -1}
-                    disabled={key === "findings" && !run?.report}
+                    disabled={
+                        (key === "findings" && !run?.report) || (key === "chat" && !conversation)
+                    }
+                    title={
+                        key === "chat" && run?.report && !conversation
+                            ? "Run the check again to chat about it."
+                            : undefined
+                    }
                     onClick={() => setTab(key)}
                 >
                     {tabs[key]}
@@ -174,6 +189,9 @@ function Content({ draft }: { draft: Draft }) {
     } = useApp();
     if (tab === "findings" && run?.report) {
         return <ReportView report={run.report} ended={run.ended} />;
+    }
+    if (tab === "chat" && run?.report?.conversation) {
+        return <Chat key={run.report.conversation} conversation={run.report.conversation} />;
     }
     if (tab === "details") {
         return <Facts draft={draft} run={run} />;

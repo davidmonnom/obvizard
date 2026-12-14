@@ -52,8 +52,8 @@ type CodexUsage struct {
 
 // CodexUsage asks Codex, at path or where it is usually installed, for the account's
 // current rate limits. When Codex can't answer (signed out, offline, an older
-// version), it falls back to the last limits recorded in the person's own Codex
-// session logs: checks run by Obvizard leave none.
+// version), it falls back to the last limits recorded in the Codex session logs,
+// which include the logs of the checks run by Obvizard.
 func (*WorkspaceService) CodexUsage(ctx context.Context, path string) (CodexUsage, error) {
 	if resolved, err := codex.Resolve(path); err == nil {
 		if usage, err := codex.New(resolved).LiveUsage(ctx); err == nil && (usage.FiveHour != nil || usage.SevenDay != nil) {

@@ -26,10 +26,14 @@ type scopeAgent struct {
 
 func (a *scopeAgent) Name() string                     { return "test" }
 func (a *scopeAgent) CheckLogin(context.Context) error { return nil }
-func (a *scopeAgent) Run(_ context.Context, task agent.Task, _ agent.Observer) (json.RawMessage, error) {
+func (a *scopeAgent) Run(_ context.Context, task agent.Task, _ agent.Observer) (agent.Result, error) {
 	a.task = task
-	return json.RawMessage(`{"summary":"Checked.","complete":true,"findings":[]}`), nil
+	return agent.Result{Output: json.RawMessage(`{"summary":"Checked.","complete":true,"findings":[]}`)}, nil
 }
+func (a *scopeAgent) Chat(context.Context, agent.ChatTask, agent.ChatObserver) (agent.ChatResult, error) {
+	return agent.ChatResult{}, nil
+}
+func (a *scopeAgent) ResumeCommand(string, string) []string { return nil }
 
 // contextAddon suggests acme/lib as context for a pull request in acme/app.
 type contextAddon struct{}
@@ -92,7 +96,7 @@ func TestRepositoryScope(t *testing.T) {
 			a := &scopeAgent{}
 			cache := sourcecache.New(filepath.Join(t.TempDir(), "cache"), sourcecache.DefaultLimit)
 			rv := Reviewer{GitHub: gh, Snapshots: snapshot.Writer{Source: gh, Cache: cache}, Agent: a, Addons: testAddons}
-			report, err := rv.Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, IncludeContext: tc.optIn, Effort: EffortMedium}, &recorder{})
+			result, err := rv.Run(t.Context(), Request{Pulls: []github.PullRequest{pr}, ApprovedPulls: preview.Pulls, IncludeContext: tc.optIn, Effort: EffortMedium}, &recorder{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -100,8 +104,8 @@ func TestRepositoryScope(t *testing.T) {
 			if tc.optIn {
 				count = 2
 			}
-			if len(report.Sources) != count || len(cache.Summary().Sources) != count {
-				t.Fatalf("sources: %+v, cache: %+v", report.Sources, cache.Summary())
+			if len(result.Report.Sources) != count || len(cache.Summary().Sources) != count {
+				t.Fatalf("sources: %+v, cache: %+v", result.Report.Sources, cache.Summary())
 			}
 			otherRepo := "lib"
 			if strings.Contains(a.task.Input, `"repository":"`+otherRepo+`"`) != tc.optIn || strings.Contains(string(a.task.Schema), `"`+otherRepo+`"`) != tc.optIn {

@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,10 +12,14 @@ import (
 	"obvizard/internal/agent"
 )
 
-type recorder struct{ activity []string }
+type recorder struct {
+	activity []string
+	text     strings.Builder
+}
 
 func (r *recorder) Activity(message string) { r.activity = append(r.activity, message) }
 func (r *recorder) Usage(agent.Usage)       {}
+func (r *recorder) Text(delta string)       { r.text.WriteString(delta) }
 
 func TestDescribeCommand(t *testing.T) {
 	for command, want := range map[string]string{
@@ -76,12 +81,12 @@ JSON
 printf '{"from":"file"}' > "$out"
 `)
 	observer := &recorder{}
-	answer, err := c.Run(context.Background(), agent.Task{Dir: dir, PromptPath: prompt, Schema: []byte(`{}`), Effort: "low", Input: "Review this"}, observer)
+	result, err := c.Run(context.Background(), agent.Task{Dir: dir, PromptPath: prompt, Schema: []byte(`{}`), Effort: "low", Input: "Review this"}, observer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(answer) != `{"from":"file"}` {
-		t.Fatalf("unexpected answer: %s", answer)
+	if string(result.Output) != `{"from":"file"}` || result.Session != "" {
+		t.Fatalf("unexpected result: %s, session %q", result.Output, result.Session)
 	}
 	if strings.Join(observer.activity, "|") != "Codex session started · inspecting sources|Read · app/a.py" {
 		t.Fatalf("unexpected activity: %q", observer.activity)
@@ -99,5 +104,76 @@ exit 1
 	_, err := c.Run(context.Background(), agent.Task{Dir: dir, PromptPath: prompt, Schema: []byte(`{}`)}, &recorder{})
 	if err == nil || !strings.Contains(err.Error(), "usage limit") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestArgumentsKeepOnlyTheReviewSession(t *testing.T) {
+	kept := arguments(agent.Task{Dir: "/job", Effort: "high", Persist: true}, "/s/schema.json", "/s/answer.json")
+	if slices.Contains(kept, "--ephemeral") {
+		t.Fatalf("a kept review is ephemeral: %v", kept)
+	}
+	resumed := chatArguments(agent.ChatTask{Dir: "/job", Effort: "low", Session: "019a-thread"})
+	resume := slices.Index(resumed, "resume")
+	if resume < 0 || resumed[resume+1] != "019a-thread" || resumed[len(resumed)-1] != "-" || slices.Contains(resumed, "--ephemeral") {
+		t.Fatalf("unexpected resume arguments: %v", resumed)
+	}
+	// Codex reads its sandbox and folder only before the subcommand.
+	for _, flag := range []string{"--sandbox", "--cd", "-c", "--json"} {
+		if i := slices.Index(resumed, flag); i < 0 || i > resume {
+			t.Errorf("%s must come before resume in %v", flag, resumed)
+		}
+	}
+	if started := chatArguments(agent.ChatTask{Dir: "/job"}); slices.Contains(started, "resume") {
+		t.Fatalf("a new conversation resumed: %v", started)
+	}
+}
+
+func TestChatContinuesTheThreadAndStreamsMessages(t *testing.T) {
+	dir := t.TempDir()
+	prompt := filepath.Join(dir, "chat.md")
+	if err := os.WriteFile(prompt, []byte("Chat rules."), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	c := fakeCodex(t, `
+input=$(/bin/cat)
+case " $* " in
+*" resume thread-1 - "*) case "$input" in *'Markdown prose'*'Why?'*) ;; *) exit 10;; esac ;;
+*) case "$input" in *'Chat rules.'*'Why?'*) ;; *) exit 11;; esac ;;
+esac
+/bin/cat <<'JSON'
+{"type":"thread.started","thread_id":"thread-1"}
+{"type":"item.started","item":{"id":"1","type":"command_execution","command":"bash -lc 'cat app/a.py'"}}
+{"type":"item.completed","item":{"id":"2","type":"agent_message","text":"Checking."}}
+{"type":"item.completed","item":{"id":"3","type":"agent_message","text":"It holds."}}
+{"type":"turn.completed"}
+JSON
+`)
+	for _, session := range []string{"", "thread-1"} {
+		observer := &recorder{}
+		result, err := c.Chat(t.Context(), agent.ChatTask{Dir: dir, PromptPath: prompt, Session: session, Message: "Why?"}, observer)
+		if err != nil || result.Session != "thread-1" || result.Text != "Checking.\n\nIt holds." || observer.text.String() != result.Text {
+			t.Fatalf("session %q: %+v, %v, streamed %q", session, result, err, observer.text.String())
+		}
+	}
+}
+
+func TestChatReportsAMissingThread(t *testing.T) {
+	c := fakeCodex(t, `/bin/cat >/dev/null
+echo 'Error: thread/resume failed: no rollout found for thread id 0199' >&2
+exit 1
+`)
+	if _, err := c.Chat(t.Context(), agent.ChatTask{Dir: t.TempDir(), Session: "0199"}, &recorder{}); !errors.Is(err, agent.ErrSessionNotFound) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !sessionMissing("No saved session found with ID x") || sessionMissing("bash: rg: command not found") {
+		t.Fatal("sessionMissing misread the output")
+	}
+}
+
+func TestResumeCommandKeepsCodexReadOnlyAtTheEffort(t *testing.T) {
+	got := New("/opt/codex").ResumeCommand("thread-1", "medium")
+	want := []string{"/opt/codex", "resume", "thread-1", "--sandbox", "read-only", "-c", `model_reasoning_effort="medium"`}
+	if !slices.Equal(got, want) {
+		t.Fatalf("command = %q", got)
 	}
 }

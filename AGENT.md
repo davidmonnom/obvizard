@@ -16,6 +16,9 @@ Obvizard catches obvious mistakes before human review and provides a final doubl
 - Confirm provider, branches and shared data against fresh metadata. Extra context is opt-in. Stop if the approved commit changes.
 - Use read-only GitHub access. Run assistants in read-only sandboxes without tokens. Keep reports, preferences and caches local.
 - Verify citations against the snapshot. Allow one correction, then omit invalid findings. Disclose gaps in both UI and Markdown.
+- Keep the main session of a check so the Chat tab can resume it; keep the citation retry ephemeral. Claude Code may write only its transcript folder. Read each check in `<cache>/Obvizard/sessions/<conversation>/`, removing the code afterwards and restoring it at the same commits on demand.
+- When resume fails, start a session seeded with the report and the messages so far. Delete a conversation's folder, messages and Claude Code transcripts once no saved report refers to it.
+- Use the effort set in Settings for checks, chat answers and the terminal command. "Continue in terminal" keeps read-only tools but leaves the sandbox: warn first.
 
 ## Interface
 

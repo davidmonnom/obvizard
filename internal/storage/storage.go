@@ -76,6 +76,23 @@ const schema = `
 		UNIQUE (primary_url, companion_url)
 	);
 	CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+	CREATE TABLE IF NOT EXISTS conversations (
+		id TEXT PRIMARY KEY,
+		agent TEXT NOT NULL,
+		session TEXT NOT NULL DEFAULT '',
+		snapshots TEXT NOT NULL DEFAULT '[]',
+		created INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS chat_messages (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		conversation TEXT NOT NULL,
+		role TEXT NOT NULL,
+		text TEXT NOT NULL,
+		at INTEGER NOT NULL,
+		restarted INTEGER NOT NULL DEFAULT 0,
+		stopped INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX IF NOT EXISTS chat_messages_by_conversation ON chat_messages (conversation, id);
 `
 
 // Open opens or creates the database at path. The file is private to the user.

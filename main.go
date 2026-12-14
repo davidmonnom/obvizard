@@ -39,8 +39,12 @@ func appVersion() string {
 //go:embed build/appicon.png
 var icon []byte
 
-// concurrentReviews is how many checks run at once.
-const concurrentReviews = 2
+// concurrentReviews is how many checks run at once, and concurrentChats how
+// many answers about finished checks are written at once.
+const (
+	concurrentReviews = 2
+	concurrentChats   = 2
+)
 
 func main() {
 	// Obvizard also starts itself as the read-only sandbox helper on Linux.
@@ -53,9 +57,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	sessionsRoot, err := app.SessionsRoot()
+	if err != nil {
+		log.Fatal(err)
+	}
 	cache := sourcecache.New(cacheRoot, sourcecache.DefaultLimit)
 	saved := app.NewStorageService(databasePath)
-	reviews := app.NewReviewService(cache, concurrentReviews, saved)
+	reviews := app.NewReviewService(cache, concurrentReviews, saved, sessionsRoot)
 
 	obvizard := application.New(application.Options{
 		Name:        "Obvizard",
@@ -65,6 +73,7 @@ func main() {
 			application.NewService(saved),
 			application.NewService(app.NewSourceCacheService(cache)),
 			application.NewService(reviews),
+			application.NewService(app.NewChatService(reviews, concurrentChats)),
 			application.NewService(app.NewUpdateService(appVersion(), reviews)),
 		},
 		Assets: application.AssetOptions{

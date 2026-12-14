@@ -180,12 +180,16 @@ func (j *jobs) list() []ReviewJob {
 	return list
 }
 
-func (j *jobs) forget(jobID string) {
+// forget lets go of an ended check, and returns it.
+func (j *jobs) forget(jobID string) (ReviewJob, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if entry, ok := j.entries[jobID]; ok && entry.job.ended() {
-		delete(j.entries, jobID)
+	entry, ok := j.entries[jobID]
+	if !ok || !entry.job.ended() {
+		return ReviewJob{}, false
 	}
+	delete(j.entries, jobID)
+	return entry.job.copy(), true
 }
 
 // copy can leave the lock: the journal is cloned, and the report never
