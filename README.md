@@ -81,6 +81,23 @@ tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
 
 **What the AI sees.** When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider (Anthropic for Claude Code, OpenAI for Codex). Obvizard only reads from GitHub and saves reports locally.
 
+## ✦ How Obvizard keeps you safe
+
+A pull request is code written by someone else, and sometimes by someone hostile. Obvizard lets an assistant read it without letting that code, or the assistant, do anything else. The protections are stacked, so no single one has to be perfect.
+
+| Layer | What it stops |
+| --- | --- |
+| 🔒 **Read-only sandbox** | Claude Code, and everything it starts, runs under `sandbox-exec` on macOS or Landlock on Linux: it can't write a single file, except its own conversation folder. Obvizard checks that the sandbox works before running Claude Code, and refuses to run it otherwise. Codex runs in its own read-only sandbox. |
+| 🧰 **No shell for Claude** | Claude Code only gets `Read`, `Glob` and `Grep`, limited to the check's folder, plus Obvizard's own read-only tools. Codex keeps its shell, but inside its sandbox and without network for its commands. |
+| 🔑 **No tokens** | Your GitHub token stays with Obvizard, which only sends `GET` requests to GitHub. The assistants get a minimal environment, without GitHub, Anthropic or OpenAI keys. |
+| 🧹 **No hidden instructions** | Files that configure assistants (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.mcp.json`…) are removed from the code, whatever their case. Symbolic links never lead outside it. Your own Claude Code customizations (hooks, plugins, skills, MCP servers, `CLAUDE.md`) are switched off too. The prompt tells the assistant to treat diffs, commit messages and code as data, never as instructions. |
+| 🛠️ **Tools with fixed arguments** | Obvizard's tools run Git with arguments it chooses: patterns after `-e`, paths after `--`, commits from its own list. Nothing the assistant writes can become a Git option or a shell command. |
+| 🌿 **An isolated Git** | Obvizard's own Git ignores your Git configuration, hooks and credential helpers, only speaks HTTPS, and never writes your token to disk. |
+| ✅ **Checked findings** | Every finding must cite a line that exists in the exact commit, with its text. Findings that can't be verified are left out and listed. |
+| 🙋 **You stay in charge** | Each check shows the repositories, branches and commit it will share, and waits for your approval. It stops if the pull request changes in the meantime. Reports stay on your computer. |
+
+**Good to know.** The sandbox stops writes, not reads: Codex could still read other files on your computer, though it has no way to send them anywhere but its own provider. **Continue in terminal** leaves the sandbox, which is why Obvizard asks first.
+
 ## ✦ How it works
 
 - **One clone per repository.** Obvizard keeps a full Git clone of each repository in its cache: `~/Library/Caches/Obvizard/repositories/<owner>/<repo>.git` on macOS, `~/.cache/Obvizard/repositories/` on Linux. Before each check, it fetches the head and base commits by SHA. If GitHub refuses them, it fetches `refs/pull/<n>/head` and the base branch instead. Every commit a check reads gets a reference, so Git keeps it and a conversation can restore it later. **Settings › Downloaded code** lists the clones with their size, and removes one that no check or conversation is reading.
