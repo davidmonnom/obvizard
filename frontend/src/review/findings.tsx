@@ -194,19 +194,9 @@ function FindingCard({ finding, number, open, active, onToggle, onCopy, onSelect
 
 export function Findings({ points, multiple }: { points: Finding[]; multiple: boolean }) {
     const { copy, settings } = useApp();
-    const [opened, setOpened] = useState(new Set([0]));
+    const [openIndex, setOpenIndex] = useState<number | null>(0);
     const [selected, setSelected] = useState(0);
     const list = useRef<HTMLDivElement>(null);
-
-    function setOpen(index: number, open: boolean) {
-        const next = new Set(opened);
-        if (open) {
-            next.add(index);
-        } else {
-            next.delete(index);
-        }
-        setOpened(next);
-    }
 
     useShortcut((event) => {
         if (
@@ -233,9 +223,14 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
             const card = cards[index];
             if (card) {
                 event.preventDefault();
-                setOpen(index, true);
-                card.focus();
-                card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                setOpenIndex(index);
+                card.focus({ preventScroll: true });
+                // Folding the previous finding can move the new one above the viewport.
+                requestAnimationFrame(() => {
+                    if (document.activeElement === card) {
+                        card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    }
+                });
             }
         }
     });
@@ -260,9 +255,9 @@ export function Findings({ points, multiple }: { points: Finding[]; multiple: bo
                         key={index}
                         finding={finding}
                         number={index + 1}
-                        open={opened.has(index)}
+                        open={openIndex === index}
                         active={selected === index}
-                        onToggle={() => setOpen(index, !opened.has(index))}
+                        onToggle={() => setOpenIndex(openIndex === index ? null : index)}
                         onSelect={() => setSelected(index)}
                         onCopy={() => copy(reviewComment(finding, multiple))}
                     />
