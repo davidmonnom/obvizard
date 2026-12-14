@@ -343,7 +343,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px 4px;
+  padding: 8px 12px 4px 20px;
   font: 600 12px/20px var(--font-sans);
   color: var(--text-muted);
 }
@@ -356,7 +356,8 @@
   grid-template-rows: 20px 18px;
   align-content: center;
   gap: 2px;
-  padding: 0 12px;
+  /* The wider left gutter holds the selection arrow, clear of the rounded corner and the text. */
+  padding: 0 12px 0 20px;
   border: 0;
   border-radius: var(--radius);
   background: none;
@@ -365,8 +366,11 @@
   transition: background-color var(--fast);
 }
 
-.queue-row[aria-current="true"]::before {
-  left: 3px;
+/* Level with the title line: 12px above the 40px text block, then half the 20px title line.
+   Scoped to the list so it wins over the shared marker rule, which loads later. */
+.queue .queue-row[aria-current="true"]::before {
+  top: 17px;
+  left: 8px;
 }
 
 .queue-row:hover {
