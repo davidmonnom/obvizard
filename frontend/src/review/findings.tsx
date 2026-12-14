@@ -243,23 +243,28 @@ function FindingCard({
                 </div>
                 <Excerpt finding={finding} />
                 {/* One filled violet button per screen, "Check again": these are outlined. */}
+                {/* One labelled action per finding, dealing with it; copying and opening are tools. */}
                 <div className="finding-actions">
-                    <button
-                        className="button secondary small"
-                        aria-keyshortcuts="C"
-                        onClick={onCopy}
-                    >
-                        <Icon name="copy" />
-                        Copy as PR comment
-                    </button>
-                    <button
-                        className="button secondary small"
-                        onClick={() => openGitHub(finding.pullRequest, inDiff)}
-                    >
-                        <Icon name="external" />
-                        {inDiff ? "Open on GitHub" : "Open the pull request"}
-                    </button>
                     <TriageActions triage={triage} onTriage={onTriage} />
+                    <span className="finding-tools">
+                        <button
+                            className="icon-button"
+                            aria-label="Copy as PR comment"
+                            title="Copy as PR comment (C)"
+                            aria-keyshortcuts="C"
+                            onClick={onCopy}
+                        >
+                            <Icon name="copy" />
+                        </button>
+                        <button
+                            className="icon-button"
+                            aria-label={inDiff ? "Open on GitHub" : "Open the pull request"}
+                            title={inDiff ? "Open on GitHub" : "Open the pull request"}
+                            onClick={() => openGitHub(finding.pullRequest, inDiff)}
+                        >
+                            <Icon name="external" />
+                        </button>
+                    </span>
                 </div>
             </div>
         </article>

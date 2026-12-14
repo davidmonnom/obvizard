@@ -275,7 +275,7 @@
   padding: 0 10px;
   margin-right: -4px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--ink);
   font: 400 14px/1 var(--font-sans);

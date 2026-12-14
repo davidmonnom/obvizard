@@ -4,14 +4,7 @@ import { Kind } from "../../bindings/obvizard/internal/agent";
 import { WorkspaceService, type WorkspaceConfig } from "../../bindings/obvizard/internal/app";
 import { type Assistant, isAssistant } from "../lib/assistant";
 import { initialEffort, type Level } from "../lib/effort";
-import {
-    type Accent,
-    defaultAccent,
-    isAccent,
-    isMode,
-    type Mode,
-    rememberEarly,
-} from "../lib/palettes";
+import { type Accent, accentFrom, isMode, type Mode, rememberEarly } from "../lib/palettes";
 import { parseStored, Preference, savePreference } from "../lib/storage";
 
 export type Field = "instructions" | Assistant;
@@ -116,9 +109,7 @@ function useAppearance(saved: Partial<Record<string, string>>) {
     const stored = saved[Preference.appearance];
     const [mode, setMode] = useState<Mode>(isMode(stored) ? stored : "system");
     const storedAccent = saved[Preference.accent];
-    const [accent, setAccent] = useState<Accent>(
-        isAccent(storedAccent) ? storedAccent : defaultAccent
-    );
+    const [accent, setAccent] = useState<Accent>(accentFrom(storedAccent));
     const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
     const theme = mode === "system" ? (dark ? "dark" : "light") : mode;
     const previousTheme = useRef(theme);

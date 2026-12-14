@@ -17,6 +17,9 @@
                     mode === "dark" ||
                     (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
                 document.documentElement.dataset.theme = dark ? "dark" : "light";
+                // Retired palettes go to their closest successor (src/lib/palettes.ts).
+                var retired = { lagoon: "ocean", rose: "fuchsia", mocha: "gold" };
+                accent = retired[accent] || accent;
                 if (accent && /^[a-z]+$/.test(accent))
                     document.documentElement.dataset.accent = accent;
             } catch (error) {}

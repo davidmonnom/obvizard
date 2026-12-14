@@ -43,47 +43,58 @@
   margin-bottom: 0;
 }
 
+/* Compact, like a native app's sidebar header: no sparkles, the wizard alone carries the style. */
 .brand {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 4px;
 }
 
 /* The pixel logo sits on the surface itself, at whole multiples of its 16px grid only. */
 .brand-mark {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   image-rendering: pixelated;
 }
 
 .brand-text {
   min-width: 0;
   display: grid;
-  gap: 2px;
 }
 
 .brand-name {
-  font: 500 26px/28px var(--font-logo);
-  letter-spacing: .01em;
+  overflow: hidden;
+  font: 700 18px/22px var(--font-display);
+  letter-spacing: -.01em;
   color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* A faint neutral 1px hard shadow gives the name the same relief as the shaded wizard
+     without tinting the letters. */
+  text-shadow: 1px 1px 0 rgba(22, 23, 29, .16);
+}
+
+:root[data-theme="dark"] .brand-name {
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, .7);
 }
 
 .brand-release {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 4px;
-  font: 500 12px/16px var(--font-logo);
+  gap: 2px 6px;
+  font: 400 11px/14px var(--font-sans);
   color: var(--text-muted);
 }
 
 .brand-version {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 .brand-version:has(+ .brand-update)::after {
@@ -124,35 +135,6 @@
   color: var(--clear);
 }
 
-.brand-sparkles {
-  position: absolute;
-  top: -10px;
-  right: 4px;
-  width: 40px;
-  height: 36px;
-}
-
-.brand-sparkles .sparkle:first-child {
-  top: 0;
-  right: 0;
-  width: 14px;
-}
-
-.brand-sparkles .sparkle-dot {
-  top: 22px;
-  left: 4px;
-  width: 6px;
-}
-
-/* Narrow, the dot would sit on the name's last letter. */
-@container sidebar (max-width: 230.98px) {
-
-  /* sidebar under 264px */
-  .brand-sparkles .sparkle-dot {
-    display: none;
-  }
-}
-
 .queue-tools {
   display: flex;
   gap: 8px;
@@ -169,7 +151,7 @@
   height: 32px;
   padding: 0 44px 0 29px;
   border-color: var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   font-size: 13px;
 }
@@ -201,7 +183,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--primary);
   color: var(--on-primary);
   transition: background-color var(--fast);

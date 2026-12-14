@@ -174,7 +174,7 @@ func TestPreferencesAcceptSystemAppearance(t *testing.T) {
 			t.Errorf("%s rejected", value)
 		}
 	}
-	for name, value := range map[string]string{PreferenceSidebarWidth: "288", PreferenceAccent: "lagoon"} {
+	for name, value := range map[string]string{PreferenceSidebarWidth: "288", PreferenceAccent: "arcane"} {
 		if err := ValidPreference(name, value); err != nil {
 			t.Errorf("%s=%s rejected", name, value)
 		}
@@ -185,6 +185,12 @@ func TestPreferencesAcceptSystemAppearance(t *testing.T) {
 	} {
 		if ValidPreference(name, value) == nil {
 			t.Errorf("%s=%s accepted", name, value)
+		}
+	}
+	// Retired palettes can no longer be chosen; the page maps a saved one to its successor.
+	for _, retired := range []string{"lagoon", "rose", "mocha"} {
+		if ValidPreference(PreferenceAccent, retired) == nil {
+			t.Errorf("retired accent %s accepted", retired)
 		}
 	}
 }

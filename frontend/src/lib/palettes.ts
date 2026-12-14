@@ -1,16 +1,25 @@
 /**
  * The accent colours. Each one only drives the accent (buttons, selection, focus, links, progress
- * and the wizard's hat); severity colours never change. The CSS holds every token of each palette
+ * and the wizard's hat); severity colours never change. None sits near red, amber or green, which
+ * mean "to fix", "to look at" and "nothing blocking": an accent must never read as a status. The CSS holds every token of each palette
  * (styles/theme.css, "Accent palettes"). Settings uses these values for its tiles.
  */
 export const palettes = [
     {
         id: "gold",
         name: "Gold",
-        light: "#956400",
+        light: "#F2B124",
         dark: "#FFD66B",
         hat: "#E6AC31",
         edge: "#956400",
+    },
+    {
+        id: "arcane",
+        name: "Arcane",
+        light: "#7C3FD0",
+        dark: "#B784F0",
+        hat: "#B784F0",
+        edge: "#7C3FD0",
     },
     {
         id: "midnight",
@@ -29,36 +38,12 @@ export const palettes = [
         edge: "#0369A1",
     },
     {
-        id: "lagoon",
-        name: "Lagoon",
-        light: "#0F766E",
-        dark: "#5EEAD4",
-        hat: "#63A6A1",
-        edge: "#0F766E",
-    },
-    {
         id: "fuchsia",
         name: "Fuchsia",
         light: "#A21CAF",
         dark: "#F0ABFC",
         hat: "#C36BCB",
         edge: "#A21CAF",
-    },
-    {
-        id: "rose",
-        name: "Rose",
-        light: "#BE123C",
-        dark: "#FDA4AF",
-        hat: "#D56580",
-        edge: "#BE123C",
-    },
-    {
-        id: "mocha",
-        name: "Mocha",
-        light: "#8B5A2B",
-        dark: "#E7C9A9",
-        hat: "#B49475",
-        edge: "#8B5A2B",
     },
     {
         id: "graphite",
@@ -77,6 +62,17 @@ export const defaultAccent: Accent = "gold";
 
 export function isAccent(value: unknown): value is Accent {
     return palettes.some((palette) => palette.id === value);
+}
+
+/** Palettes removed because they sat next to a severity colour, and the closest one left. */
+const retiredAccents: Record<string, Accent> = { lagoon: "ocean", rose: "fuchsia", mocha: "gold" };
+
+/** The accent to use for a saved value: retired palettes move to their closest successor. */
+export function accentFrom(value: unknown): Accent {
+    if (isAccent(value)) {
+        return value;
+    }
+    return (typeof value === "string" && retiredAccents[value]) || defaultAccent;
 }
 
 export function isMode(value: unknown): value is Mode {

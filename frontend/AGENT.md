@@ -35,10 +35,10 @@ Keep pull requests and code easy to scan. Use pixel art for the wizard, icons, s
 
 ### Layout and appearance
 
-- Keep styles in the matching [area stylesheet](styles/index.css). Reuse [theme tokens](styles/theme.css) across light and dark modes and all eight accents.
+- Keep styles in the matching [area stylesheet](styles/index.css). Reuse [theme tokens](styles/theme.css) across light and dark modes and all six accents. Keep every accent away from red, amber and green, which mean severity.
 - Align the toolbar, tabs and content on the same centred column, up to 880 px wide. Keep it steady when a scrollbar appears. Use container queries to adapt to the 240–400 px sidebar.
 - Use Inter at 14/20 px for body text, Bricolage Grotesque for page titles, IBM Plex Mono for code and Pixelify Sans for sidebar branding.
-- Use 8 px corners on cards and pill shapes for buttons and badges. Apply the 2 px hard shadows to primary actions and key cards. Reserve `--shadow-float` for menus, dialogs and toasts.
+- Use 8 px corners on cards, menus and dialogs, 6 px (`--radius-control`) on buttons and fields, and pill shapes only for badges, tags, filters and switches. Apply the 2 px hard shadows to primary actions and key cards. Reserve `--shadow-float` for menus, dialogs and toasts.
 - Keep [window transparency](styles/layout.css) specific to macOS. Preserve an opaque reading area and respect reduced transparency and increased contrast. Linux stays opaque.
 
 ### Interaction and feedback

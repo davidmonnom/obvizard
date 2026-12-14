@@ -7,7 +7,7 @@
   height: var(--control);
   padding: 0 18px;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   font: 500 14px/1 var(--font-sans);
   white-space: nowrap;
   background: none;
@@ -16,6 +16,13 @@
 
 :where(.button.primary, .check-button.primary, .new-review) {
   box-shadow: var(--shadow-action);
+}
+
+/* Pressed: the button sinks into its shadow. Instant, so it needs no reduced-motion variant. */
+:where(.button.primary, .check-button.primary, .new-review):active:not(:disabled),
+:where(.button.primary, .check-button.primary, .new-review)[data-pressed] {
+  transform: translate(2px, 2px);
+  box-shadow: none;
 }
 
 .button.primary {
@@ -70,7 +77,7 @@
   height: var(--control-small);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--link);
   font: 500 14px/1 var(--font-sans);
@@ -102,7 +109,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--text-muted);
   font-size: 20px;

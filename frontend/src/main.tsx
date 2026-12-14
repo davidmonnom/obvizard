@@ -133,7 +133,8 @@ function Application({ initial }: { initial: State }) {
                 <SidebarHandle />
                 <main className="content">
                     <Toolbar settings={settings} draft={checks.draft} />
-                    <Sparkles />
+                    {/* Sparkles are for empty pages only: a report is work, not decoration. */}
+                    {!checks.drafts.length && !settings && <Sparkles />}
                     <section id="reviews-view" aria-label="Review" hidden={settings}>
                         <p
                             id="pr-feedback"
@@ -189,7 +190,6 @@ function Startup() {
             <Sidebar />
             <main className="content">
                 <Toolbar />
-                <Sparkles />
                 <section id="reviews-view">
                     <section className="detail" aria-busy="true">
                         <Skeleton />

@@ -22,10 +22,11 @@ const (
 	PreferenceSidebarWidth = preferencePrefix + "sidebarWidth"
 )
 
-// accents are the palettes the page offers (frontend/src/lib/palettes.ts).
+// accents are the palettes the page offers (frontend/src/lib/palettes.ts). Lagoon, Rose and
+// Mocha were removed for sitting next to a severity colour: a saved one is still loaded, and the
+// page moves it to its closest successor.
 var accents = map[string]bool{
-	"gold": true, "midnight": true, "ocean": true, "lagoon": true,
-	"fuchsia": true, "rose": true, "mocha": true, "graphite": true,
+	"gold": true, "arcane": true, "midnight": true, "ocean": true, "fuchsia": true, "graphite": true,
 }
 
 // The widths the sidebar can be dragged to.

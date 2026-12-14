@@ -76,3 +76,12 @@ export function fileSize(bytes: number): string {
     }
     return `${Number((bytes / (1 << 30)).toFixed(1))} GB`;
 }
+
+/** Shortens long names in the middle, keeping both ends: "18.0-pos_self_or…-rpka". */
+export function middleEllipsis(text: string, max = 28): string {
+    if (text.length <= max) {
+        return text;
+    }
+    const tail = Math.floor((max - 1) / 3);
+    return `${text.slice(0, max - 1 - tail)}…${text.slice(-tail)}`;
+}

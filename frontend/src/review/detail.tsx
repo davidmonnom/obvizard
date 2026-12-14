@@ -3,7 +3,7 @@ import { useApp } from "../app";
 import { assistantShortName } from "../lib/assistant";
 import type { Draft } from "../lib/drafts";
 import { effortName } from "../lib/effort";
-import { formatDuration, plural } from "../lib/format";
+import { formatDuration, middleEllipsis, plural } from "../lib/format";
 import { draftParsedTitle, draftUrls, prLabel, repositoryOf, sourceFor } from "../lib/pulls";
 import { runAgent, type ReviewRun } from "../lib/reviews";
 import { Alert, RelativeTime } from "../ui/common";
@@ -100,7 +100,9 @@ function revisionText(draft: Draft, run?: ReviewRun): ReactNode {
     if (urls.length === 1) {
         return (
             <code className="provenance-revision" title={title}>
-                {first.source.headBranch ? `${first.source.headBranch} @ ${first.sha}` : first.sha}
+                {first.source.headBranch
+                    ? `${middleEllipsis(first.source.headBranch)} @ ${first.sha}`
+                    : first.sha}
             </code>
         );
     }
@@ -291,7 +293,7 @@ export function Detail({ draft }: { draft: Draft }) {
                                     : run.error
                             }
                         >
-                            <button className="button primary small" onClick={() => start(draft)}>
+                            <button className="button secondary small" onClick={() => start(draft)}>
                                 Try again
                             </button>
                         </Alert>

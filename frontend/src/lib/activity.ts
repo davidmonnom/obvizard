@@ -129,12 +129,16 @@ export function progress(run: ReviewRun, repositories: string[]) {
             ];
         case "done":
             return ["Done", "Check finished", ""];
-        case "error":
+        case "error": {
+            // The banner above carries the reason; this card only says where it stopped.
+            const id = stages[active]?.[0];
+            const name = (id && stepNames[id]) || "this step";
             return [
-                "Stopped at step " + step,
-                "The check didn't finish",
-                "See the message above. You can try again.",
+                "Step " + step,
+                `Stopped at “${name}”`,
+                "The steps before it finished. Trying again starts from the beginning.",
             ];
+        }
         case "cancelled":
             return ["Stopped", "You stopped this check", "Start it again whenever you like."];
     }

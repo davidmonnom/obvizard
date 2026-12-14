@@ -1,7 +1,7 @@
 /* ---------- Findings ---------- */
 .report {
   display: grid;
-  gap: 32px;
+  gap: 40px;
 }
 
 /* The verdict: calm, on white. The wizard only sits by the app's name, in the sidebar. */
@@ -324,6 +324,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+
+.finding-tools {
+  display: flex;
+  gap: 4px;
   margin-left: auto;
 }
 

@@ -117,8 +117,12 @@
   /* The focus ring: a gap in the surface colour, then 2px of the accent. */
   --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
 
-  /* Two radii: 8px for anything boxed, a pill for buttons, badges, chips and toggles. Keys are the one exception. */
+  /* Three radii: 8px for anything boxed (cards, menus, dialogs, tracks); 6px for anything you press
+     (buttons, fields, icon buttons), squared like the pixel art and its hard shadows; a pill only for
+     what is read, not pressed (badges, tags, filters, counters) and for on/off switches. Keys are the
+     one exception. */
   --radius: 8px;
+  --radius-control: 6px;
   --radius-pill: 999px;
   --radius-kbd: 4px;
 
@@ -204,6 +208,25 @@
 /* ---------- Accent palettes ---------- */
 /* Each palette: accent / hover / ink on the accent, tinted fill / its ink, the hat and its brim.
    Keywords in code use the light accent, readable on the dark code background in both modes. */
+:root[data-accent="arcane"] {
+  --primary: #7C3FD0;
+  --primary-hover: #6B33B8;
+  --on-primary: #FFFFFF;
+  --tint-bg: #F3ECFC;
+  --tint-ink: #5E2BA6;
+  --hat: #B784F0;
+  --hat-edge: #7C3FD0;
+  --code-keyword: #C9A6F5;
+}
+
+:root[data-theme="dark"][data-accent="arcane"] {
+  --primary: #B784F0;
+  --primary-hover: #C39AF3;
+  --on-primary: #1B1230;
+  --tint-bg: #3A2F4D;
+  --tint-ink: #D2B6F7;
+}
+
 :root[data-accent="midnight"] {
   --primary: #4F46E5;
   --primary-hover: #463ECA;
@@ -242,25 +265,6 @@
   --tint-ink: #90DAFC;
 }
 
-:root[data-accent="lagoon"] {
-  --primary: #0F766E;
-  --primary-hover: #0D6861;
-  --on-primary: #FFFFFF;
-  --tint-bg: #E7F1F0;
-  --tint-ink: #0C615A;
-  --hat: #63A6A1;
-  --hat-edge: #0F766E;
-  --code-keyword: #5EEAD4;
-}
-
-:root[data-theme="dark"][data-accent="lagoon"] {
-  --primary: #5EEAD4;
-  --primary-hover: #76EDDA;
-  --on-primary: #112A26;
-  --tint-bg: #284242;
-  --tint-ink: #76EDDA;
-}
-
 :root[data-accent="fuchsia"] {
   --primary: #A21CAF;
   --primary-hover: #8F199A;
@@ -278,44 +282,6 @@
   --on-primary: #2B1F2D;
   --tint-bg: #423749;
   --tint-ink: #F2B8FC;
-}
-
-:root[data-accent="rose"] {
-  --primary: #BE123C;
-  --primary-hover: #A71035;
-  --on-primary: #FFFFFF;
-  --tint-bg: #F8E7EC;
-  --tint-ink: #9C0F31;
-  --hat: #D56580;
-  --hat-edge: #BE123C;
-  --code-keyword: #FDA4AF;
-}
-
-:root[data-theme="dark"][data-accent="rose"] {
-  --primary: #FDA4AF;
-  --primary-hover: #FDB2BB;
-  --on-primary: #2E1E20;
-  --tint-bg: #44353B;
-  --tint-ink: #FDB2BB;
-}
-
-:root[data-accent="mocha"] {
-  --primary: #8B5A2B;
-  --primary-hover: #7A4F26;
-  --on-primary: #FFFFFF;
-  --tint-bg: #F3EEEA;
-  --tint-ink: #724A23;
-  --hat: #B49475;
-  --hat-edge: #8B5A2B;
-  --code-keyword: #E7C9A9;
-}
-
-:root[data-theme="dark"][data-accent="mocha"] {
-  --primary: #E7C9A9;
-  --primary-hover: #EBD1B6;
-  --on-primary: #2A241E;
-  --tint-bg: #413C3A;
-  --tint-ink: #EBD1B6;
 }
 
 :root[data-accent="graphite"] {

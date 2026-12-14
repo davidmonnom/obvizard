@@ -6,7 +6,7 @@ import { useClock } from "../lib/hooks";
 import { relativeTime } from "../lib/format";
 import { Events } from "@wailsio/runtime";
 import { ClaudeUsage as ClaudeUsageEvent } from "../../bindings/events";
-import { describeUsage, labels, mergeUsage, periods, type UsageSnapshot } from "../lib/usage";
+import { describeUsage, labels, mergeUsage, type UsageSnapshot } from "../lib/usage";
 import { WorkspaceService } from "../../bindings/obvizard/internal/app";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import type { Assistant } from "../lib/assistant";
@@ -116,7 +116,7 @@ export function UsageView({ agent, shown, note, tooltip, refresh }: UsageProps) 
         <section className="usage" aria-labelledby="usage-title" title={tooltip}>
             <div className="usage-head">
                 <h2 id="usage-title" className="usage-title">
-                    {shown ? `${name} · ${periods[shown.key]}` : `${name} usage`}
+                    {shown ? `${name} · ${labels[shown.key]}` : `${name} usage`}
                 </h2>
                 <strong id="usage-value">{shown && value}</strong>
                 {refresh && (
