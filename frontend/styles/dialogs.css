@@ -135,3 +135,8 @@ dialog form {
   accent-color: var(--primary);
   cursor: pointer;
 }
+
+/* The assistant and effort rows: a narrower label column than in Settings. */
+dialog .setting-row {
+  grid-template-columns: 96px minmax(0, 1fr);
+}

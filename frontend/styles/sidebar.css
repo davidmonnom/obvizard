@@ -461,6 +461,28 @@
   color: var(--primary-ink);
 }
 
+/* The remove cross sits level with the title line, always visible so it's easy to find. */
+.queue-item {
+  position: relative;
+}
+
+.queue-item[data-removable] .queue-line:first-child {
+  padding-right: 24px;
+}
+
+.queue-remove {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+}
+
+.queue-remove:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
 /* Progress sits in the card's bottom edge, so a running card keeps the same 64px. */
 /* A running card lifts its text 6px so the bar, with its hard shadow, gets room at the bottom. */
 .queue-row:has(.mana-bar) {

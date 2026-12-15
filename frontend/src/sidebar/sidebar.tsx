@@ -58,7 +58,7 @@ function QueueFilters() {
 
 /** Every card is 64px: the title on one line, then where it comes from and its status. */
 function QueueRow({ draft }: { draft: Draft }) {
-    const { checks, setSettings } = useApp();
+    const { checks, setSettings, edit } = useApp();
     const key = draftKey(draft);
     const run = checks.queue.runs.get(key);
     const active = isActive(run);
@@ -79,62 +79,76 @@ function QueueRow({ draft }: { draft: Draft }) {
             : `${draftRepositories(draft)} · #${prNumber(draft.primary)}`;
 
     return (
-        <button
-            className="queue-row"
-            data-queue-key={key}
-            aria-current={key === checks.selected || undefined}
-            aria-busy={loading || undefined}
-            title={rawTitle(draft, run, titles.fetched)}
-            onClick={() => {
-                checks.select(key);
-                setSettings(false);
-            }}
-        >
-            <span className="queue-line">
-                {label ? (
-                    <span className="queue-title">{label}</span>
-                ) : (
-                    <span
-                        className="skeleton queue-title-skeleton"
-                        aria-label="Loading the title"
-                    />
-                )}
-            </span>
-            <span className="queue-line queue-sub">
-                <span className="queue-meta">
-                    {origin}
-                    {when ? (
-                        <>
-                            {origin && " · "}
-                            <RelativeTime at={when} />
-                        </>
-                    ) : null}
+        <div className="queue-item" data-removable={!active || undefined}>
+            <button
+                className="queue-row"
+                data-queue-key={key}
+                aria-current={key === checks.selected || undefined}
+                aria-busy={loading || undefined}
+                title={rawTitle(draft, run, titles.fetched)}
+                onClick={() => {
+                    checks.select(key);
+                    setSettings(false);
+                }}
+            >
+                <span className="queue-line">
+                    {label ? (
+                        <span className="queue-title">{label}</span>
+                    ) : (
+                        <span
+                            className="skeleton queue-title-skeleton"
+                            aria-label="Loading the title"
+                        />
+                    )}
                 </span>
-                {step ? (
-                    <span
-                        className="queue-step"
-                        title={step.text}
-                        aria-label={step.label || step.text}
-                    >
-                        {step.count || step.text}
+                <span className="queue-line queue-sub">
+                    <span className="queue-meta">
+                        {origin}
+                        {when ? (
+                            <>
+                                {origin && " · "}
+                                <RelativeTime at={when} />
+                            </>
+                        ) : null}
                     </span>
-                ) : (
-                    run && (
-                        <>
-                            {state.partial && (
-                                <span className="queue-partial" title={partialTitle}>
-                                    <Icon name="partial" size={12} label="Partial check" />
+                    {step ? (
+                        <span
+                            className="queue-step"
+                            title={step.text}
+                            aria-label={step.label || step.text}
+                        >
+                            {step.count || step.text}
+                        </span>
+                    ) : (
+                        run && (
+                            <>
+                                {state.partial && (
+                                    <span className="queue-partial" title={partialTitle}>
+                                        <Icon name="partial" size={12} label="Partial check" />
+                                    </span>
+                                )}
+                                <span className="queue-status" data-tone={state.tone || undefined}>
+                                    {state.text}
                                 </span>
-                            )}
-                            <span className="queue-status" data-tone={state.tone || undefined}>
-                                {state.text}
-                            </span>
-                        </>
-                    )
-                )}
-            </span>
-            {step && <ManaBar value={step.width} />}
-        </button>
+                            </>
+                        )
+                    )}
+                </span>
+                {step && <ManaBar value={step.width} />}
+            </button>
+            {/* A sibling, not a child: a button can't hold another button. Running checks must be stopped first. */}
+            {!active && (
+                <button
+                    type="button"
+                    className="icon-button queue-remove"
+                    aria-label={`Remove ${label ?? pairLabel(draft)}`}
+                    title="Remove from your checks"
+                    onClick={() => void edit(draft, false, true)}
+                >
+                    <Icon name="close" size={14} />
+                </button>
+            )}
+        </div>
     );
 }
 
