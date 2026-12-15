@@ -18,11 +18,11 @@
   box-shadow: var(--shadow-action);
 }
 
-/* Pressed: the button sinks into its shadow. Instant, so it needs no reduced-motion variant. */
+/* Pressed: the key goes down its 3px of side. Instant, so it needs no reduced-motion variant. */
 :where(.button.primary, .check-button.primary, .new-review):active:not(:disabled),
 :where(.button.primary, .check-button.primary, .new-review)[data-pressed] {
-  transform: translate(2px, 2px);
-  box-shadow: none;
+  transform: translateY(3px);
+  box-shadow: var(--shadow-action-pressed);
 }
 
 .button.primary {

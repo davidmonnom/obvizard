@@ -477,8 +477,17 @@
   left: 12px;
   right: 12px;
   bottom: 8px;
-  height: 5px;
+  height: 6px;
   background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+/* At 6px the lip is 1px, so the face keeps most of the height. */
+.queue-row .mana-fill {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    inset 0 -1px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
+    0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
+    0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
 }
 
 /* The edge of the sidebar: an 8px grip over the whole height, with a small bar in the middle. */

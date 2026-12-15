@@ -81,9 +81,9 @@
   }
 }
 
-/* Room for the gauge's hard shadow. */
+/* Room for the gauge's edge and side. */
 .usage .mana-bar {
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 
 .usage .mana-bar[data-status="rejected"] {
@@ -153,9 +153,9 @@
   color: var(--ink);
 }
 
-/* Open: a primary button pressed in, its hard shadow turned inward. */
+/* Open: a primary key held down, as a pressed primary button looks for the moment it is clicked. */
 .track-button[aria-current="page"] {
-  --pressed-shadow: inset 2px 2px 0 color-mix(in srgb, var(--primary) 55%, #171325);
+  --pressed-shadow: var(--shadow-action-pressed);
   background: var(--primary);
   color: var(--on-primary);
   box-shadow: var(--pressed-shadow);
@@ -225,7 +225,10 @@
   --track-fill: rgb(22 23 29 / 8%);
   --track-hover: rgb(22 23 29 / 13%);
   --track-edge: rgb(22 23 29 / 6%);
-  --thumb-shadow: rgb(22 23 29 / 16%);
+  --thumb-edge: rgb(22 23 29 / 24%);
+  --thumb-lip: rgb(22 23 29 / 10%);
+  --thumb-lit: rgb(255 255 255 / 90%);
+  --groove: rgb(22 23 29 / 12%);
 }
 
 /* In dark mode they take the search field's fill and border, so the sidebar's controls match. */
@@ -233,12 +236,22 @@
   --track-fill: var(--surface);
   --track-hover: var(--surface-soft);
   --track-edge: var(--border);
-  --thumb-shadow: rgb(0 0 0 / 55%);
+  --thumb-edge: rgb(0 0 0 / 65%);
+  --thumb-lip: rgb(0 0 0 / 30%);
+  --thumb-lit: rgb(255 255 255 / 10%);
+  --groove: rgb(0 0 0 / 35%);
 }
 
 :is(.settings-track, .theme-switch) {
   background: var(--track-fill);
   box-shadow: inset 0 0 0 1px var(--track-edge);
+}
+
+/* The switch is a groove the thumb slides in: a shadow under its top edge, and 1px more room
+   below the thumb for its side. */
+.theme-switch {
+  padding: 2px 3px 4px;
+  box-shadow: inset 0 0 0 1px var(--track-edge), inset 0 2px 0 var(--groove);
 }
 
 .theme-switch:hover {
@@ -249,8 +262,23 @@
   color: var(--text);
 }
 
+/* The thumb is a neutral key, built like the primary ones: a dark edge, a lit top, a darker lip
+   and 2px of side below it. */
 .theme-thumb {
-  box-shadow: inset 0 0 0 1px var(--selected-line), 2px 2px 0 var(--thumb-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--thumb-lit),
+    inset 0 -2px 0 var(--thumb-lip),
+    0 0 0 1px var(--thumb-edge),
+    0 2px 0 var(--thumb-edge);
+}
+
+.theme-switch:active .theme-thumb {
+  box-shadow: inset 0 2px 0 var(--thumb-lip), 0 0 0 1px var(--thumb-edge);
+  transform: translateY(2px);
+}
+
+.theme-switch[aria-checked="true"]:active .theme-thumb {
+  transform: translate(26px, 2px);
 }
 
 .theme-thumb svg {

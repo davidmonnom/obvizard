@@ -4,15 +4,38 @@
 }
 
 /* Selection markers use the existing gutters, so text never shifts on selection. */
+/* The selection marker: a pixel arrow in 2px pixels, drawn as box shadows of one pixel so each can
+   take its own shade. The left column catches the light and every pixel has 1px of side below
+   and to its right, like the keys. The first shadows paint on top. */
 .queue-row[aria-current="true"]::before,
 .finding-card[aria-current="true"] .finding-number::before {
+  --marker: var(--primary-ink);
+  --marker-lit: color-mix(in srgb, var(--primary-ink) 60%, #FFFFFF);
+  --marker-side: color-mix(in srgb, var(--primary-ink) 55%, #171325);
   content: "";
   position: absolute;
   top: calc(50% - 5px);
-  width: 6px;
-  height: 10px;
-  background: var(--primary-ink);
-  clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px);
+  width: 2px;
+  height: 2px;
+  background: var(--marker-lit);
+  box-shadow:
+    0px 2px 0 var(--marker-lit),
+    2px 2px 0 var(--marker),
+    0px 4px 0 var(--marker-lit),
+    2px 4px 0 var(--marker),
+    4px 4px 0 var(--marker),
+    0px 6px 0 var(--marker-lit),
+    2px 6px 0 var(--marker),
+    0px 8px 0 var(--marker-lit),
+    1px 1px 0 var(--marker-side),
+    1px 3px 0 var(--marker-side),
+    3px 3px 0 var(--marker-side),
+    1px 5px 0 var(--marker-side),
+    3px 5px 0 var(--marker-side),
+    5px 5px 0 var(--marker-side),
+    1px 7px 0 var(--marker-side),
+    3px 7px 0 var(--marker-side),
+    1px 9px 0 var(--marker-side);
 }
 
 /* Figures that update or line up use equal-width digits, so nothing shifts as they change. */
@@ -22,14 +45,16 @@
 }
 
 /* ---------- Mana ---------- */
-/* Gauges borrow the primary button's look: a flat fill, small corners and a hard 2px shadow in a
-   darker shade of the same colour, so a warning or a reached limit keeps it too. */
+/* Gauges are built like the primary keys: the track is a groove cut into the surface, the fill a
+   bar of the colour with a dark edge, a lit top, a darker lip and 2px of side below it, all mixed
+   from --mana-color so a warning or a reached limit keeps the relief. */
 .mana-bar {
   --mana-color: var(--primary);
   display: block;
   height: 8px;
   border-radius: 3px;
   background: var(--track);
+  box-shadow: inset 0 1px 0 rgb(0 0 0 / 14%);
 }
 
 .mana-fill {
@@ -40,8 +65,10 @@
   border-radius: inherit;
   background: var(--mana-color);
   box-shadow:
-    2px 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325),
-    inset 0 1px rgb(255 255 255 / 22%);
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    inset 0 -2px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
+    0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
+    0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
   transition: width var(--slow) ease-out;
 }
 

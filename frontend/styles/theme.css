@@ -110,7 +110,14 @@
   --code-comment: #8E929C;
 
   /* Shadows for menus, toasts and dialogs. */
-  --shadow-action: 2px 2px 0 color-mix(in srgb, var(--primary) 55%, #171325);
+  /* Primary buttons are keys: a 1px dark edge, a lit top, a darker lip at the bottom of the face
+     and 3px of side below it. Pressed, the key drops those 3px and keeps only its edge. */
+  --action-edge: color-mix(in srgb, var(--primary) 55%, #171325);
+  --action-lip: color-mix(in srgb, var(--primary) 72%, #171325);
+  --shadow-action: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 -3px 0 var(--action-lip),
+    0 0 0 1px var(--action-edge), 0 3px 0 var(--action-edge);
+  --shadow-action-pressed: inset 0 3px 0 var(--action-lip), inset 0 -1px 0 rgb(255 255 255 / 25%),
+    0 0 0 1px var(--action-edge);
   --shadow-card: 2px 2px 0 rgb(22 23 29 / 26%);
   --shadow-float: 0 10px 30px rgba(22, 23, 29, .16);
   --scrim: rgba(22, 23, 29, .36);
