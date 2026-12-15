@@ -361,21 +361,19 @@
   left: 8px;
 }
 
-.queue-row:hover {
+/* The card stays lit while the pointer is on its remove cross too. */
+.queue-row:hover,
+:where(.queue-item:hover) > .queue-row {
   background: var(--surface-soft);
 }
 
-.queue-row[aria-current="true"] {
-  background: var(--selected-bg);
-}
-
-:root[data-platform="mac"] .queue-row:hover {
+:root[data-platform="mac"] .queue-row:hover,
+:root[data-platform="mac"] :where(.queue-item:hover) > .queue-row {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
-:root[data-platform="mac"] .queue-row[aria-current="true"] {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
-}
+/* The selected card has no fill of its own: the marker beside its title says it is selected,
+   and the neutral hover stays the only background in the list. */
 
 .queue-line {
   min-width: 0;
@@ -459,6 +457,36 @@
   font-weight: 500;
   white-space: nowrap;
   color: var(--primary-ink);
+}
+
+/* The remove cross sits level with the title line. It shows on hover, and on keyboard focus
+   anywhere in the card so it can still be reached; the title takes its room back otherwise. */
+.queue-item {
+  position: relative;
+}
+
+.queue-item[data-removable]:is(:hover, :has(:focus-visible)) .queue-line:first-child {
+  padding-right: 24px;
+}
+
+.queue-remove {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  /* Shown at once, not faded: WebKit draws the icon heavier while an opacity transition runs. */
+  opacity: 0;
+}
+
+.queue-item:is(:hover, :has(:focus-visible)) .queue-remove {
+  opacity: 1;
+}
+
+/* No hover state of its own: showing up is the feedback. */
+.queue-remove:hover:not(:disabled) {
+  background: none;
+  color: var(--text-muted);
 }
 
 /* The remove cross sits level with the title line, always visible so it's easy to find. */
