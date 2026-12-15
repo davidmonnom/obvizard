@@ -42,3 +42,12 @@ func TestProfileQuotesWritableFolders(t *testing.T) {
 		t.Fatalf("profile = %q, want %q", policy, want)
 	}
 }
+
+// Git opens /dev/null for writing to throw output away: its diff failed in
+// the sandbox while every other file stayed read-only.
+func TestProfileAllowsWritingToDevNull(t *testing.T) {
+	output, err := sandboxedCommand(t.Context(), profile, "/bin/sh", "-c", "printf x > /dev/null && printf ok").CombinedOutput()
+	if err != nil || string(output) != "ok" {
+		t.Fatalf("writing to /dev/null failed in the sandbox: %v: %s", err, output)
+	}
+}

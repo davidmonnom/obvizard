@@ -13,10 +13,13 @@ import (
 
 const executable = "/usr/bin/sandbox-exec"
 
-// The policy applies to the program and every process it starts.
+// The policy applies to the program and every process it starts. Writing
+// to /dev/null stays allowed, as with Landlock on Linux: programs such as
+// Git open it to throw output away, and fail without it.
 const profile = `(version 1)
 (allow default)
 (deny file-write*)
+(allow file-write-data (literal "/dev/null"))
 (deny appleevent-send)
 (deny lsopen)
 (deny job-creation)
