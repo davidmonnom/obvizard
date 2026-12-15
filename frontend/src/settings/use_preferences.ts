@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { WorkspaceService, type WorkspaceConfig } from "../../bindings/obvizard/internal/app";
 import { type Assistant, isAssistant } from "../lib/assistant";
@@ -28,9 +28,13 @@ export function usePreferences(
     const [config, setConfig] = useState(() => restore(saved[Preference.workspace]));
     const [missing, setMissing] = useState(false);
     const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+    // The path changed last, if any. A new check keeps showing the last report, so a toggle doesn't
+    // blank every status line and shift the page; only the field that changed waits for its result.
+    const [changed, setChanged] = useState<Field>();
     const check = useQuery({
         queryKey: ["workspace", config],
         queryFn: () => WorkspaceService.CheckWorkspace(config),
+        placeholderData: keepPreviousData,
     });
     const save = useMutation({
         mutationFn: (next: Config) => savePreference(Preference.workspace, JSON.stringify(next)),
@@ -39,6 +43,7 @@ export function usePreferences(
     function update(patch: Partial<Config>, field?: Field) {
         const next = { ...config, ...patch };
         setMissing(false);
+        setChanged(field);
         if (field) {
             setTouched((previous) => ({ ...previous, [field]: true }));
         }
@@ -73,6 +78,8 @@ export function usePreferences(
         effort,
         changeEffort,
         showResult: (field: Field) => Boolean(saved[Preference.workspace] || touched[field]),
+        /** Whether this field changed and its new result is still on the way. */
+        rechecking: (field: Field) => check.isPlaceholderData && changed === field,
         setAgent: (agent: Assistant) => update({ agent }, agent),
         ...useAppearance(saved),
         sidebar: useSidebarLayout(saved),

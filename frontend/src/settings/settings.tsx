@@ -5,6 +5,7 @@ import { assistantName, sharingReminder } from "../lib/assistant";
 import { effortName, levels } from "../lib/effort";
 import { type Mode, palettes } from "../lib/palettes";
 import { Icon } from "../ui/icon";
+import { Switch } from "../ui/switch";
 import { Wizard } from "../ui/wizard";
 import { Cache } from "./cache";
 import type { Field } from "./use_preferences";
@@ -46,13 +47,14 @@ function SettingRow({
 
 function PathField({ field }: { field: Field }) {
     const { preferences } = useApp();
-    const { config, report, choose, update, check, showResult } = preferences;
+    const { config, report, choose, update, check, showResult, rechecking } = preferences;
     const [editing, setEditing] = useState(false);
     const instructions = field === "instructions";
     const label = instructions ? "Guidelines file" : assistantName(field) + " program";
-    const result = !editing && showResult(field) ? report?.[field] : undefined;
+    const waiting = rechecking(field) || (check.isFetching && !report);
+    const result = !editing && showResult(field) && !waiting ? report?.[field] : undefined;
     const choosing = choose.variables === field;
-    const pending = !editing && check.isFetching && showResult(field);
+    const pending = !editing && waiting && showResult(field);
     const error =
         choosing && choose.isError
             ? "Obvizard could not open the file picker."
@@ -189,15 +191,15 @@ export function Settings() {
                             <p>Your review guidelines, added to every check.</p>
                         </header>
                         <PathField field="instructions" />
+                        <PathField field={Kind.KindClaude} />
+                        <PathField field={Kind.KindCodex} />
                         <label className="switch-row">
-                            <input
-                                type="checkbox"
-                                role="switch"
+                            <Switch
                                 id="preselect-context"
                                 checked={!!config.preselectContext}
-                                onChange={(event) =>
-                                    update({ preselectContext: event.target.checked })
-                                }
+                                onChange={(on) => update({ preselectContext: on })}
+                                tinted
+                                size="small"
                             />
                             <span>
                                 <strong>Also check the related repository</strong>
@@ -207,11 +209,6 @@ export function Settings() {
                                 </span>
                             </span>
                         </label>
-                        <details className="advanced">
-                            <summary>Show advanced options</summary>
-                            <PathField field={Kind.KindClaude} />
-                            <PathField field={Kind.KindCodex} />
-                        </details>
                     </section>
                     <Cache />
                     <p

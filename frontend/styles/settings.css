@@ -65,6 +65,15 @@
   display: none;
 }
 
+/* A field with a status line under it: its label lines up with the field, not the pair. */
+.setting-row:has(.input-row) {
+  align-items: start;
+}
+
+.setting-row:has(.input-row)>.setting-label {
+  line-height: 32px;
+}
+
 .setting-label {
   display: grid;
   font: 500 13px/18px var(--font-sans);
@@ -180,6 +189,12 @@ input::placeholder {
   opacity: 1;
 }
 
+/* Fields are cut into the surface: a shadow under the top edge. In :where() so the focus ring
+   below still replaces it. */
+:where(input:not([type="checkbox"], [type="radio"])) {
+  box-shadow: inset 0 2px 0 var(--field-groove);
+}
+
 input:focus-visible {
   outline: none;
   border-color: var(--focus);
@@ -207,9 +222,11 @@ input[readonly] {
   grid-auto-flow: column;
   justify-self: start;
   gap: 2px;
-  padding: 2px;
+  /* A groove the choices sit in, with 2px more room below for the chosen one's side. */
+  padding: 2px 2px 4px;
   border-radius: var(--radius);
   background: var(--surface-soft);
+  box-shadow: inset 0 2px 0 var(--field-groove);
 }
 
 .segment {
@@ -218,7 +235,7 @@ input[readonly] {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 28px;
+  height: 26px;
   padding: 0 14px;
   font-size: 13px;
   border-radius: var(--radius-control);
@@ -232,10 +249,15 @@ input[readonly] {
   color: var(--ink);
 }
 
+/* The chosen segment is a neutral key standing in the groove. */
 .segment:has(input:checked) {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  box-shadow:
+    inset 0 1px 0 var(--key-lit),
+    inset 0 -2px 0 var(--key-lip),
+    0 0 0 1px var(--border-strong),
+    0 2px 0 var(--key-side);
 }
 
 .segment:has(input:focus-visible) {
@@ -246,9 +268,10 @@ input[readonly] {
 .accent-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px 8px;
 }
 
+/* Accent tiles are neutral keys; the chosen one is held down, 2px lower, in the accent. */
 .accent-tile {
   position: relative;
   display: flex;
@@ -263,6 +286,7 @@ input[readonly] {
   background: var(--surface);
   color: var(--ink);
   font-weight: 500;
+  box-shadow: inset 0 1px 0 var(--key-lit), inset 0 -2px 0 var(--key-lip), 0 2px 0 var(--key-side);
   cursor: pointer;
   transition: border-color var(--fast), background var(--fast);
 }
@@ -308,6 +332,8 @@ input[readonly] {
   padding: 7px 3px 6px;
   border: 2px solid var(--primary-ink);
   background: var(--tint-bg);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 8%);
+  transform: translateY(2px);
 }
 
 .accent-tile:has(input:checked) .icon {
@@ -378,68 +404,7 @@ input[readonly] {
   color: var(--ink);
 }
 
-.switch-row input {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 44px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-  cursor: pointer;
-  transition: background-color var(--fast);
-}
 
-.switch-row input::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-pill);
-  background: var(--switch-knob);
-  box-shadow: inset 0 0 0 1px var(--border);
-  transition: transform var(--fast);
-}
 
-.switch-row input:checked {
-  background: var(--primary);
-}
 
-.switch-row input:checked::after {
-  transform: translateX(20px);
-}
 
-.switch-row input:focus-visible {
-  box-shadow: var(--ring);
-}
-
-.advanced {
-  display: grid;
-}
-
-.advanced>summary {
-  width: max-content;
-  cursor: pointer;
-  color: var(--link);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  list-style: none;
-}
-
-.advanced>summary::-webkit-details-marker {
-  display: none;
-}
-
-.advanced[open]>summary {
-  margin-bottom: 20px;
-}
-
-.advanced> :not(summary)+ :not(summary) {
-  margin-top: 20px;
-}

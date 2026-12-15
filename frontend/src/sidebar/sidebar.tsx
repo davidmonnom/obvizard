@@ -8,6 +8,7 @@ import { outcome } from "../lib/status";
 import { Kbd, ManaBar, RelativeTime } from "../ui/common";
 import { Brand } from "../ui/decoration";
 import { Icon } from "../ui/icon";
+import { Switch } from "../ui/switch";
 import { runningStep, statusFilters } from "../lib/groups";
 import { clampWidth, sidebarWidths } from "../settings/use_preferences";
 import { Kind } from "../../bindings/obvizard/internal/agent";
@@ -265,20 +266,15 @@ function ThemeSwitch() {
     const preferences = useContext(AppContext)?.preferences;
     const dark = preferences?.theme === "dark";
     return (
-        <button
-            type="button"
-            className="theme-switch"
-            role="switch"
-            aria-label="Dark theme"
-            aria-checked={dark}
+        <Switch
+            checked={dark}
+            onChange={(on) => preferences?.changeTheme(on ? "dark" : "light")}
+            label="Dark theme"
             title={dark ? "Switch to light theme" : "Switch to dark theme"}
-            onClick={() => preferences?.changeTheme(dark ? "light" : "dark")}
         >
-            <span className="theme-thumb">
-                <Icon name="sun" size={18} />
-                <Icon name="moon" size={18} />
-            </span>
-        </button>
+            <Icon name="sun" size={18} />
+            <Icon name="moon" size={18} />
+        </Switch>
     );
 }
 
