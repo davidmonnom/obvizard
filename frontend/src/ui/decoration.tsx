@@ -1,14 +1,14 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Wizard } from "./wizard";
+import { AppIcon } from "./wizard";
 
 /**
- * The app's name at the top of the sidebar, compact like a native app's: the pixel wizard carries
+ * The app's name at the top of the sidebar, compact like a native app's: the app icon carries
  * the character, the name is set like a page title, and the version and update link sit below.
  */
 export function Brand({ children }: { children?: ReactNode }) {
     return (
         <div className="brand">
-            <Wizard size={32} className="brand-mark" />
+            <AppIcon className="brand-mark" />
             <span className="brand-text">
                 <span className="brand-name" title="Obvizard: catch the obvious before you review.">
                     Obvizard

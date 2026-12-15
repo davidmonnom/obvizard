@@ -2,8 +2,8 @@
  * The pixel wizard, drawn inline so its hat follows the accent colour: the hat (--hat) and its brim
  * (--hat-edge), with a lit edge and a shaded side mixed from them, so the relief works with every
  * palette. The light comes from the top left. The face, beard, outline and stars never change.
- * The macOS app icon keeps its own violet copy (build/appicon.*). Shown at whole multiples of its
- * 16px grid only.
+ * The macOS app icon (build/appicon.*) keeps the violet hat. Shown at whole multiples of its 16px
+ * grid only.
  */
 const pixels: readonly (readonly [fill: string, runs: string])[] = [
     // outline
@@ -59,6 +59,81 @@ export function Wizard({ size, className }: { size: 32 | 48; className?: string 
                     return <rect key={run} x={x} y={y} width={width} height={1} style={{ fill }} />;
                 })
             )}
+        </svg>
+    );
+}
+
+/** The outline's side is near black, every other colour's side is that colour darkened. */
+const outline = "#1B1230";
+const sideOf = (fill: string) =>
+    fill === outline ? "#05040A" : `color-mix(in srgb, ${fill} 70%, #000000)`;
+
+// Each run of pixels extruded down and to the right by half a pixel of the grid, drawn as one
+// solid shape so no seam shows between the steps. Rows go top to bottom so lower sides overlap.
+// Like the app icon, no stars around the wizard: only the one on the hat stays.
+const iconPixels = pixels.map(([fill, runs]) =>
+    fill === "#FFD66B" ? ([fill, "8,3,1"] as const) : ([fill, runs] as const)
+);
+
+const sides = iconPixels
+    .flatMap(([fill, runs]) =>
+        runs.split(" ").map((run) => {
+            const [x = 0, y = 0, width = 0] = run.split(",").map(Number);
+            return { x, y, width, fill: sideOf(fill) };
+        })
+    )
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+/**
+ * The app icon in the sidebar: the voxel wizard on its tile, light in light mode and slate in dark,
+ * from the tile colours in sidebar.css. The hat follows the accent, like the wizard. 40px, so
+ * each pixel of the wizard is 2px.
+ */
+export function AppIcon({ className }: { className?: string }) {
+    return (
+        <svg className={className} width={40} height={40} viewBox="0 0 20 20" aria-hidden="true">
+            <defs>
+                <linearGradient id="app-icon-tile" x1="0" y1="0" x2="0.3" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--tile-top)" }} />
+                    <stop offset="0.6" style={{ stopColor: "var(--tile-middle)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--tile-bottom)" }} />
+                </linearGradient>
+            </defs>
+            <rect
+                x="0.125"
+                y="0.125"
+                width="19.75"
+                height="19.75"
+                rx="4.5"
+                fill="url(#app-icon-tile)"
+                style={{ stroke: "var(--tile-edge)" }}
+                strokeWidth="0.25"
+            />
+            <g transform="translate(2 1.5)">
+                {sides.map(({ x, y, width, fill }) => (
+                    <path
+                        key={`${x},${y}`}
+                        d={`M${x} ${y}h${width}l.5 .5v1h-${width}l-.5-.5z`}
+                        style={{ fill }}
+                    />
+                ))}
+                {iconPixels.flatMap(([fill, runs]) =>
+                    runs.split(" ").map((run) => {
+                        const [x, y, width] = run.split(",").map(Number);
+                        return (
+                            <rect
+                                key={run}
+                                x={x}
+                                y={y}
+                                width={width}
+                                height={1}
+                                shapeRendering="crispEdges"
+                                style={{ fill }}
+                            />
+                        );
+                    })
+                )}
+            </g>
         </svg>
     );
 }

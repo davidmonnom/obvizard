@@ -81,6 +81,11 @@
   }
 }
 
+/* Room for the gauge's hard shadow. */
+.usage .mana-bar {
+  margin-bottom: 2px;
+}
+
 .usage .mana-bar[data-status="rejected"] {
   --mana-color: var(--fix);
 }
@@ -111,7 +116,6 @@
   min-width: 0;
   padding: 2px;
   border-radius: var(--radius);
-  background: var(--pill-track);
 }
 
 .track-label {
@@ -124,16 +128,16 @@
 .track-button {
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  /* 28px inside the 2px track: 32px outside, the height of the search. */
+  min-height: 28px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-muted);
-  font: 500 14px/1 var(--font-sans);
+  font: 500 13px/1 var(--font-sans);
   transition: background-color var(--fast), color var(--fast);
 }
 
@@ -175,33 +179,62 @@
   display: flex;
   align-items: center;
   flex: none;
-  width: 64px;
-  height: 36px;
+  width: 58px;
+  height: 32px;
   padding: 3px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--pill-track);
   color: var(--primary-ink);
   transition: background-color var(--slow), color var(--slow);
-}
-
-.theme-switch:hover {
-  background: var(--border-strong);
 }
 
 .theme-thumb {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: var(--radius-control);
   background: var(--selected-bg);
-  box-shadow: inset 0 0 0 1px var(--selected-line), 0 1px 3px rgb(0 0 0 / 16%);
   transition: transform var(--slow) cubic-bezier(.2, .8, .2, 1), background-color var(--slow);
 }
 
 .theme-switch[aria-checked="true"] .theme-thumb {
-  transform: translateX(28px);
+  transform: translateX(26px);
+}
+
+/* The sidebar is the window's material, about the colour of --pill-track, so the two tracks
+   would vanish into it: they tint whatever is behind them and get an edge, and the thumb sits on a
+   hard shadow like the cards. */
+.footer-controls {
+  --track-fill: rgb(22 23 29 / 8%);
+  --track-hover: rgb(22 23 29 / 13%);
+  --track-edge: rgb(22 23 29 / 6%);
+  --thumb-shadow: rgb(22 23 29 / 16%);
+}
+
+/* In dark mode they take the search field's fill and border, so the sidebar's controls match. */
+:root[data-theme="dark"] .footer-controls {
+  --track-fill: var(--surface);
+  --track-hover: var(--surface-soft);
+  --track-edge: var(--border);
+  --thumb-shadow: rgb(0 0 0 / 55%);
+}
+
+:is(.settings-track, .theme-switch) {
+  background: var(--track-fill);
+  box-shadow: inset 0 0 0 1px var(--track-edge);
+}
+
+.theme-switch:hover {
+  background: var(--track-hover);
+}
+
+.track-button {
+  color: var(--text);
+}
+
+.theme-thumb {
+  box-shadow: inset 0 0 0 1px var(--selected-line), 2px 2px 0 var(--thumb-shadow);
 }
 
 .theme-thumb svg {

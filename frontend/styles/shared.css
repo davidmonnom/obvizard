@@ -22,13 +22,14 @@
 }
 
 /* ---------- Mana ---------- */
+/* Gauges borrow the primary button's look: a flat fill, small corners and a hard 2px shadow in a
+   darker shade of the same colour, so a warning or a reached limit keeps it too. */
 .mana-bar {
   --mana-color: var(--primary);
   display: block;
   height: 8px;
-  border-radius: var(--radius-pill);
+  border-radius: 3px;
   background: var(--track);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%);
 }
 
 .mana-fill {
@@ -37,11 +38,10 @@
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--mana-color) 80%, black),
-    var(--mana-color) 72%,
-    color-mix(in srgb, var(--mana-color) 72%, white));
-  box-shadow: inset 0 1px rgb(255 255 255 / 28%), 0 0 7px color-mix(in srgb, var(--mana-color) 28%, transparent);
+  background: var(--mana-color);
+  box-shadow:
+    2px 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325),
+    inset 0 1px rgb(255 255 255 / 22%);
   transition: width var(--slow) ease-out;
 }
 

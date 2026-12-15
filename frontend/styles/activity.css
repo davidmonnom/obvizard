@@ -93,10 +93,11 @@
   color: var(--on-primary);
 }
 
+/* The step in progress takes the accent's tint, so it matches the palette instead of staying gold. */
 .stepper-step[data-step="active"] .stepper-dot {
   border-color: var(--primary-ink);
-  background: var(--gold-soft);
-  color: var(--ink);
+  background: var(--tint-bg);
+  color: var(--tint-ink);
 }
 
 .stepper-step[data-step="error"] .stepper-dot {

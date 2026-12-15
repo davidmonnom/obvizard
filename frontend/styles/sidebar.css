@@ -53,11 +53,24 @@
 }
 
 /* The pixel logo sits on the surface itself, at whole multiples of its 16px grid only. */
+/* The app icon, light in light mode and slate in dark like the two versions of build/appicon. */
 .brand-mark {
+  --tile-top: #FFFFFF;
+  --tile-middle: #F8F7FB;
+  --tile-bottom: #ECEAF2;
+  --tile-edge: rgb(22 23 29 / 10%);
   flex: none;
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 1px 1.5px rgb(22 23 29 / 18%));
+}
+
+:root[data-theme="dark"] .brand-mark {
+  --tile-top: #262A3A;
+  --tile-middle: #1C1F2D;
+  --tile-bottom: #121420;
+  --tile-edge: rgb(255 255 255 / 10%);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 50%));
 }
 
 .brand-text {
@@ -72,13 +85,6 @@
   color: var(--ink);
   white-space: nowrap;
   text-overflow: ellipsis;
-  /* A faint neutral 1px hard shadow gives the name the same relief as the shaded wizard
-     without tinting the letters. */
-  text-shadow: 1px 1px 0 rgba(22, 23, 29, .16);
-}
-
-:root[data-theme="dark"] .brand-name {
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, .7);
 }
 
 .brand-release {
@@ -456,11 +462,21 @@
 }
 
 /* Progress sits in the card's bottom edge, so a running card keeps the same 64px. */
+/* A running card lifts its text 6px so the bar, with its hard shadow, gets room at the bottom. */
+.queue-row:has(.mana-bar) {
+  align-content: start;
+  padding-top: 6px;
+}
+
+.queue .queue-row[aria-current="true"]:has(.mana-bar)::before {
+  top: 11px;
+}
+
 .queue-row .mana-bar {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 4px;
+  bottom: 8px;
   height: 5px;
   background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
