@@ -372,8 +372,23 @@
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
-/* The selected card has no fill of its own: the marker beside its title says it is selected,
-   and the neutral hover stays the only background in the list. */
+/* The selected card is a raised neutral key, like the secondary buttons: a white face, an edge
+   and 2px of side, with the accent marker. After the hover rules, and as specific as the macOS
+   one, so hovering it keeps the key. */
+.queue-row[aria-current="true"],
+:root[data-platform] .queue-row[aria-current="true"] {
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--key-lit),
+    inset 0 -2px 0 var(--key-lip),
+    0 0 0 1px var(--border-strong),
+    0 2px 0 var(--key-side);
+}
+
+.queue-row[aria-current="true"]:focus-visible,
+:root[data-platform] .queue-row[aria-current="true"]:focus-visible {
+  box-shadow: var(--ring);
+}
 
 .queue-line {
   min-width: 0;
