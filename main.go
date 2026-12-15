@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"log"
 	"os"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 	"obvizard/internal/gitrepo"
 	"obvizard/internal/sandbox"
 	"obvizard/internal/storage"
+	"obvizard/internal/webkit"
 )
 
 //go:embed all:frontend/dist
@@ -91,6 +93,12 @@ func main() {
 
 	// application.New handles updater helpers before any user data is moved.
 	moveFormerData()
+	// WebKit aborts without an error when it can't start its sandbox, so say
+	// why and how to fix it before opening the window.
+	if err := webkit.Check(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	options := application.WebviewWindowOptions{
 		Title:     "Obvizard",
 		Width:     1520,

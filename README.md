@@ -73,6 +73,22 @@ tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
 "$HOME/.local/bin/obvizard"
 ```
 
+On Ubuntu 23.10 and later, AppArmor stops WebKit, which draws the window, from starting its sandbox, and Obvizard says so instead of opening. Allow it with an AppArmor profile, once. The profile follows the path above, so updates keep working; change the path if you installed Obvizard elsewhere.
+
+```sh
+sudo tee /etc/apparmor.d/obvizard > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile obvizard @{HOME}/.local/bin/obvizard flags=(unconfined) {
+  userns,
+
+  include if exists <local/obvizard>
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/obvizard
+```
+
 ## ✦ Your first check
 
 1. **Set your ground rules.** Sign in to Claude Code or Codex on your computer. In Obvizard, choose a Markdown file with your review guidelines.
