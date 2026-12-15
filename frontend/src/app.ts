@@ -73,12 +73,13 @@ export function useController(initial: State) {
         setApproval(item);
     }
 
-    async function edit(item: Draft, split: boolean) {
+    /** Separates or removes a check. `ask` confirms even when no report would be lost. */
+    async function edit(item: Draft, split: boolean, ask = false) {
         const current = queue.runs.get(draftKey(item));
         if (saving || isActive(current)) {
             return;
         }
-        if (current?.report) {
+        if (current?.report || ask) {
             const agreed = split
                 ? await confirm(
                       "Check them separately?",
@@ -87,7 +88,9 @@ export function useController(initial: State) {
                   )
                 : await confirm(
                       "Remove this check?",
-                      `${pairLabel(item)} and its report will be deleted from Obvizard.`,
+                      current?.report
+                          ? `${pairLabel(item)} and its report will be deleted from Obvizard.`
+                          : `${pairLabel(item)} will be removed from your checks.`,
                       "Remove"
                   );
             if (!agreed) {
