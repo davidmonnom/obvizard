@@ -55,20 +55,40 @@ export function sourceFor(run: ReviewRun | undefined, url: string): Source | und
     return run?.report?.sources?.find((item) => item.pullUrl === url);
 }
 
+/** Pull request titles by URL, read from GitHub before any check (see use_pull_titles.ts). */
+export type FetchedTitles = Partial<Record<string, string>>;
+
+/**
+ * A pull request's title: from the report, while the check runs from its approval, and before
+ * any check from GitHub.
+ */
+export function titleFor(
+    run: ReviewRun | undefined,
+    url: string,
+    fetched?: FetchedTitles
+): string | undefined {
+    return sourceFor(run, url)?.title || run?.titles?.[url] || fetched?.[url];
+}
+
 /** The pull request title as written on GitHub, once a check has read it. */
-export function rawTitle(draft: Draft, run?: ReviewRun): string | undefined {
+export function rawTitle(
+    draft: Draft,
+    run?: ReviewRun,
+    fetched?: FetchedTitles
+): string | undefined {
     return draftUrls(draft)
-        .map((url) => sourceFor(run, url)?.title)
+        .map((url) => titleFor(run, url, fetched))
         .find(Boolean);
 }
 
 /** The title of the pull request, read in its repository's convention. */
 export function draftParsedTitle(
     draft: Draft,
-    run?: ReviewRun
+    run?: ReviewRun,
+    fetched?: FetchedTitles
 ): { raw: string; parsed: ParsedTitle } | undefined {
     for (const url of draftUrls(draft)) {
-        const raw = sourceFor(run, url)?.title;
+        const raw = titleFor(run, url, fetched);
         if (!raw) {
             continue;
         }
@@ -84,8 +104,12 @@ export function repositoryTitle(fullName: string, title: string): string {
     return parseTitle(owner, repository, title).text;
 }
 
-export function draftTitle(draft: Draft, run?: ReviewRun): string | undefined {
-    return draftParsedTitle(draft, run)?.parsed.text;
+export function draftTitle(
+    draft: Draft,
+    run?: ReviewRun,
+    fetched?: FetchedTitles
+): string | undefined {
+    return draftParsedTitle(draft, run, fetched)?.parsed.text;
 }
 
 /** Reports often quote full GitHub links; show them the way the rest of Obvizard names pull requests. */

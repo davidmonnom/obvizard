@@ -70,6 +70,8 @@ export interface ReviewRun {
     previous?: PastFinding[];
     /** What the check before this one used, to compare with. Absent when it didn't record it. */
     previousUsage?: Consumption;
+    /** The pull requests' titles by URL, known from the approval: they name the check while it runs. */
+    titles?: Partial<Record<string, string>>;
 }
 
 /** The assistant of a check, by its program name. Reports from before the choice existed were Claude Code's. */
@@ -134,6 +136,16 @@ function restoreRun(stored: string, generation?: number): ReviewRun | undefined 
     };
 }
 
+/** The titles the person saw when approving a check, by pull request URL. */
+function approvedTitles(approval: ReviewApproval): Partial<Record<string, string>> | undefined {
+    const titles = Object.fromEntries(
+        (approval.pulls ?? [])
+            .filter((pull) => pull.title)
+            .map((pull) => [pull.url, pull.title ?? ""])
+    );
+    return Object.keys(titles).length ? titles : undefined;
+}
+
 /** A check as the backend reports it, made into a run for the page. */
 function runOf(job: ReviewJob): ReviewRun {
     return {
@@ -148,6 +160,7 @@ function runOf(job: ReviewJob): ReviewRun {
         agent: job.report?.agent || job.agent || undefined,
         effort: job.effort || undefined,
         generation: job.generation || undefined,
+        titles: job.titles ?? undefined,
     };
 }
 
@@ -241,6 +254,7 @@ export class ReviewQueue {
             entries: [],
             effort,
             agent: assistantName(isAssistant(workspace.agent) ? workspace.agent : Kind.KindClaude),
+            titles: approvedTitles(approval),
         };
         this.runs.set(key, run);
         this.reconnecting.delete(key);

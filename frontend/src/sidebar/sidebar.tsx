@@ -3,6 +3,7 @@ import { AppContext, useApp } from "../app";
 import { type Draft, draftKey } from "../lib/drafts";
 import { draftRepositories, draftTitle, pairLabel, prNumber, rawTitle } from "../lib/pulls";
 import { isActive } from "../lib/reviews";
+import { usePullTitles } from "../lib/use_pull_titles";
 import { outcome } from "../lib/status";
 import { Kbd, ManaBar, RelativeTime } from "../ui/common";
 import { Brand } from "../ui/decoration";
@@ -63,9 +64,10 @@ function QueueRow({ draft }: { draft: Draft }) {
     const active = isActive(run);
     const step = run && active ? runningStep(run) : null;
     const state = outcome(run);
-    const title = draftTitle(draft, run);
-    // A running check is still fetching its title: keep its place instead of showing a stand-in.
-    const loading = !title && active;
+    const titles = usePullTitles(draft, run);
+    const title = draftTitle(draft, run, titles.fetched);
+    // The title is on its way: keep its place instead of showing a stand-in.
+    const loading = !title && (active || titles.loading);
     const label = title ?? (loading ? undefined : pairLabel(draft));
     const when = active
         ? undefined
@@ -82,7 +84,7 @@ function QueueRow({ draft }: { draft: Draft }) {
             data-queue-key={key}
             aria-current={key === checks.selected || undefined}
             aria-busy={loading || undefined}
-            title={rawTitle(draft, run)}
+            title={rawTitle(draft, run, titles.fetched)}
             onClick={() => {
                 checks.select(key);
                 setSettings(false);

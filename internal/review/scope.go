@@ -18,6 +18,9 @@ type PullScope struct {
 	HeadRepository string `json:"headRepository"`
 	HeadBranch     string `json:"headBranch"`
 	HeadSHA        string `json:"headSha"`
+	// Title is the pull request's title on GitHub, so a check can be named
+	// before its report.
+	Title string `json:"title,omitempty"`
 }
 
 // Preview is what the user approves before a check: the pull requests, and
@@ -36,6 +39,7 @@ func scopeOf(pr github.PullRequest, metadata github.PullMetadata) PullScope {
 	return PullScope{
 		URL: pr.URL(), Repository: pr.FullName(), Branch: metadata.Base.Ref,
 		HeadRepository: strings.ToLower(remote), HeadBranch: head.Ref, HeadSHA: head.SHA,
+		Title: metadata.Title,
 	}
 }
 

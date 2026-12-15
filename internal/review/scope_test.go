@@ -161,3 +161,13 @@ func TestChangedScopeStopsBeforeDiff(t *testing.T) {
 		}
 	}
 }
+
+func TestScopeKeepsTheTitleToNameTheCheck(t *testing.T) {
+	pr, err := github.ParsePullRequest("https://github.com/acme/app/pull/7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scope := scopeOf(pr, github.PullMetadata{Title: "Use live shipping rates"}); scope.Title != "Use live shipping rates" {
+		t.Errorf("scope = %+v", scope)
+	}
+}

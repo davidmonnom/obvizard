@@ -31,7 +31,11 @@ export function ManaBar({
             aria-valuenow={label ? percent : undefined}
             aria-hidden={!label || undefined}
         >
-            <span className="mana-fill" style={{ width: percent + "%" }} />
+            <span className="mana-fill" style={{ width: percent + "%" }}>
+                {/* A real element, not ::after: WebKit drops pseudo-element animations when the
+                    fill's width changes, leaving the shine stuck in the middle. */}
+                <span className="mana-shine" />
+            </span>
         </span>
     );
 }

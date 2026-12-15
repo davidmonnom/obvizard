@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -98,6 +99,22 @@ func (s *ReviewService) PreviewReview(ctx context.Context, primary, companion st
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return review.PreviewPulls(ctx, github.NewClient(github.Token(ctx), nil), addons, primary, companion)
+}
+
+// PullTitle reads a pull request's title on GitHub, so a check waiting in the
+// queue has a name before it starts. It reads nothing else.
+func (s *ReviewService) PullTitle(ctx context.Context, link string) (string, error) {
+	pr, err := github.ParsePullRequest(link)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	metadata, err := github.NewClient(github.Token(ctx), nil).PullMetadata(ctx, pr)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(metadata.Title), nil
 }
 
 // StartReview queues a check of one or two pull requests and returns at once.

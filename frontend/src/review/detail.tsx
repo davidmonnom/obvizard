@@ -5,6 +5,7 @@ import type { Draft } from "../lib/drafts";
 import { effortName } from "../lib/effort";
 import { formatDuration, middleEllipsis, plural } from "../lib/format";
 import { draftParsedTitle, draftUrls, prLabel, repositoryOf, sourceFor } from "../lib/pulls";
+import { usePullTitles } from "../lib/use_pull_titles";
 import { runAgent, type ReviewRun } from "../lib/reviews";
 import { Alert, RelativeTime } from "../ui/common";
 import { Activity } from "./activity";
@@ -233,7 +234,8 @@ export function Detail({ draft }: { draft: Draft }) {
         start,
     } = useApp();
     // With several pull requests, the main one gives the title and the others are counted.
-    const parsed = draftParsedTitle({ primary: draft.primary }, run);
+    const { fetched } = usePullTitles({ primary: draft.primary }, run);
+    const parsed = draftParsedTitle({ primary: draft.primary }, run, fetched);
     const title = parsed?.parsed.text ?? prLabel(draft.primary);
     const linked = draftUrls(draft).length - 1;
     const more = linked ? ` and ${linked} linked pull request${linked === 1 ? "" : "s"}` : "";

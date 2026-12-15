@@ -4,10 +4,15 @@
   transition: background-color var(--slow), border-color var(--slow), color var(--slow), box-shadow var(--slow);
 }
 
+/* The shine only exists while it moves: still, it would read as a stray highlight. */
+.mana-shine {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* A reached limit stays still, even when other gauges shimmer. */
-  :where(.mana-bar:not([data-status="rejected"])) .mana-fill::after {
-    content: "";
+  :where(.mana-bar:not([data-status="rejected"])) .mana-shine {
+    display: block;
     position: absolute;
     inset: 0;
     background:
@@ -17,7 +22,7 @@
     animation: mana-shimmer 5s ease-in-out infinite;
   }
 
-  .queue-row .mana-fill::after {
+  .queue-row .mana-shine {
     animation-delay: -2.5s;
     animation-duration: 3.5s;
   }

@@ -83,6 +83,7 @@ func approvedRequest(id string, kind agent.Kind) ReviewRequest {
 		JobID: id, Primary: url, Workspace: WorkspaceConfig{Agent: kind},
 		Approval: ReviewApproval{Agent: kind, Pulls: []review.PullScope{{
 			URL: url, Repository: "acme/project", HeadRepository: "acme/project", Branch: "main", HeadSHA: strings.Repeat("a", 40),
+			Title: "Fix the login form",
 		}}},
 	}
 }
@@ -113,7 +114,8 @@ func TestStartReviewRunsWithoutTheCallerAndKeepsTheResult(t *testing.T) {
 	if err := service.StartReview(request); err != nil {
 		t.Fatal(err)
 	}
-	if job := recorded.next(t); job.Status != JobQueued || job.Agent != "Claude Code" {
+	// The check is named from the start, with the title seen when approving it.
+	if job := recorded.next(t); job.Status != JobQueued || job.Agent != "Claude Code" || job.Titles[request.Primary] != "Fix the login form" {
 		t.Fatalf("first state = %+v", job)
 	}
 	if job := recorded.next(t); job.Status != JobRunning {

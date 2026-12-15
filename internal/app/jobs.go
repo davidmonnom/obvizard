@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -51,6 +52,9 @@ type ReviewJob struct {
 	Ended   int64          `json:"ended,omitempty"`
 	Report  *review.Report `json:"report,omitempty"`
 	Error   string         `json:"error,omitempty"`
+	// Titles are the pull requests' titles by URL, as read when the check was
+	// approved, so the page names a check while it runs.
+	Titles map[string]string `json:"titles,omitempty"`
 }
 
 func (job ReviewJob) ended() bool {
@@ -92,6 +96,7 @@ func (j *jobs) add(ctx context.Context, store *storage.Store, request ReviewRequ
 	job := ReviewJob{
 		JobID: request.JobID, Generation: generation, Primary: request.Primary, Companion: request.Companion,
 		Agent: agentName(request.Workspace.Agent), Effort: request.Effort, Status: JobQueued, Entries: []JournalEntry{},
+		Titles: approvedTitles(request.Approval.Pulls),
 	}
 	j.entries[request.JobID] = &jobEntry{job: job, cancel: cancel, done: make(chan struct{})}
 	return job.copy(), nil
@@ -197,7 +202,23 @@ func (j *jobs) forget(jobID string) (ReviewJob, bool) {
 // changes once set.
 func (job ReviewJob) copy() ReviewJob {
 	job.Entries = slices.Clone(job.Entries)
+	job.Titles = maps.Clone(job.Titles)
 	return job
+}
+
+// approvedTitles are the titles the person saw when approving the check.
+func approvedTitles(pulls []review.PullScope) map[string]string {
+	var titles map[string]string
+	for _, pull := range pulls {
+		if pull.Title == "" {
+			continue
+		}
+		if titles == nil {
+			titles = map[string]string{}
+		}
+		titles[pull.URL] = pull.Title
+	}
+	return titles
 }
 
 // Count chats from registration through the final database write, including
