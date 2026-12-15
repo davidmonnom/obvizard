@@ -153,18 +153,34 @@
   color: var(--ink);
 }
 
+/* Open: a primary button pressed in, its hard shadow turned inward. */
 .track-button[aria-current="page"] {
-  background: var(--selected-bg);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--selected-line);
+  --pressed-shadow: inset 2px 2px 0 color-mix(in srgb, var(--primary) 55%, #171325);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--pressed-shadow);
 }
 
 .track-button[aria-current="page"]:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--selected-line), var(--ring);
+  box-shadow: var(--pressed-shadow), var(--ring);
 }
 
-.track-button[aria-current="page"] svg {
-  color: var(--primary-ink);
+.track-button[aria-current="page"] :is(svg, .kbd-hint) {
+  color: inherit;
+}
+
+/* No track around it while open: the pressed button fills the same 32px on its own. */
+.settings-track:has(.track-button[aria-current="page"]) {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* 2px more on each side, so the label stays where it was inside the track. */
+.track-button[aria-current="page"] {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius);
 }
 
 @container sidebar (max-width: 254.98px) {

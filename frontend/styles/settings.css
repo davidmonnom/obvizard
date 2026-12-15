@@ -7,10 +7,11 @@
   overflow: auto;
 }
 
+/* Compact: a short page of settings, so cards sit close and each setting takes one line. */
 .settings-page {
-  padding-block: 40px;
+  padding-block: 28px;
   display: grid;
-  gap: 32px;
+  gap: 20px;
 }
 
 .settings-header {
@@ -29,24 +30,73 @@
 
 .settings-form {
   display: grid;
-  gap: 32px;
+  gap: 16px;
 }
 
 .settings-card {
   display: grid;
-  gap: 20px;
-  padding: 32px;
+  gap: 14px;
+  padding: 20px 24px;
   background: var(--surface);
   border-radius: var(--radius);
+  container: settings-card / inline-size;
 }
 
 .settings-card h2 {
-  font: 600 18px/28px var(--font-sans);
+  font: 600 16px/24px var(--font-sans);
 }
 
 .settings-card header p {
-  margin-top: 4px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--text-muted);
+}
+
+/* One setting per line: the name in a 150px column, the control beside it. */
+.setting-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 32px;
+}
+
+.setting-row[hidden] {
+  display: none;
+}
+
+.setting-label {
+  display: grid;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--ink);
+}
+
+.setting-label .field-hint {
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.setting-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The radios stay native for the keyboard, drawn by the segment or tile around them. */
+.setting-row input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+@container settings-card (max-width: 560px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 
 .card-header-row {
@@ -57,81 +107,13 @@
   gap: 12px 24px;
 }
 
-.choice-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.choice-group legend {
-  margin-bottom: 12px;
-  padding: 0;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.choice-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  padding: 16px 20px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: pointer;
-  transition: border-color var(--fast), background-color var(--fast);
-}
-
-.choice-card:hover {
-  border-color: var(--accent-line);
-}
-
-.choice-card:has(input:checked) {
-  padding: 15px 19px;
-  border: 2px solid var(--primary-ink);
-  background: var(--radio-bg);
-}
-
-.choice-card:has(input:focus-visible) {
-  box-shadow: var(--ring);
-}
-
-.choice-card input {
-  width: 18px;
-  height: 18px;
-  margin: 1px 0 0;
-  padding: 0;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-
-.choice-card input:focus-visible {
-  box-shadow: none;
-}
-
-.choice-card strong {
-  display: block;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.choice-card span span {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--text-muted);
-}
-
 .gold-note {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 18px;
   border: 1px solid var(--gold);
   border-radius: var(--radius);
   background: var(--gold-soft);
@@ -171,6 +153,16 @@
   flex: 1;
 }
 
+/* In a settings row the field and its button are 32px, like the other controls. */
+.setting-row .input-row :is(input, .button) {
+  height: var(--control-small);
+  font-size: 13px;
+}
+
+.setting-row .input-row .button {
+  padding: 0 14px;
+}
+
 input {
   min-width: 0;
   width: 100%;
@@ -208,43 +200,16 @@ input[readonly] {
   line-height: 20px;
 }
 
-/* Native radio groups for effort, appearance mode and accent colour. */
-.settings-group {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.settings-group legend {
-  margin-bottom: 12px;
-  padding: 0;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.settings-group input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  pointer-events: none;
-}
-
+/* As wide as its choices, 32px tall like the other controls. */
 .segmented-control {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: inline-grid;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  justify-self: start;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--radius);
   background: var(--surface-soft);
-}
-
-.mode-switch {
-  max-width: 420px;
 }
 
 .segment {
@@ -252,8 +217,10 @@ input[readonly] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 36px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  font-size: 13px;
   border-radius: var(--radius-control);
   color: var(--text-muted);
   font-weight: 500;
@@ -275,19 +242,22 @@ input[readonly] {
   box-shadow: var(--ring);
 }
 
+/* Six small tiles in one row: the wizard above its name and swatch. */
 .accent-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .accent-tile {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 11px 13px;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px 7px;
+  font-size: 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -307,9 +277,9 @@ input[readonly] {
 
 .accent-name {
   display: grid;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
+  justify-items: center;
+  gap: 4px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -327,13 +297,15 @@ input[readonly] {
 }
 
 .accent-tile .icon {
-  flex: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   color: var(--primary-ink);
   visibility: hidden;
 }
 
 .accent-tile:has(input:checked) {
-  padding: 10px 12px;
+  padding: 7px 3px 6px;
   border: 2px solid var(--primary-ink);
   background: var(--tint-bg);
 }
@@ -346,13 +318,9 @@ input[readonly] {
   box-shadow: var(--ring);
 }
 
-.settings-card:has(.accent-grid) {
-  container: appearance / inline-size;
-}
-
-@container appearance (max-width: 640px) {
+@container settings-card (max-width: 640px) {
   .accent-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -370,14 +338,16 @@ input[readonly] {
   display: none;
 }
 
+/* A found file is a quiet line of text under the field, ticked, rather than a badge. */
 .field-status[data-kind="ok"] {
-  justify-self: start;
-  padding: 2px 10px;
-  border: 1px solid var(--clear-line);
-  border-radius: var(--radius-pill);
-  background: var(--clear-bg);
-  color: var(--clear);
   font-size: 12px;
+  line-height: 16px;
+}
+
+.field-status[data-kind="ok"]::before {
+  content: "✓";
+  font-weight: 700;
+  color: var(--clear);
 }
 
 .field-status[data-kind="error"] {

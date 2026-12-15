@@ -4,8 +4,7 @@
 
 @container (max-width: 620px) {
 
-  .finding-columns,
-  .choice-group {
+  .finding-columns {
     grid-template-columns: 1fr;
   }
 
@@ -48,10 +47,6 @@
 
   .banner {
     margin: 16px 24px 0;
-  }
-
-  .choice-group {
-    grid-template-columns: 1fr;
   }
 }
 

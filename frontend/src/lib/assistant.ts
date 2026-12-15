@@ -22,9 +22,9 @@ export function assistantShortName(assistant: Assistant): string {
     return names[assistant].short;
 }
 
-/** The short reminder under the choice of assistant in Settings. */
+/** The one-line notice under the choice of assistant in Settings: what is sent, and to whom. */
 export function sharingReminder(agent: Assistant): string {
-    return `Only check code you're allowed to share with ${names[agent].provider}.`;
+    return `Your guidelines, PR details and code excerpts go to ${names[agent].provider}. Only check code you're allowed to share.`;
 }
 
 export function sharingNotice(agent: Assistant): string {

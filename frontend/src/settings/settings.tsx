@@ -1,13 +1,48 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { useApp } from "../app";
-import { assistantName, names, sharingReminder } from "../lib/assistant";
+import { assistantName, sharingReminder } from "../lib/assistant";
 import { effortName, levels } from "../lib/effort";
 import { type Mode, palettes } from "../lib/palettes";
 import { Icon } from "../ui/icon";
 import { Wizard } from "../ui/wizard";
 import { Cache } from "./cache";
 import type { Field } from "./use_preferences";
+
+/**
+ * One setting per line: its name on the left and the control on the right, like the system's own
+ * settings, so a short page needs no heading per control. Stacked when the card is narrow.
+ */
+function SettingRow({
+    id,
+    label,
+    hint,
+    children,
+}: {
+    id: string;
+    label: string;
+    hint?: string;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            className="setting-row"
+            role="radiogroup"
+            aria-labelledby={id + "-label"}
+            aria-describedby={hint ? id + "-hint" : undefined}
+        >
+            <span className="setting-label">
+                <span id={id + "-label"}>{label}</span>
+                {hint && (
+                    <span className="field-hint" id={id + "-hint"}>
+                        {hint}
+                    </span>
+                )}
+            </span>
+            <div className="setting-control">{children}</div>
+        </div>
+    );
+}
 
 function PathField({ field }: { field: Field }) {
     const { preferences } = useApp();
@@ -28,41 +63,52 @@ function PathField({ field }: { field: Field }) {
 
     return (
         <div
-            className="field"
+            className="setting-row"
             hidden={!instructions && config.agent !== field}
             data-agent-field={instructions ? undefined : field}
         >
-            <label htmlFor={field}>{label}</label>
-            <div className="input-row">
-                <input
-                    id={field}
-                    key={config[field]}
-                    defaultValue={config[field]}
-                    spellCheck={false}
-                    aria-invalid={result ? !result.ok : undefined}
-                    placeholder={instructions ? "A Markdown file" : "Found automatically"}
-                    onChange={() => setEditing(true)}
-                    onBlur={(event) => {
-                        if (editing) {
-                            update({ [field]: event.target.value.trim() }, field);
-                            setEditing(false);
+            <label className="setting-label" htmlFor={field}>
+                {label}
+            </label>
+            <div className="setting-control">
+                <div className="input-row">
+                    <input
+                        id={field}
+                        key={config[field]}
+                        defaultValue={config[field]}
+                        spellCheck={false}
+                        aria-invalid={result ? !result.ok : undefined}
+                        placeholder={instructions ? "A Markdown file" : "Found automatically"}
+                        onChange={() => setEditing(true)}
+                        onBlur={(event) => {
+                            if (editing) {
+                                update({ [field]: event.target.value.trim() }, field);
+                                setEditing(false);
+                            }
+                        }}
+                    />
+                    <button
+                        type="button"
+                        className="button secondary"
+                        data-field={field}
+                        disabled={choose.isPending}
+                        aria-label={
+                            instructions ? "Choose the guidelines file" : "Choose the " + label
                         }
-                    }}
-                />
-                <button
-                    type="button"
-                    className="button secondary"
-                    data-field={field}
-                    disabled={choose.isPending}
-                    aria-label={instructions ? "Choose the guidelines file" : "Choose the " + label}
-                    onClick={() => choose.mutate(field)}
+                        onClick={() => choose.mutate(field)}
+                    >
+                        {instructions ? "Choose file…" : "Choose…"}
+                    </button>
+                </div>
+                <p
+                    className="field-status"
+                    id={field + "-check"}
+                    data-kind={kind}
+                    aria-live="polite"
                 >
-                    {instructions ? "Choose file…" : "Choose…"}
-                </button>
+                    {error || (pending ? "Checking…" : result?.message)}
+                </p>
             </div>
-            <p className="field-status" id={field + "-check"} data-kind={kind} aria-live="polite">
-                {error || (pending ? "Checking…" : result?.message)}
-            </p>
         </div>
     );
 }
@@ -83,8 +129,8 @@ export function Settings() {
                 <header className="settings-header">
                     <h1 id="settings-title">Settings</h1>
                     <p>
-                        Obvizard only reads from GitHub. It never changes anything there. Your
-                        changes save automatically.
+                        Obvizard only reads from GitHub and never changes anything there. Changes
+                        save automatically.
                     </p>
                 </header>
                 <form
@@ -96,31 +142,26 @@ export function Settings() {
                     <section className="settings-card" aria-labelledby="engine-title">
                         <header>
                             <h2 id="engine-title">Assistant</h2>
-                            <p>Choose who checks your pull requests and how thoroughly.</p>
+                            <p>Who checks your pull requests, and how thoroughly.</p>
                         </header>
-                        <fieldset className="choice-group">
-                            <legend>Choose one</legend>
-                            {([Kind.KindClaude, Kind.KindCodex] as const).map((agent) => (
-                                <label key={agent} className="choice-card">
-                                    <input
-                                        type="radio"
-                                        name="agent"
-                                        value={agent}
-                                        data-set-agent={agent}
-                                        checked={config.agent === agent}
-                                        onChange={() => setAgent(agent)}
-                                    />
-                                    <span>
-                                        <strong>{assistantName(agent)}</strong>
-                                        <span>
-                                            {`Your guidelines, PR details and code excerpts go to ${names[agent].provider}.`}
-                                        </span>
-                                    </span>
-                                </label>
-                            ))}
-                        </fieldset>
-                        <fieldset className="settings-group">
-                            <legend>Effort</legend>
+                        <SettingRow id="agent" label="Assistant">
+                            <div className="segmented-control">
+                                {([Kind.KindClaude, Kind.KindCodex] as const).map((agent) => (
+                                    <label key={agent} className="segment">
+                                        <input
+                                            type="radio"
+                                            name="agent"
+                                            value={agent}
+                                            data-set-agent={agent}
+                                            checked={config.agent === agent}
+                                            onChange={() => setAgent(agent)}
+                                        />
+                                        <span>{assistantName(agent)}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </SettingRow>
+                        <SettingRow id="effort" label="Effort">
                             <div className="segmented-control">
                                 {levels.map((level) => (
                                     <label key={level} className="segment">
@@ -135,7 +176,7 @@ export function Settings() {
                                     </label>
                                 ))}
                             </div>
-                        </fieldset>
+                        </SettingRow>
                         <p className="gold-note" id="sharing-notice" aria-live="polite">
                             <Icon name="shield" />
                             <span id="sharing-notice-text">{sharingReminder(config.agent)}</span>
@@ -202,11 +243,9 @@ function Appearance() {
         <section className="settings-card" aria-labelledby="appearance-title">
             <header>
                 <h2 id="appearance-title">Appearance</h2>
-                <p>Changes apply right away.</p>
             </header>
-            <fieldset className="settings-group">
-                <legend>Mode</legend>
-                <div className="segmented-control mode-switch">
+            <SettingRow id="mode" label="Mode">
+                <div className="segmented-control">
                     {modes.map(({ value, label, icon }) => (
                         <label key={value} className="segment">
                             <input
@@ -221,9 +260,12 @@ function Appearance() {
                         </label>
                     ))}
                 </div>
-            </fieldset>
-            <fieldset className="settings-group" aria-describedby="accent-note">
-                <legend>Accent colour</legend>
+            </SettingRow>
+            <SettingRow
+                id="accent"
+                label="Accent colour"
+                hint="Buttons, selection and the wizard's hat. Severity colours never change."
+            >
                 <div className="accent-grid">
                     {palettes.map((palette) => (
                         <label
@@ -250,15 +292,11 @@ function Appearance() {
                                 {palette.name}
                                 <span className="accent-swatch" aria-hidden="true" />
                             </span>
-                            <Icon name="check" size={18} />
+                            <Icon name="check" size={14} />
                         </label>
                     ))}
                 </div>
-            </fieldset>
-            <p className="field-hint" id="accent-note">
-                The accent colours buttons, selection and the wizard's hat. Severity colours never
-                change.
-            </p>
+            </SettingRow>
         </section>
     );
 }
