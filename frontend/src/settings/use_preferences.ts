@@ -22,6 +22,8 @@ function restore(saved?: string): Config {
         claude: path(Kind.KindClaude),
         codex: path(Kind.KindCodex),
         preselectContext: value?.preselectContext === true,
+        preselectDiscussion: value?.preselectDiscussion === true,
+        preselectCI: value?.preselectCI === true,
     };
 }
 

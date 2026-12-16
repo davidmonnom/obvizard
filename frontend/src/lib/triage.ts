@@ -32,7 +32,11 @@ function normalized(title: string): string {
         .trim();
 }
 
-/** Stable within one report, and the same across checks when the assistant words it the same way. */
+/**
+ * Stable within one report, and the same across checks when the assistant words it the same way.
+ * Go computes the same id to tell the next check what was decided (findingID in
+ * internal/app/saved.go): the two must stay the same.
+ */
 export function findingId(finding: Located): string {
     return [finding.repository ?? "", finding.path, normalized(finding.title)].join("\n");
 }

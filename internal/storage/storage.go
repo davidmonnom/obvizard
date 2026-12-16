@@ -238,6 +238,19 @@ func preferences(ctx context.Context, tx *sql.Tx) (map[Preference]string, error)
 	return prefs, rows.Err()
 }
 
+// Review returns what is saved for a draft of the queue: its last result and
+// the choices made on it. A draft that isn't queued has nothing saved.
+func (s *Store) Review(ctx context.Context, draft Draft) (Review, error) {
+	review := Review{Draft: draft}
+	err := s.db.QueryRowContext(ctx, `SELECT report, report_generation, triage FROM reviews
+		WHERE primary_url = ? AND companion_url = ? AND position IS NOT NULL`, draft.Primary, draft.Companion).
+		Scan(&review.Report, &review.ReportGeneration, &review.Triage)
+	if errors.Is(err, sql.ErrNoRows) {
+		return review, nil
+	}
+	return review, err
+}
+
 // ReplaceDrafts saves a new queue and deletes the reports of removed drafts,
 // in one transaction. It returns false without saving when the queue no
 // longer matches expected, because another window changed it.

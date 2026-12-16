@@ -2,6 +2,8 @@ package app
 
 import (
 	"encoding/json"
+	"regexp"
+	"strings"
 
 	"obvizard/internal/agent"
 	"obvizard/internal/review"
@@ -213,4 +215,37 @@ func pastFindings(findings []review.Finding) []PastFinding {
 		past[i] = PastFinding{Title: finding.Title, Path: finding.Path, Repository: finding.Repository}
 	}
 	return past
+}
+
+// earlierFindings are the findings of the saved check with what was decided
+// about each, for the next check of the same pull requests.
+func earlierFindings(saved storage.Review) []review.Earlier {
+	run, ok := decodeRun(saved.Report)
+	if !ok {
+		return nil
+	}
+	// Choices the page hasn't carried yet are about the report before.
+	var choices map[string]string
+	if triage := decodeTriage(saved.Triage); triage != nil && triage.Generation == saved.ReportGeneration {
+		choices = triage.Choices
+	}
+	earlier := make([]review.Earlier, len(run.Report.Findings))
+	for i, f := range run.Report.Findings {
+		earlier[i] = review.Earlier{
+			Repository: f.Repository, Path: f.Path, Title: f.Title, Severity: f.Severity, Kind: f.Kind,
+			Choice: choices[findingID(f)],
+		}
+	}
+	return earlier
+}
+
+// notWord is what findingID replaces with a space in a title.
+var notWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+// findingID is the id the page saves choices under: the repository, the
+// path and the title in lower case without punctuation, as findingId does in
+// frontend/src/lib/triage.ts. The two must stay the same.
+func findingID(f review.Finding) string {
+	title := strings.TrimSpace(notWord.ReplaceAllString(strings.ToLower(f.Title), " "))
+	return f.Repository + "\n" + f.Path + "\n" + title
 }

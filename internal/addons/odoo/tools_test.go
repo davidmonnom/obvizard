@@ -110,7 +110,7 @@ func runTool(t *testing.T, w *tools.Workspace, tool tools.Tool, args tools.Argum
 func TestToolsAreOfferedForOdooOnly(t *testing.T) {
 	odoo, _ := github.ParsePullRequest("https://github.com/odoo/enterprise/pull/1")
 	other, _ := github.ParsePullRequest("https://github.com/acme/odoo/pull/1")
-	if got := tools.Names((Addon{}).Tools([]github.PullRequest{other, odoo})); strings.Join(got, ",") != "odoo_model,odoo_views,odoo_xmlid" {
+	if got := tools.Names((Addon{}).Tools([]github.PullRequest{other, odoo})); strings.Join(got, ",") != "odoo_access,odoo_depends,odoo_field,odoo_model,odoo_views,odoo_xmlid" {
 		t.Errorf("tools = %q", got)
 	}
 	if got := (Addon{}).Tools([]github.PullRequest{other}); got != nil {
@@ -208,5 +208,109 @@ func TestInstructionsAreForOdooOnly(t *testing.T) {
 	}
 	if text := (Addon{}).Instructions([]github.PullRequest{other}); text != "" {
 		t.Errorf("instructions for another repository = %q", text)
+	}
+}
+
+// securityCheck is the code of a check with fields redefined across modules,
+// manifests that depend on each other, access rights and record rules.
+func securityCheck(t *testing.T) *tools.Workspace {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"odoo/addons/sale/__manifest__.py": "{\n    'name': 'Sales',\n    'depends': [\n        'sales_team',\n        \"account\",  # invoicing\n    ],\n    'data': ['security/ir.model.access.csv'],\n}\n",
+		"odoo/addons/sale/models/sale_order.py": "class SaleOrder(models.Model):\n    _name = 'sale.order'\n\n    amount_total = fields.Monetary(\n        compute='_compute_amounts', store=True)\n" +
+			"    note = fields.Html()\n\n\nclass SaleOrderLine(models.Model):\n    _name = 'sale.order.line'\n\n    amount_total = fields.Float()\n",
+		"odoo/addons/sale/security/ir.model.access.csv": "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n" +
+			"access_sale_order,sale.order,model_sale_order,sales_team.group_sale_salesman,1,1,1,0\n" +
+			"access_sale_order_line,sale.order.line,model_sale_order_line,sales_team.group_sale_salesman,1,1,1,1\n",
+		"odoo/addons/sale/security/ir_rules.xml": "<odoo>\n    <record id=\"sale_order_personal_rule\" model=\"ir.rule\">\n" +
+			"        <field name=\"model_id\" ref=\"model_sale_order\"/>\n    </record>\n</odoo>\n",
+		"odoo/addons/sale/views/sale_order_views.xml":  "<odoo><field name=\"model_id\" ref=\"model_sale_order\"/></odoo>\n",
+		"odoo/addons/sale_stock/__manifest__.py":       "{'name': 'Sales Stock', 'depends': ['sale', 'stock_account']}\n",
+		"odoo/addons/sale_stock/models/sale_order.py":  "class SaleOrder(models.Model):\n    _inherit = 'sale.order'\n\n    amount_total = fields.Monetary(tracking=True)\n",
+		"odoo/addons/website/__manifest__.py":          "{'name': 'Website', 'description': 'Works with \\'sale\\' too', 'depends': ['web']}\n",
+		"odoo/addons/web/__manifest__.py":              "{'name': 'Web'}\n",
+		"enterprise/sale_renting/__manifest__.py":      "{'depends': [\"sale\"]}\n",
+		"enterprise/sale_renting/models/sale_order.py": "class SaleOrder(models.Model):\n    _inherit = ['sale.order']\n\n    amount_total = fields.Monetary(string='Total')\n",
+	} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := tools.Manifest{Sources: []tools.Source{
+		{Folder: "odoo", SHA: strings.Repeat("a", 40), BaseSHA: strings.Repeat("b", 40), PullURL: "https://github.com/odoo/odoo/pull/1"},
+		{Folder: "enterprise", SHA: strings.Repeat("c", 40)},
+	}}
+	if err := tools.WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	w, err := tools.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func TestFieldDependsAndAccessTools(t *testing.T) {
+	w := securityCheck(t)
+	run := func(tool tools.Tool, args tools.Arguments, wants ...string) string {
+		t.Helper()
+		out, err := tool.Run(t.Context(), w, args)
+		if err != nil {
+			t.Fatalf("%s(%v): %v", tool.Name, args, err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s(%v) lacks %q:\n%s", tool.Name, args, want, out)
+			}
+		}
+		return out
+	}
+
+	// The field in the class that defines the model and in those that extend
+	// it, in both repositories, but not the one of another model in the file.
+	out := run(fieldTool, tools.Arguments{"model": "sale.order", "field": "amount_total"},
+		"odoo/addons/sale/models/sale_order.py:4 class SaleOrder: amount_total = fields.Monetary(",
+		"odoo/addons/sale_stock/models/sale_order.py:4 class SaleOrder: amount_total = fields.Monetary(tracking=True)",
+		"enterprise/sale_renting/models/sale_order.py:4 class SaleOrder:")
+	if strings.Contains(out, "SaleOrderLine") || strings.Count(out, "amount_total = ") != 3 {
+		t.Errorf("field of another model listed:\n%s", out)
+	}
+	run(fieldTool, tools.Arguments{"model": "sale.order.line", "field": "amount_total"}, "sale_order.py:12 class SaleOrderLine: amount_total = fields.Float()")
+	run(fieldTool, tools.Arguments{"model": "sale.order", "field": "missing"}, "Nothing found for sale.order.missing.")
+	run(fieldTool, tools.Arguments{"model": "sale.order", "field": "amount_total", "repository": "enterprise"}, "enterprise/sale_renting")
+
+	// A manifest's depends over several lines, and who requires the module:
+	// naming it elsewhere in a manifest doesn't count.
+	out = run(dependsTool, tools.Arguments{"module": "sale"},
+		"Depends on:\n  odoo/addons/sale/__manifest__.py: sales_team, account",
+		"Required by:", "sale_stock (odoo/addons/sale_stock/__manifest__.py)", "sale_renting (enterprise/sale_renting/__manifest__.py)")
+	if strings.Contains(out, "website") {
+		t.Errorf("a module that only mentions sale requires it:\n%s", out)
+	}
+	run(dependsTool, tools.Arguments{"module": "web"}, "odoo/addons/web/__manifest__.py: no dependency besides base", "website (odoo/addons/website/__manifest__.py)")
+	run(dependsTool, tools.Arguments{"module": "missing"}, "Nothing found for missing.")
+
+	// The model's rows and rules, not those of sale.order.line, and not a view.
+	out = run(accessTool, tools.Arguments{"model": "sale.order"},
+		"Access rights:\n  odoo/addons/sale/security/ir.model.access.csv:2: access_sale_order,sale.order,model_sale_order,",
+		"Security data:\n  odoo/addons/sale/security/ir_rules.xml:3:")
+	if strings.Contains(out, "access_sale_order_line") || strings.Contains(out, "views") {
+		t.Errorf("access of another model or a view listed:\n%s", out)
+	}
+	run(accessTool, tools.Arguments{"model": "sale.report"}, "No access right or security data names sale.report")
+
+	for tool, args := range map[*tools.Tool]tools.Arguments{
+		&fieldTool:   {"model": "sale.order", "field": "a b"},
+		&dependsTool: {"module": "../sale"},
+		&accessTool:  {"model": "Sale Order"},
+	} {
+		if _, err := tool.Run(t.Context(), w, args); err == nil {
+			t.Errorf("%s accepted %v", tool.Name, args)
+		}
 	}
 }

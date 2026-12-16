@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"obvizard/internal/github"
@@ -23,7 +24,7 @@ const maxMatches = 60
 func (Addon) Tools(pulls []github.PullRequest) []tools.Tool {
 	for _, pr := range pulls {
 		if isOdoo(pr) {
-			return []tools.Tool{modelTool, xmlidTool, viewsTool}
+			return []tools.Tool{modelTool, xmlidTool, viewsTool, fieldTool, dependsTool, accessTool}
 		}
 	}
 	return nil
@@ -33,8 +34,13 @@ var (
 	modelName = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
 	xmlidName = regexp.MustCompile(`^([A-Za-z0-9_]+\.)?[A-Za-z0-9_]+$`)
 	classLine = regexp.MustCompile(`^\s*class\s+([A-Za-z0-9_]+)`)
-	recordID  = regexp.MustCompile(`<record\b[^>]*\bid=["']([^"']+)["']`)
-	inheritID = regexp.MustCompile(`name=["']inherit_id["'][^>]*\bref=["']([^"']+)["']`)
+	fieldName = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+	// dependsList is the list of a manifest's "depends" key, and quotedName
+	// each module in it.
+	dependsList = regexp.MustCompile(`(?s)['"]depends['"]\s*:\s*\[(.*?)\]`)
+	quotedName  = regexp.MustCompile(`['"]([A-Za-z0-9_]+)['"]`)
+	recordID    = regexp.MustCompile(`<record\b[^>]*\bid=["']([^"']+)["']`)
+	inheritID   = regexp.MustCompile(`name=["']inherit_id["'][^>]*\bref=["']([^"']+)["']`)
 )
 
 // ere escapes a name for a POSIX extended regular expression: names are
@@ -162,6 +168,164 @@ var viewsTool = tools.Tool{
 			}
 		}
 		return report(model, map[string][]string{"Views": lines}, []string{"Views"}), nil
+	},
+}
+
+var fieldTool = tools.Tool{
+	Name: "odoo_field",
+	Description: "Finds where a field of an Odoo model is declared: in the class that defines the model and in every " +
+		"class that extends it, in every code folder of the check, with the first line of each declaration. Use it to " +
+		"see every module that redefines a field before judging a change to it. A field inherited from a mixin or a " +
+		"parent model is declared on that model: look it up there.",
+	Parameters: []tools.Parameter{
+		{Name: "model", Type: "string", Description: "Technical name, such as sale.order.", Required: true},
+		{Name: "field", Type: "string", Description: "Field name, such as amount_total.", Required: true},
+	},
+	Run: func(ctx context.Context, w *tools.Workspace, args tools.Arguments) (string, error) {
+		model, field := args.String("model"), args.String("field")
+		if !modelName.MatchString(model) {
+			return "", fmt.Errorf("Invalid model name %q: give its technical name, such as sale.order.", model)
+		}
+		if !fieldName.MatchString(field) {
+			return "", fmt.Errorf("Invalid field name %q: give it as declared, such as amount_total.", field)
+		}
+		declares := `_(name|inherit)[[:space:]]*=.*['"]` + ere(model) + `['"]`
+		assigns := `^[[:space:]]+` + field + `[[:space:]]*=[[:space:]]*fields\.`
+		var lines []string
+		for _, s := range sources(w, args) {
+			// The classes of the model, by file: a file can hold other models.
+			models, _, err := w.Search(ctx, s, declares, false, []string{"*.py"}, 4*maxMatches)
+			if err != nil {
+				return "", err
+			}
+			classes := map[string]bool{}
+			for _, m := range models {
+				classes[m.Path+"\n"+classAt(w, s, m.Path, m.Line)] = true
+			}
+			fields, more, err := w.Search(ctx, s, assigns, false, []string{"*.py"}, 4*maxMatches)
+			if err != nil {
+				return "", err
+			}
+			for _, m := range fields {
+				class := classAt(w, s, m.Path, m.Line)
+				if !classes[m.Path+"\n"+class] {
+					continue
+				}
+				lines = append(lines, fmt.Sprintf("  %s/%s:%d class %s: %s", s.Folder, m.Path, m.Line, class, short(m.Text)))
+			}
+			if more {
+				lines = append(lines, "  "+s.Folder+": more fields of that name than read, narrow with search")
+			}
+		}
+		return report(model+"."+field, map[string][]string{"Declared in": lines}, []string{"Declared in"}), nil
+	},
+}
+
+var dependsTool = tools.Tool{
+	Name: "odoo_depends",
+	Description: "Reads the manifest of an Odoo module: the modules it depends on, and the modules of the check's code " +
+		"folders that depend on it directly. Use it to know whether code may rely on another module, and which modules " +
+		"a change can break.",
+	Parameters: []tools.Parameter{{Name: "module", Type: "string", Description: "Technical name of the module, such as sale_stock.", Required: true}},
+	Run: func(ctx context.Context, w *tools.Workspace, args tools.Arguments) (string, error) {
+		module := args.String("module")
+		if !fieldName.MatchString(module) {
+			return "", fmt.Errorf("Invalid module name %q: give its technical name, such as sale_stock.", module)
+		}
+		groups := map[string][]string{}
+		for _, s := range sources(w, args) {
+			own, _, err := w.Search(ctx, s, ".", false, []string{module + "/__manifest__.py", "*/" + module + "/__manifest__.py"}, 1)
+			if err != nil {
+				return "", err
+			}
+			if len(own) > 0 {
+				line := fmt.Sprintf("  %s/%s: ", s.Folder, own[0].Path)
+				if depends, ok := manifestDepends(w, s, own[0].Path); !ok {
+					line += "its depends list couldn't be read"
+				} else if len(depends) == 0 {
+					line += "no dependency besides base"
+				} else {
+					line += strings.Join(depends, ", ")
+				}
+				groups["Depends on"] = append(groups["Depends on"], line)
+			}
+			// Manifests that name the module, then those that name it in depends.
+			named, more, err := w.Search(ctx, s, `['"]`+module+`['"]`, false, []string{"*__manifest__.py"}, 4*maxMatches)
+			if err != nil {
+				return "", err
+			}
+			seen := map[string]bool{}
+			for _, m := range named {
+				if seen[m.Path] {
+					continue
+				}
+				seen[m.Path] = true
+				if depends, _ := manifestDepends(w, s, m.Path); slices.Contains(depends, module) {
+					groups["Required by"] = append(groups["Required by"], fmt.Sprintf("  %s (%s/%s)", path.Base(path.Dir(m.Path)), s.Folder, m.Path))
+				}
+			}
+			if more {
+				groups["More"] = append(groups["More"], "  "+s.Folder+": more manifests name it than read")
+			}
+		}
+		return report(module, groups, []string{"Depends on", "Required by", "More"}), nil
+	},
+}
+
+// manifestDepends reads the depends list of a manifest, and whether there
+// was one to read.
+func manifestDepends(w *tools.Workspace, s tools.Source, file string) ([]string, bool) {
+	content, err := w.ReadHead(s, file)
+	if err != nil {
+		return nil, false
+	}
+	list := dependsList.FindSubmatch(content)
+	if list == nil {
+		// A module without the key depends on base alone.
+		return nil, true
+	}
+	var depends []string
+	for _, name := range quotedName.FindAllSubmatch(list[1], -1) {
+		depends = append(depends, string(name[1]))
+	}
+	return depends, true
+}
+
+var accessTool = tools.Tool{
+	Name: "odoo_access",
+	Description: "Lists the access rights of an Odoo model (its rows in ir.model.access.csv files: id, name, model, group, " +
+		"then read, write, create and unlink) and the security data that names it, such as record rules, in every code " +
+		"folder of the check. Use it to check that a new model has access rights, and who can write a model.",
+	Parameters: []tools.Parameter{{Name: "model", Type: "string", Description: "Technical name, such as sale.order.", Required: true}},
+	Run: func(ctx context.Context, w *tools.Workspace, args tools.Arguments) (string, error) {
+		model := args.String("model")
+		if !modelName.MatchString(model) {
+			return "", fmt.Errorf("Invalid model name %q: give its technical name, such as sale.order.", model)
+		}
+		// The XML ID Odoo gives the model: model_sale_order for sale.order.
+		pattern := `(^|[^A-Za-z0-9_])model_` + strings.ReplaceAll(model, ".", "_") + `($|[^A-Za-z0-9_])`
+		groups := map[string][]string{}
+		for _, s := range sources(w, args) {
+			for kind, paths := range map[string][]string{
+				"Access rights": {"*ir.model.access.csv"},
+				"Security data": {"*/security/*.xml", "security/*.xml"},
+			} {
+				matches, more, err := w.Search(ctx, s, pattern, false, paths, maxMatches)
+				if err != nil {
+					return "", err
+				}
+				for _, m := range matches {
+					groups[kind] = append(groups[kind], fmt.Sprintf("  %s/%s:%d: %s", s.Folder, m.Path, m.Line, short(m.Text)))
+				}
+				if more {
+					groups["More"] = append(groups["More"], "  "+s.Folder+": more than read, narrow with search")
+				}
+			}
+		}
+		if len(groups["Access rights"]) == 0 && len(groups["Security data"]) == 0 {
+			return "No access right or security data names " + model + ": a model without a row in ir.model.access.csv can only be read by the superuser.", nil
+		}
+		return report(model, groups, []string{"Access rights", "Security data", "More"}), nil
 	},
 }
 

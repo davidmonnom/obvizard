@@ -19,7 +19,10 @@ const (
 
 // Generic are the tools every check offers.
 func Generic() []Tool {
-	return []Tool{changedFilesTool, fileDiffTool, baseFileTool, searchTool, blameTool, historyTool}
+	return []Tool{
+		changedFilesTool, fileDiffTool, baseFileTool, searchTool, blameTool, historyTool,
+		definitionTool, referencesTool, relatedTestsTool,
+	}
 }
 
 var pathParameter = Parameter{Name: "path", Type: "string", Description: "File path relative to the repository.", Required: true}

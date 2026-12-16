@@ -210,6 +210,39 @@ export function Settings() {
                                 </span>
                             </span>
                         </label>
+                        <label className="switch-row">
+                            <Switch
+                                id="preselect-discussion"
+                                checked={!!config.preselectDiscussion}
+                                onChange={(on) => update({ preselectDiscussion: on })}
+                                tinted
+                                size="small"
+                            />
+                            <span>
+                                <strong>Also share the discussion</strong>
+                                <span className="field-hint">
+                                    The description of each pull request, the issues it closes and
+                                    its review comments. You can still turn it off for a single
+                                    check.
+                                </span>
+                            </span>
+                        </label>
+                        <label className="switch-row">
+                            <Switch
+                                id="preselect-ci"
+                                checked={!!config.preselectCI}
+                                onChange={(on) => update({ preselectCI: on })}
+                                tinted
+                                size="small"
+                            />
+                            <span>
+                                <strong>Also share the CI results</strong>
+                                <span className="field-hint">
+                                    What CI reported to GitHub for the head commit. You can still
+                                    turn it off for a single check.
+                                </span>
+                            </span>
+                        </label>
                     </section>
                     <Cache />
                     <p

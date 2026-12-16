@@ -23,8 +23,11 @@ type WorkspaceConfig struct {
 	Claude string `json:"claude"`
 	// Codex is the path to Codex, or "" to find it.
 	Codex string `json:"codex,omitempty"`
-	// UI preference only. The review service still requires approval per check.
-	PreselectContext bool `json:"preselectContext,omitempty"`
+	// UI preferences only: what the approval of a check starts with. The
+	// review service still requires approval per check.
+	PreselectContext    bool `json:"preselectContext,omitempty"`
+	PreselectDiscussion bool `json:"preselectDiscussion,omitempty"`
+	PreselectCI         bool `json:"preselectCI,omitempty"`
 }
 
 // CheckResult says whether a setting is ready, in words for the user.

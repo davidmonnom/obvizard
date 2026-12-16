@@ -36,8 +36,16 @@ type Request struct {
 	ApprovedPulls []PullScope
 	// IncludeContext adds the repository the addons suggest, once approved.
 	IncludeContext bool
-	Instructions   Instructions
-	Effort         Effort
+	// IncludeDiscussion shares each pull request's description, the issues
+	// it closes and its review comments, and IncludeCI the CI results of
+	// its head commit, once approved.
+	IncludeDiscussion bool
+	IncludeCI         bool
+	// Earlier are the findings of the check before this one, with what the
+	// person reviewing decided about them.
+	Earlier      []Earlier
+	Instructions Instructions
+	Effort       Effort
 	// Timeout bounds the assistant's work once the code is ready, so that
 	// cloning a large repository for the first time doesn't count. Zero
 	// leaves only ctx to bound it.
@@ -156,6 +164,10 @@ type run struct {
 	skipped map[string][]string
 	// guidance is what the addons say about reviewing these pull requests.
 	guidance string
+	// discussions and ci name the files written for the assistant besides
+	// the code, and earlier says the previous findings are there too.
+	discussions, ci []string
+	earlier         bool
 }
 
 // Run checks the pull requests and returns the verified report.
@@ -235,6 +247,7 @@ func (r *run) check(ctx context.Context, req Request, pulls []prepared) (Result,
 			return Result{}, err
 		}
 	}
+	r.addExtras(ctx, req, pulls)
 	analysis := ctx
 	if req.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -410,7 +423,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageAssistant, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
-		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + " Review this manifest:\n" + string(manifest),
+		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + r.extrasNote() + " Review this manifest:\n" + string(manifest),
 		Persist: r.keep, Tools: offered,
 	}, r.observer(StageAssistant))
 	if err != nil {

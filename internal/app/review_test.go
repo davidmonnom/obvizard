@@ -459,3 +459,41 @@ func TestSavedRunsOfEveryVersionAreRead(t *testing.T) {
 		t.Fatalf("a broken report was read: %+v", broken)
 	}
 }
+
+func TestTheNextCheckKnowsWhatWasFoundAndDecided(t *testing.T) {
+	wired := testServices(t)
+	s := wired.Reviews
+	draft := storage.Draft{Primary: approvedRequest("a", agent.KindCodex).Primary}
+	saved := func() storage.Review {
+		t.Helper()
+		review, err := s.store.Review(t.Context(), draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return review
+	}
+	if got := earlierFindings(saved()); got != nil {
+		t.Fatalf("a first check has earlier findings: %+v", got)
+	}
+	first := finish(t, s, "first", "Rounding: loses a cent!", "Leak")
+	// The id the page computes for the first finding (triage.ts).
+	id := "project\na.go\nrounding loses a cent"
+	if findingID(review.Finding{Repository: "project", Path: "a.go", Title: " Rounding: loses a cent! "}) != id {
+		t.Fatalf("finding id = %q", findingID(review.Finding{Repository: "project", Path: "a.go", Title: "Rounding: loses a cent!"}))
+	}
+	if ok, err := wired.Storage.SaveTriage(t.Context(), draft, first.Generation, map[string]string{id: TriageDismissed}); !ok || err != nil {
+		t.Fatalf("triage: %v, %v", ok, err)
+	}
+	got := earlierFindings(saved())
+	if len(got) != 2 || got[0] != (review.Earlier{Repository: "project", Path: "a.go", Title: "Rounding: loses a cent!", Choice: TriageDismissed}) || got[1].Choice != "" {
+		t.Fatalf("earlier findings = %+v", got)
+	}
+	// Choices made on the report before aren't about these findings.
+	finish(t, s, "second", "Leak")
+	if got := earlierFindings(saved()); len(got) != 1 || got[0].Title != "Leak" || got[0].Choice != "" {
+		t.Fatalf("earlier findings after a new report = %+v", got)
+	}
+	if other, err := s.store.Review(t.Context(), storage.Draft{Primary: "https://github.com/acme/app/pull/999"}); err != nil || other.Report != "" {
+		t.Fatalf("a draft that isn't queued = %+v, %v", other, err)
+	}
+}

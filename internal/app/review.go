@@ -40,6 +40,11 @@ type ReviewApproval struct {
 	Pulls []review.PullScope `json:"pulls"`
 	// IncludeContext adds the repository an addon suggested in the preview.
 	IncludeContext bool `json:"includeContext"`
+	// IncludeDiscussion shares what people wrote about each pull request on
+	// GitHub (description, issues it closes, review comments), and IncludeCI
+	// the CI results of its head commit.
+	IncludeDiscussion bool `json:"includeDiscussion"`
+	IncludeCI         bool `json:"includeCI"`
 }
 
 // ReviewRequest starts a check from the frontend.
@@ -278,7 +283,15 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	reviewer := review.Reviewer{GitHub: gh, Code: s.code.reader(gh, token), Agent: assistant, Addons: addons, Tools: s.tools}
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
+		IncludeDiscussion: request.Approval.IncludeDiscussion, IncludeCI: request.Approval.IncludeCI,
 		Instructions: instructions, Effort: effort, Timeout: reviewTimeout,
+	}
+	// What the check before found and what was decided about it stays on
+	// this computer until now: it goes with the code, to the same assistant.
+	if saved, err := s.store.Review(ctx, storage.Draft{Primary: request.Primary, Companion: request.Companion}); err != nil {
+		slog.Warn("could not read the previous check", "job", request.JobID, "error", err)
+	} else {
+		reviewRequest.Earlier = earlierFindings(saved)
 	}
 	// The app context outlives a stopped check, which must still be cleaned up.
 	conversation, err := s.conversations.create(s.ctx, request.Workspace.Agent)
