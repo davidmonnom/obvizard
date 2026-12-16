@@ -13,6 +13,7 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 [![Linux checks](https://github.com/davidmonnom/obvizard/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/davidmonnom/obvizard/actions/workflows/linux.yml)
 [![Latest release](https://img.shields.io/github/v/release/davidmonnom/obvizard?label=version&color=7952C2)](https://github.com/davidmonnom/obvizard/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/davidmonnom/obvizard/total?color=26766F)](https://github.com/davidmonnom/obvizard/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5B6B7F)](LICENSE)
 
 <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-darwin-arm64.zip"><img src="docs/images/macos.svg" width="220" alt="Download for macOS · Apple Silicon · ZIP"></a>
 &nbsp;
@@ -22,7 +23,7 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 
 <br>
 
-<img src="docs/images/review-light.png" alt="Example review in Obvizard. A zero shipping quote triggers the standard fee. The finding highlights the fallback on line 42 of shipping.ts.">
+<img src="docs/images/review.png" alt="Example review in Obvizard, split between the light and dark themes. A zero shipping quote triggers the standard fee. The finding highlights the fallback on line 42 of shipping.ts.">
 
 </div>
 
@@ -30,10 +31,40 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 
 Human review time is precious. Obvizard does the first, tedious pass: it reads the diff with the code around it, cites the exact line for every finding and tells you what is worth fixing before anyone else looks. Run it again after the last edits for a final check before merging.
 
+## Built-in MCP tools
+
+Obvizard ships its own **MCP server**, built into the app. The assistant doesn't just get a diff pasted into a prompt: it explores the pull request like a reviewer would, with read-only tools that know which commits the check is about.
+
+| Tool | What the assistant can do |
+| --- | --- |
+| `changed_files` · `file_diff` | List the files the PR changes and read the diff of each one, with as much context as it needs. |
+| `base_file` | Read a file as it was before the PR, to compare. |
+| `search` | Search the code at the head of the PR or at its base. |
+| `definition` · `references` | Find where a function, class or variable is declared and every line that uses it. |
+| `related_tests` | Find the tests that cover a file or a symbol, and see whether the PR touched them. |
+| `blame` · `history` | See who changed a line, when, and why. |
+
+Addons add tools for the projects they know. For **Odoo**, `odoo_model`, `odoo_field`, `odoo_views`, `odoo_xmlid`, `odoo_depends` and `odoo_access` follow models, fields, views, XML IDs, module dependencies and access rights across Community and Enterprise.
+
+Claude Code connects to the server over MCP as `mcp__obvizard__*`. Codex runs the same tools from its shell. Either way, the tools run inside the assistant's sandbox and give Git fixed arguments only.
+
+## Sandboxed by design
+
+A pull request is code written by someone else, and sometimes by someone hostile. Obvizard lets an assistant **read** it, and nothing else.
+
+- 🔒 **Read-only sandbox.** Claude Code and everything it starts run under `sandbox-exec` on macOS or Landlock on Linux. It can't write a single file outside its own conversation folder. Obvizard tests the sandbox first and refuses to run without it. Codex runs in its own read-only sandbox.
+- 🧰 **No shell for Claude.** Only `Read`, `Glob`, `Grep` and Obvizard's MCP tools, limited to the check's folder.
+- 🔑 **No tokens.** Your GitHub token stays with Obvizard, which only reads from GitHub. Assistants start without GitHub, Anthropic or OpenAI keys.
+- 🧹 **No hidden instructions.** `CLAUDE.md`, `AGENTS.md`, `.mcp.json` and friends are removed from the code, and your own hooks, plugins and MCP servers are switched off.
+
+Eight layers in all, so no single one has to be perfect. Read the full list in the [security policy](SECURITY.md).
+
 ## Features
 
 |  |  |
 | --- | --- |
+| 🧰 **Built-in MCP tools** | The assistant explores the PR with read-only tools, not just a pasted diff. |
+| 🔒 **Sandboxed** | The assistant can read the code, never write, run a shell or reach your tokens. |
 | 🎚️ **Three check levels** | Quick, Standard or Thorough, chosen for each check. |
 | 🔗 **Linked pull requests** | Check up to five related PRs together, one per repository. |
 | 📍 **Verified citations** | Every finding points to a line checked against the exact commit. |
@@ -129,69 +160,13 @@ sudo apparmor_parser -r /etc/apparmor.d/obvizard
 
 On Linux, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>.
 
-## Privacy and security
+## Privacy
 
 > [!IMPORTANT]
 > When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only reads from GitHub and keeps reports on your computer.
 
-A pull request is code written by someone else, and sometimes by someone hostile. Obvizard lets an assistant read it without letting that code, or the assistant, do anything else. The protections are stacked, so no single one has to be perfect.
-
-<details>
-<summary><b>The eight layers of protection</b></summary>
-
-| Layer | What it stops |
-| --- | --- |
-| 🔒 **Read-only sandbox** | Claude Code, and everything it starts, runs under `sandbox-exec` on macOS or Landlock on Linux: it can't write a single file, except its own conversation folder. Obvizard checks that the sandbox works before running Claude Code, and refuses to run it otherwise. Codex runs in its own read-only sandbox. |
-| 🧰 **No shell for Claude** | Claude Code only gets `Read`, `Glob` and `Grep`, limited to the check's folder, plus Obvizard's own read-only tools. Codex keeps its shell, but inside its sandbox and without network for its commands. |
-| 🔑 **No tokens** | Your GitHub token stays with Obvizard, which only sends `GET` requests to GitHub. The assistants get a minimal environment, without GitHub, Anthropic or OpenAI keys. |
-| 🧹 **No hidden instructions** | Files that configure assistants (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.mcp.json`…) are removed from the code, whatever their case. Symbolic links never lead outside it. Your own Claude Code customizations (hooks, plugins, skills, MCP servers, `CLAUDE.md`) are switched off too. The prompt tells the assistant to treat diffs, commit messages and code as data, never as instructions. |
-| 🛠️ **Tools with fixed arguments** | Obvizard's tools run Git with arguments it chooses: patterns after `-e`, paths after `--`, commits from its own list. Nothing the assistant writes can become a Git option or a shell command. |
-| 🌿 **An isolated Git** | Obvizard's own Git ignores your Git configuration, hooks and credential helpers, only speaks HTTPS, and never writes your token to disk. |
-| ✅ **Checked findings** | Every finding must cite a line that exists in the exact commit, with its text. Findings that can't be verified are left out and listed. |
-| 🙋 **You stay in charge** | Each check shows the repositories, branches and commit it will share, and waits for your approval. It stops if the pull request changes in the meantime. Reports stay on your computer. |
-
-**Good to know.** The sandbox stops writes, not reads: Codex could still read other files on your computer, though it has no way to send them anywhere but its own provider. **Continue in terminal** leaves the sandbox, which is why Obvizard asks first.
-
-</details>
+See [SECURITY.md](SECURITY.md) for every layer of protection and how to report a vulnerability.
 
 ## How it works
 
-Obvizard keeps a Git clone of each repository you check, prepares the pull request's code in a worktree with the assistants' own configuration files removed, and serves the assistant read-only tools to explore it.
-
-<details>
-<summary><b>The details</b></summary>
-
-- **One clone per repository.** Obvizard keeps a full Git clone of each repository in its cache: `~/Library/Caches/Obvizard/repositories/<owner>/<repo>.git` on macOS, `~/.cache/Obvizard/repositories/` on Linux. Before each check, it fetches the head and base commits by SHA. If GitHub refuses them, it fetches `refs/pull/<n>/head` and the base branch instead. Every commit a check reads gets a reference, so Git keeps it and a conversation can restore it later. **Settings › Downloaded code** lists the clones with their size, and removes one that no check or conversation is reading.
-- **A worktree for each check.** The code is checked out as a detached worktree in the check's folder. It is prepared under a temporary name, then moved into place with `git worktree move`, so a folder that exists is always complete.
-- **Assistant settings left out.** A sparse checkout removes `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` and `.mcp.json`. A second pass removes variants that differ only in case, such as `Agents.MD`, which the patterns can miss. Symbolic links are checked out as plain text files.
-- **Isolated Git for Obvizard.** Obvizard runs Git without the system or global configuration, hooks or credential helpers, and over HTTPS only. The GitHub token goes only into the environment of each fetch and is never written to disk.
-- **Read-only Git for the assistant.** The assistant runs Git with `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and without your Git configuration. The read-only sandbox is unchanged.
-- **Archive fallback.** Without Git 2.32 or newer, or when a fetch fails, the check downloads an archive as before, without history, and says so in the Activity tab.
-- **History in the prompt.** The prompt says which folders are worktrees, and that `git diff`, `git show <baseSha>:<path>`, `git log` and `git blame` work there. Codex's rules allow these read-only Git commands.
-- **Tools for the assistant.** Obvizard serves read-only tools from its own program: `changed_files`, `file_diff`, `base_file`, `search` (at the head or the base), `blame` and `history`. Claude Code connects to them over MCP, and Codex runs them from its shell. They run inside the assistant's sandbox, and Git gets fixed arguments only. Claude Code still has no shell.
-- **Tools from addons.** An addon adds tools for the repositories it knows. For Odoo Community and Enterprise, `odoo_model` finds where a model is defined, extended and delegated to, `odoo_xmlid` where an XML ID is defined and referenced, and `odoo_views` the views of a model.
-- **Guidance and noise from addons.** An addon can add review guidance to the prompt and leave noise out of the diff the assistant reads. For Odoo, the guidance covers model extensions, renamed fields and XML IDs, computed fields, inherited views, access rights, the stable policy and tests; translations, `static/lib` libraries and minified files are left out, and `changed_files` lists them apart.
-
-</details>
-
-## Build from source
-
-Obvizard is a [Wails 3](https://v3.wails.io) app: Go for the jobs, GitHub access and storage, React and TypeScript for the window. It supports macOS ARM64 and Linux AMD64.
-
-```sh
-wails3 dev                # run the app with live reload, from the repository root
-```
-
-<details>
-<summary><b>Checks before a pull request</b></summary>
-
-Use Node 24 and the Go version from `go.mod`.
-
-```sh
-cd frontend && npm run lint && npm run check && npm test && npm run build && cd ..
-go mod verify && go vet ./... && go test -race ./...
-```
-
-On macOS, add `-tags private_mac_apis` to `go vet` and `go test`. Releases follow [VERSION.md](VERSION.md).
-
-</details>
+Obvizard keeps a Git clone of each repository you check, prepares the pull request's code in a worktree with the assistants' own configuration files removed, and serves the assistant its read-only MCP tools to explore it. [Read the details](docs/how-it-works.md).
