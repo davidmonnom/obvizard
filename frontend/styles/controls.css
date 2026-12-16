@@ -105,12 +105,14 @@
   color: var(--link);
   font: inherit;
   font-weight: 500;
-  text-decoration: underline;
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
+/* Underlined only under the pointer, so several links in a card don't all call out at once. */
 .link-button:hover {
   color: var(--link-hover);
+  text-decoration: underline;
 }
 
 .icon-button {

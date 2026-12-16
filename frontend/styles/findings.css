@@ -283,8 +283,9 @@
   color: var(--status-look);
 }
 
+/* Like the sidebar: only what needs doing keeps a colour. */
 .finding-severity[data-tone="ok"] {
-  color: var(--status-clear);
+  color: var(--text-muted);
 }
 
 /* Dealt with: the card steps back, the word says why. */
@@ -324,6 +325,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+
+/* "Not an issue" is the quiet choice next to "Mark as handled": plain text, a fill on hover. */
+.finding-triage-actions .text-button {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.finding-triage-actions .text-button:hover {
+  color: var(--ink);
 }
 
 .finding-tools {

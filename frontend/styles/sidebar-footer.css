@@ -82,6 +82,8 @@
 }
 
 /* Room for the gauge's edge and side. */
+/* Room for the gauge's edge and side. It takes the accent, the warning colour near the limit
+   and red at it. */
 .usage .mana-bar {
   margin-bottom: 3px;
 }

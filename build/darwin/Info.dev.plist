@@ -10,11 +10,11 @@
         <key>CFBundleIdentifier</key>
             <string>dev.obvizard.desktop</string>
         <key>CFBundleVersion</key>
-            <string>1.3.1</string>
+            <string>1.3.2</string>
         <key>CFBundleGetInfoString</key>
             <string>Catch the obvious before you review</string>
         <key>CFBundleShortVersionString</key>
-            <string>1.3.1</string>
+            <string>1.3.2</string>
         <key>CFBundleIconFile</key>
             <string>icons</string>
         <key>CFBundleIconName</key>

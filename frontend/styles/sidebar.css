@@ -358,10 +358,11 @@
   text-overflow: ellipsis;
 }
 
+/* Lighter than the text: worth knowing, not worth looking at first. */
 .queue-partial {
   flex: none;
   display: inline-flex;
-  color: var(--text-muted);
+  color: var(--placeholder);
 }
 
 .queue-status {
@@ -390,8 +391,10 @@
   color: var(--status-look);
 }
 
+/* Only what needs doing keeps a colour: nothing blocking or all handled stays quiet. */
 .queue-status[data-tone="ok"] {
-  color: var(--status-clear);
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .queue-step {

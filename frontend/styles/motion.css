@@ -10,8 +10,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* A reached limit stays still, even when other gauges shimmer. */
-  :where(.mana-bar:not([data-status="rejected"])) .mana-shine {
+  /* Only a check that is running shimmers: the usage gauge is information, not activity. */
+  .queue-row .mana-shine {
     display: block;
     position: absolute;
     inset: 0;

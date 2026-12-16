@@ -265,6 +265,8 @@
   gap: 8px 16px;
 }
 
+/* Pale until the pointer or the keyboard is in the findings, where the keys apply. Shown at once,
+   not faded: WebKit draws text heavier while an opacity transition runs. */
 .shortcut-legend {
   display: flex;
   align-items: center;
@@ -272,6 +274,11 @@
   font-size: 11px;
   line-height: 16px;
   color: var(--text-muted);
+  opacity: .45;
+}
+
+.report-section:is(:hover, :focus-within) .shortcut-legend {
+  opacity: 1;
 }
 
 .shortcut-legend .kbd {
