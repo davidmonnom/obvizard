@@ -3,26 +3,7 @@ import type { Draft } from "./drafts";
 import { draftUrls, prLabel, prNumber, repositoryOf, sourceFor } from "./pulls";
 import { isActive, stages } from "./reviews";
 import type { ReviewRun } from "./reviews";
-import { currentStage, outcome } from "./status";
-
-/** Shows every check, or only finished ones with a given outcome. */
-export type StatusFilter = "all" | "fix" | "look" | "clear";
-
-export const statusFilters: readonly (readonly [StatusFilter, string, string])[] = [
-    ["all", "All", "Every check"],
-    ["fix", "Fix", "Checks with something to fix"],
-    ["look", "Look at", "Checks with something to look at"],
-    ["clear", "Clear", "Nothing blocking, or everything handled"],
-];
-
-/** The filter a finished check falls under. Unfinished checks only show under "All". */
-export function filterOf(run?: ReviewRun): StatusFilter | undefined {
-    if (run?.status !== "done") {
-        return undefined;
-    }
-    const { tone } = outcome(run);
-    return tone === "high" ? "fix" : tone === "med" ? "look" : "clear";
-}
+import { currentStage } from "./status";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -77,39 +58,14 @@ export function matchesSearch(search: string, draft: Draft, run?: ReviewRun): bo
     return query.split(/\s+/).every((word) => haystack.includes(word));
 }
 
-/** How many checks matching the search fall under each filter. */
-export function filterCounts(
-    drafts: Draft[],
-    search: string,
-    runs: ReadonlyMap<string, ReviewRun>
-): Record<StatusFilter, number> {
-    const counts = { all: 0, fix: 0, look: 0, clear: 0 };
-    for (const draft of drafts) {
-        const run = runs.get(draftKey(draft));
-        if (!matchesSearch(search, draft, run)) {
-            continue;
-        }
-        counts.all++;
-        const filter = filterOf(run);
-        if (filter) {
-            counts[filter]++;
-        }
-    }
-    return counts;
-}
-
 export function groupDrafts(
     drafts: Draft[],
     search: string,
     runs: ReadonlyMap<string, ReviewRun>,
-    filter: StatusFilter = "all",
     now = Date.now()
 ) {
     const runOf = (draft: Draft) => runs.get(draftKey(draft));
-    const newest = drafts
-        .filter((draft) => matchesSearch(search, draft, runOf(draft)))
-        .filter((draft) => filter === "all" || filterOf(runOf(draft)) === filter)
-        .reverse();
+    const newest = drafts.filter((draft) => matchesSearch(search, draft, runOf(draft))).reverse();
     // Latest result first; a check run again moves back to the top.
     const finished = newest
         .filter((draft) => runOf(draft)?.status === "done")

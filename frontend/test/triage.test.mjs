@@ -22,7 +22,7 @@ const { carryTriage, changesSince, findingId, openFindings, pastFindings, sameFi
 const { ReviewQueue } = await vite.ssrLoadModule("/src/lib/reviews.ts");
 const { draftKey } = await vite.ssrLoadModule("/src/lib/drafts.ts");
 const { outcome } = await vite.ssrLoadModule("/src/lib/status.ts");
-const { endedGroup, filterCounts, groupDrafts } = await vite.ssrLoadModule("/src/lib/groups.ts");
+const { endedGroup, groupDrafts } = await vite.ssrLoadModule("/src/lib/groups.ts");
 const { StorageService } = await vite.ssrLoadModule("/test/wails.mjs");
 
 function finding(title, path = "a.py", severity = "high") {
@@ -179,7 +179,7 @@ test("a choice that can't be saved is undone with a warning", async () => {
     assert.equal(warnings.length, 1);
 });
 
-test("finished checks are grouped by day, newest result first, and can be filtered", () => {
+test("finished checks are grouped by day, newest result first", () => {
     const now = new Date(2026, 11, 14, 18).getTime();
     const hour = 60 * 60 * 1000;
     assert.equal(endedGroup(now - hour, now), "Today");
@@ -200,17 +200,12 @@ test("finished checks are grouped by day, newest result first, and can be filter
         [draftKey(drafts[1]), done([], now - 2 * hour)],
         [draftKey(drafts[2]), done([finding("Look", "b.py", "medium")], now - 30 * hour)],
     ]);
-    const groups = groupDrafts(drafts, "", runs, "all", now);
+    const groups = groupDrafts(drafts, "", runs, now);
     assert.deepEqual(
         groups.map((group) => [group.label, group.items.map((item) => item.primary.at(-1))]),
         [
             ["Today", ["1", "2"]],
             ["Yesterday", ["3"]],
         ]
-    );
-    assert.deepEqual(filterCounts(drafts, "", runs), { all: 3, fix: 1, look: 1, clear: 1 });
-    assert.deepEqual(
-        groupDrafts(drafts, "", runs, "look", now).flatMap((group) => group.items),
-        [drafts[2]]
     );
 });

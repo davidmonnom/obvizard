@@ -3,13 +3,7 @@ import { StorageService } from "../bindings/obvizard/internal/app";
 import type { SavedReview } from "../bindings/obvizard/internal/app";
 import { draftKey, restoreDrafts, type Draft } from "./lib/drafts";
 import { ReviewQueue } from "./lib/reviews";
-import {
-    filterCounts,
-    filterOf,
-    groupDrafts,
-    matchesSearch,
-    type StatusFilter,
-} from "./lib/groups";
+import { groupDrafts, matchesSearch } from "./lib/groups";
 
 export type Tab = "activity" | "chat" | "details" | "findings";
 
@@ -21,15 +15,13 @@ export function useChecksState(
 ) {
     const [drafts, setDrafts] = useState(() => restoreDrafts(saved));
     const [search, setSearch] = useState("");
-    const [filter, setFilter] = useState<StatusFilter>("all");
     const [selection, setSelection] = useState("");
     const [chosenTab, setTab] = useState<Tab>();
     const [saving, setSaving] = useState(false);
     const [queue] = useState(() => new ReviewQueue(saved, warn, journalEntries));
     // The queue publishes a new map of runs with every change.
     const runs = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
-    const groups = groupDrafts(drafts, search, runs, filter);
-    const counts = filterCounts(drafts, search, runs);
+    const groups = groupDrafts(drafts, search, runs);
     const visible = groups.flatMap((group) => group.items);
     const draft =
         (visible.length ? visible : drafts).find((item) => draftKey(item) === selection) ??
@@ -56,9 +48,6 @@ export function useChecksState(
         const run = queue.runs.get(key);
         if (!matchesSearch(search, item, run)) {
             setSearch("");
-        }
-        if (filter !== "all" && filterOf(run) !== filter) {
-            setFilter("all");
         }
         select(key);
         requestAnimationFrame(() =>
@@ -142,9 +131,6 @@ export function useChecksState(
         setTab,
         search,
         setSearch,
-        filter,
-        setFilter,
-        counts,
         groups,
         visible,
         save,

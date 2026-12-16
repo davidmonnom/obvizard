@@ -39,7 +39,7 @@
 }
 
 /* Figures that update or line up use equal-width digits, so nothing shifts as they change. */
-:where(.pill, .queue-status, .queue-group-title, .queue-filter-count, .section-count, .provenance,
+:where(.pill, .queue-status, .queue-group-title, .section-count, .provenance,
   .stepper-note, .timeline-time, .usage-head, .verdict-counts, .report-footer) {
   font-variant-numeric: tabular-nums;
 }

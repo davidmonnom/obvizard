@@ -18,7 +18,7 @@ import { Kbd, ManaBar, RelativeTime } from "../ui/common";
 import { Brand } from "../ui/decoration";
 import { Icon } from "../ui/icon";
 import { Switch } from "../ui/switch";
-import { runningStep, statusFilters } from "../lib/groups";
+import { runningStep } from "../lib/groups";
 import { clampWidth, sidebarWidths } from "../settings/use_preferences";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { UpdateButton } from "./update_button";
@@ -26,45 +26,6 @@ import { UsagePanel, UsageView } from "./usage";
 import { ariaShortcut, shortcut } from "../lib/platform";
 
 const partialTitle = "Partial check: some parts couldn't be checked";
-
-/** Below this many finished checks, a filter only adds noise. */
-const filterThreshold = 5;
-
-/** Narrows the list to checks with something to fix, to look at, or nothing left. */
-function QueueFilters() {
-    const checks = useContext(ChecksContext);
-    if (!checks) {
-        return null;
-    }
-    const { counts, filter, setFilter } = checks;
-    const finished = counts.fix + counts.look + counts.clear;
-    const kinds = [counts.fix, counts.look, counts.clear].filter(Boolean).length;
-    if (filter === "all" && (finished < filterThreshold || kinds < 2)) {
-        return null;
-    }
-    return (
-        <div className="queue-filters" role="group" aria-label="Show checks">
-            {/* No "All" pill: pressing the chosen filter again shows every check. */}
-            {statusFilters.map(([value, label, description]) =>
-                value !== "all" && (counts[value] > 0 || value === filter) ? (
-                    <button
-                        key={value}
-                        type="button"
-                        className="queue-filter"
-                        data-filter={value}
-                        aria-pressed={filter === value}
-                        title={filter === value ? "Show all checks" : description}
-                        onClick={() => setFilter(filter === value ? "all" : value)}
-                    >
-                        {label}
-                        <span className="queue-filter-count">{counts[value]}</span>
-                        {filter === value && <Icon name="close" size={12} />}
-                    </button>
-                ) : null
-            )}
-        </div>
-    );
-}
 
 /** Every card is 64px: the title on one line, then where it comes from and its status. */
 function QueueRow({ draft }: { draft: Draft }) {
@@ -233,7 +194,6 @@ function Queue() {
                     <Icon name="plus" size={16} />
                 </button>
             </div>
-            <QueueFilters />
             <nav className="queue" aria-label="Your checks" aria-busy={!checks || undefined}>
                 {checks && !checks.drafts.length && (
                     <div id="queue-empty" className="queue-empty">
@@ -242,17 +202,7 @@ function Queue() {
                 )}
                 {checks && checks.drafts.length > 0 && !checks.visible.length && (
                     <div id="queue-no-match" className="queue-empty">
-                        {search.trim()
-                            ? `No pull request matches “${search.trim()}”.`
-                            : "No check matches this filter."}
-                        {checks.filter !== "all" && (
-                            <button
-                                className="link-button queue-empty-action"
-                                onClick={() => checks.setFilter("all")}
-                            >
-                                Show all checks
-                            </button>
-                        )}
+                        {`No pull request matches “${search.trim()}”.`}
                     </div>
                 )}
                 <div id="pr-list" className="queue-list" onKeyDown={onKeydown}>
