@@ -21,7 +21,6 @@ import { Composer } from "./dialogs/composer";
 import { Confirmation } from "./dialogs/dialog";
 import { assistantName, assistantShortName } from "./lib/assistant";
 import type { Draft } from "./lib/drafts";
-import { draftUrls, openGitHub, prNumber, repositoryOf } from "./lib/pulls";
 import { Preference } from "./lib/storage";
 import { AppProviders } from "./providers";
 import { Actions } from "./review/actions";
@@ -32,51 +31,25 @@ import { Sidebar, SidebarHandle } from "./sidebar/sidebar";
 import { Alert } from "./ui/common";
 import { Skeleton, Sparkles } from "./ui/decoration";
 import { Toasts } from "./ui/feedback";
-import { Icon } from "./ui/icon";
 import { Welcome } from "./welcome";
 
 function Toolbar({ settings, draft }: { settings?: boolean; draft?: Draft }) {
     // The toolbar also shows while the app loads, before there is any app state.
     const run = useContext(ChecksContext)?.run;
-    // With several pull requests, each is a chip that opens it: no separate GitHub link.
-    const single = draft && !settings && draftUrls(draft).length === 1;
     return (
         <header className="toolbar">
             <div className="toolbar-inner">
                 <nav id="toolbar-crumbs" className="toolbar-crumbs" aria-label="Breadcrumb">
                     {settings ? (
                         "Settings"
-                    ) : !draft ? null : single ? (
-                        <>
-                            <span className="toolbar-repo">{repositoryOf(draft.primary)}</span>
-                            <Icon name="chevron" className="toolbar-separator" />
-                            <span className="toolbar-current">{`PR #${prNumber(draft.primary)}`}</span>
-                        </>
-                    ) : (
+                    ) : !draft ? null : (
+                        // One or several pull requests, written the same way: each opens on GitHub.
                         <LinkedPulls draft={draft} run={run} />
                     )}
                 </nav>
                 <div id="toolbar-actions" className="toolbar-actions">
-                    {!settings && draft && (
-                        <>
-                            {single && (
-                                <>
-                                    <button
-                                        className="toolbar-link"
-                                        title="Open on GitHub"
-                                        aria-label="Open on GitHub"
-                                        onClick={() => openGitHub(draft.primary)}
-                                    >
-                                        <span>Open on GitHub</span>
-                                        <Icon name="external" />
-                                    </button>
-                                    <span className="toolbar-divider" aria-hidden="true" />
-                                </>
-                            )}
-                            {/* The check's actions live here, so a long title never pushes the page down. */}
-                            <Actions draft={draft} />
-                        </>
-                    )}
+                    {/* The check's actions live here, so a long title never pushes the page down. */}
+                    {!settings && draft && <Actions draft={draft} />}
                 </div>
             </div>
         </header>

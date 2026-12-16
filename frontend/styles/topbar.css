@@ -23,7 +23,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-muted);
+  /* "Settings", or the pull requests: their repositories are muted, their numbers in ink. */
+  font-weight: 500;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -33,19 +35,9 @@
   text-overflow: ellipsis;
 }
 
-.toolbar-current,
-.toolbar-crumbs:not(:has(.toolbar-current)) {
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.toolbar-separator {
-  flex: none;
-  color: var(--text-muted);
-}
-
-/* Several pull requests: a chip for each, or the main one and "+N". The nav takes the free width,
-   so the chips can measure whether two of them fit. */
+/* Several pull requests: written like the single breadcrumb ("odoo #292364 + enterprise #133978"),
+   one link for each, or the main one and "+N". The nav takes the free width, so the links can
+   measure whether two of them fit. */
 .toolbar-crumbs:has(.linked-pulls) {
   flex: 1;
   overflow: visible;
@@ -57,36 +49,34 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .linked-plus {
   flex: none;
   color: var(--text-muted);
-  font-size: 13px;
 }
 
+/* A pull request: plain text in the toolbar's size, the repository muted and the number in ink,
+   with the external-link arrow. No box, so it starts where the single breadcrumb starts. */
 .pr-chip {
   flex: 0 1 auto;
   min-width: 0;
-  height: 28px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
-  font: 400 13px/1 var(--font-sans);
+  font: inherit;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--fast), border-color var(--fast);
 }
 
-.pr-chip:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-soft);
+.pr-chip:hover .pr-chip-number {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .pr-chip svg {
@@ -94,14 +84,15 @@
   color: var(--text-muted);
 }
 
-/* Only the repository name gives way: the chip never gets narrower than its number and arrow
+/* Only the repository name gives way: the link never gets narrower than its number and arrow
    (--digits is the length of "#123456", digits are tabular). */
 .linked-pulls>.pr-chip {
-  min-width: calc(var(--digits, 7) * 1.1ch + 54px);
+  min-width: calc(var(--digits, 7) * 1.1ch + 24px);
 }
 
 .pr-chip-repo {
   min-width: 0;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-muted);
@@ -109,18 +100,20 @@
 
 .pr-chip-number {
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+/* "+N": a small text button in the accent that opens the list. */
 .pr-chip-more {
   flex: none;
-  gap: 4px;
-  padding: 0 10px;
-  border-color: var(--chip-more-line);
-  background: var(--chip-more-bg);
-  color: var(--chip-more-ink);
-  font-weight: 600;
+  height: 28px;
+  gap: 2px;
+  padding: 0 6px;
+  margin-left: -2px;
+  border-radius: var(--radius-control);
+  color: var(--primary-ink);
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -129,8 +122,7 @@
 }
 
 .pr-chip-more:hover {
-  border-color: var(--chip-more-ink);
-  background: var(--chip-more-bg);
+  background: var(--surface-soft);
 }
 
 /* The list hangs from the chips, not from "+N": it lines up with the first chip. */
@@ -145,7 +137,7 @@
   left: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   visibility: hidden;
   pointer-events: none;
 }
@@ -267,32 +259,6 @@
   --wails-draggable: no-drag;
 }
 
-.toolbar-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  margin-right: -4px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--ink);
-  font: 400 14px/1 var(--font-sans);
-}
-
-.toolbar-link:hover {
-  background: var(--surface-soft);
-}
-
-.toolbar-divider {
-  flex: none;
-  width: 1px;
-  height: 20px;
-  margin: 0 4px;
-  background: var(--border);
-}
-
 .toolbar-actions .check-button {
   height: var(--control-small);
 }
@@ -313,16 +279,13 @@
 
 /* Preserve the PR number and the menu even with a wide sidebar. */
 @container (max-width: 670px) {
-  .toolbar-link,
   .toolbar-copy.button {
     width: var(--control-small);
     padding: 0;
     justify-content: center;
   }
 
-  .toolbar-link span,
-  .toolbar-copy span,
-  .toolbar-divider {
+  .toolbar-copy span {
     display: none;
   }
 }

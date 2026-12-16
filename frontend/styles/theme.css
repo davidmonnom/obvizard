@@ -50,7 +50,6 @@
   --focus: var(--primary-ink);
   --chip-more-bg: var(--tint-bg);
   --chip-more-ink: var(--tint-ink);
-  --chip-more-line: color-mix(in srgb, var(--primary) 30%, var(--surface));
   --radio-bg: var(--tint-bg);
   --accent-line: var(--hat);
   --diff-focus: color-mix(in srgb, var(--hat) 28%, transparent);

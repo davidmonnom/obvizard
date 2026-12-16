@@ -183,8 +183,8 @@ function LinkedMenu({
 }
 
 /**
- * The pull requests of a check with several, in the toolbar: a chip for each when two fit,
- * otherwise the main one and a "+N" chip that lists them all. Whether two fit is measured.
+ * The pull requests of a check, in the toolbar: one link, or a link for each when two fit,
+ * otherwise the main one and a "+N" button that lists them all. Whether two fit is measured.
  */
 export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | undefined }) {
     const urls = draftUrls(draft);
@@ -212,7 +212,9 @@ export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | und
     const both = urls.length === 2 && fits;
     return (
         <div className="linked-pulls" ref={box}>
-            {both ? (
+            {urls.length === 1 ? (
+                <PullChip url={urls[0]!} name={name(urls[0]!)} />
+            ) : both ? (
                 <>
                     <PullChip url={urls[0]!} name={name(urls[0]!)} />
                     <span className="linked-plus" aria-hidden="true">
