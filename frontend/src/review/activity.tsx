@@ -296,20 +296,25 @@ export function Activity({ run, repositories }: Props) {
             <section className="activity">
                 <div className="activity-head">
                     <h2 className="section-title">
-                        {ongoing ? "What happened so far" : "What happened"}
+                        {open
+                            ? "Technical log"
+                            : ongoing
+                              ? "What happened so far"
+                              : "What happened"}
                     </h2>
+                    {/* One list at a time: the summary of the steps, or every line of the log. */}
                     {run.entries.length > 0 && (
                         <button
                             className="link-button"
-                            aria-expanded={open}
+                            aria-pressed={open}
                             aria-controls="technical-log"
                             onClick={() => setOpen(!open)}
                         >
-                            {open ? "Hide the technical log" : "Show the technical log"}
+                            {open ? "Show the summary" : "Show the technical log"}
                         </button>
                     )}
                 </div>
-                <Timeline run={run} repositories={repositories} />
+                {!open && <Timeline run={run} repositories={repositories} />}
                 <div className="technical-log" id="technical-log" hidden={!open}>
                     {open &&
                         (run.report && run.report.language !== "en" ? (
