@@ -1,5 +1,6 @@
 import {
     type CSSProperties,
+    Fragment,
     type KeyboardEvent,
     useEffect,
     useId,
@@ -183,24 +184,39 @@ function LinkedMenu({
 }
 
 /**
- * The pull requests of a check, in the toolbar: one link, or a link for each when two fit,
- * otherwise the main one and a "+N" button that lists them all. Whether two fit is measured.
+ * The pull requests of a check, in the toolbar: a link for each one that fits, then a "+N" button
+ * that lists them all when some don't. How many fit is measured on the links at full size.
  */
 export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | undefined }) {
     const urls = draftUrls(draft);
     const name = shortNames(urls);
     const box = useRef<HTMLDivElement>(null);
     const probe = useRef<HTMLDivElement>(null);
-    const [fits, setFits] = useState(true);
+    const [fitting, setFitting] = useState(urls.length);
 
     useLayoutEffect(() => {
-        if (urls.length !== 2) {
+        if (urls.length < 2) {
             return;
         }
         const measure = () => {
-            if (box.current && probe.current) {
-                setFits(probe.current.scrollWidth <= box.current.clientWidth);
+            if (!box.current || !probe.current) {
+                return;
             }
+            const available = box.current.clientWidth;
+            const links = probe.current.querySelectorAll<HTMLElement>("a.pr-chip");
+            const more = probe.current.querySelector<HTMLElement>(".pr-chip-more");
+            const gap = parseFloat(getComputedStyle(probe.current).columnGap) || 0;
+            // The main pull request always shows; each next one only if "+N" still fits after it.
+            let count = 1;
+            for (let shown = links.length; shown > 1; shown--) {
+                const last = links[shown - 1]!;
+                const rest = shown < links.length && more ? gap + more.offsetWidth : 0;
+                if (last.offsetLeft + last.offsetWidth + rest <= available) {
+                    count = shown;
+                    break;
+                }
+            }
+            setFitting(count);
         };
         measure();
         const observer = new ResizeObserver(measure);
@@ -209,31 +225,34 @@ export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | und
         return () => observer.disconnect();
     }, [urls.length, draft.primary, draft.companion]);
 
-    const both = urls.length === 2 && fits;
+    const shown = urls.slice(0, Math.max(1, Math.min(fitting, urls.length)));
+    const hidden = urls.length - shown.length;
     return (
         <div className="linked-pulls" ref={box}>
-            {urls.length === 1 ? (
-                <PullChip url={urls[0]!} name={name(urls[0]!)} />
-            ) : both ? (
-                <>
-                    <PullChip url={urls[0]!} name={name(urls[0]!)} />
-                    <span className="linked-plus" aria-hidden="true">
-                        +
-                    </span>
-                    <PullChip url={urls[1]!} name={name(urls[1]!)} />
-                </>
-            ) : (
-                <>
-                    <PullChip url={urls[0]!} name={name(urls[0]!)} />
-                    <LinkedMenu draft={draft} run={run} hidden={urls.length - 1} />
-                </>
-            )}
-            {/* The two chips at full size, out of sight: they decide whether both fit. */}
-            {urls.length === 2 && (
+            {shown.map((url, index) => (
+                <Fragment key={url}>
+                    {index > 0 && (
+                        <span className="linked-plus" aria-hidden="true">
+                            +
+                        </span>
+                    )}
+                    <PullChip url={url} name={name(url)} />
+                </Fragment>
+            ))}
+            {hidden > 0 && <LinkedMenu draft={draft} run={run} hidden={hidden} />}
+            {/* Every link at full size and a "+N", out of sight: they decide how many fit. */}
+            {urls.length > 1 && (
                 <div className="linked-probe" ref={probe} aria-hidden="true" inert>
-                    <PullChip url={urls[0]!} name={name(urls[0]!)} measure />
-                    <span className="linked-plus">+</span>
-                    <PullChip url={urls[1]!} name={name(urls[1]!)} measure />
+                    {urls.map((url, index) => (
+                        <Fragment key={url}>
+                            {index > 0 && <span className="linked-plus">+</span>}
+                            <PullChip url={url} name={name(url)} measure />
+                        </Fragment>
+                    ))}
+                    <span className="pr-chip pr-chip-more">
+                        +{urls.length - 1}
+                        <Icon name="chevronDown" size={12} />
+                    </span>
                 </div>
             )}
         </div>

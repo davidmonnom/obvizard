@@ -36,8 +36,8 @@
 }
 
 /* Several pull requests: written like the single breadcrumb ("odoo #292364 + enterprise #133978"),
-   one link for each, or the main one and "+N". The nav takes the free width, so the links can
-   measure whether two of them fit. */
+   one link for each that fits, then "+N" for the rest. The nav takes the free width, so the links
+   can measure how many of them fit. */
 .toolbar-crumbs:has(.linked-pulls) {
   flex: 1;
   overflow: visible;
