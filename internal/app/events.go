@@ -11,7 +11,7 @@ import (
 const (
 	EventReviewProgress = "review:progress"
 	EventReviewState    = "review:state"
-	EventClaudeUsage    = "claude:usage"
+	EventAssistantUsage = "assistant:usage"
 	EventChatState      = "chat:state"
 	EventChatText       = "chat:text"
 )
@@ -22,10 +22,18 @@ type ReviewProgress struct {
 	JournalEntry
 }
 
+// AssistantUsage is how much of its plan's rate limits an assistant says is
+// used, as it reports it while it works.
+type AssistantUsage struct {
+	// Agent is the assistant the limits belong to.
+	Agent agent.Kind  `json:"agent"`
+	Usage agent.Usage `json:"usage"`
+}
+
 func init() {
 	application.RegisterEvent[ReviewProgress](EventReviewProgress)
 	application.RegisterEvent[ReviewJob](EventReviewState)
-	application.RegisterEvent[agent.Usage](EventClaudeUsage)
+	application.RegisterEvent[AssistantUsage](EventAssistantUsage)
 	application.RegisterEvent[ChatTurn](EventChatState)
 	application.RegisterEvent[ChatText](EventChatText)
 }

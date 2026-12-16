@@ -6,8 +6,12 @@ Obvizard catches obvious mistakes before human review and provides a final doubl
 
 - Keep changes focused, name things explicitly, comment on intent and test edge cases.
 - Go owns jobs, GitHub access, the code of checks (Git clones in `internal/gitrepo`, archives in `internal/archive`) and SQLite. Use `gofmt`. Isolate project rules in `internal/addons/` and `frontend/src/addons/`: each family of repositories, such as Odoo, is one addon package (`internal/addons/<name>/`), listed in `internal/addons/all`, holding everything specific to it: context repository, checks, tools, review guidance and noise rules. The core never names one.
+- Go saves each report when its check ends, before telling the page, with what the check before it found. The page only saves the choices made on findings (`SaveTriage`), and carries them to a new report. Change the schema through `migrate` in `internal/storage`, with a new `schemaVersion`.
+- Say a bound or a name both sides need once, in Go (`app.Limits`, `storage.Preference`, `storage.Accent`, the version): the page takes it from `Load` and the bindings, never from its own copy. Log with `log/slog`, cleanup failures included.
+- Wire the services in `internal/app/wire.go`: each one is given what it uses (store, activity gate, conversations, code, tools) and none reaches into another.
 - Follow [frontend conventions](frontend/AGENT.md) with strict TypeScript, named exports, snake_case filenames, four spaces, double quotes and braces.
 - Use TanStack Query for native calls. Match review events by job ID and generation. Cancel stale previews and unsubscribe on unmount.
+- `ReviewQueue` and `Conversation` are stores outside React, read with `useSyncExternalStore`: publish new objects, never change a published one. Share state through the context of its area (`frontend/src/app.ts`), not one context for everything.
 - Regenerate bindings after API changes. Never edit or commit `frontend/bindings/`, `frontend/dist/` or `bin/`.
 
 ## Checks and privacy

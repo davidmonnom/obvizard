@@ -4,13 +4,16 @@ import { Kind } from "../../bindings/obvizard/internal/agent";
 import { preview } from "../lib/preview";
 import { type Assistant, assistantName, sharingNotice } from "../lib/assistant";
 import { effortName, type Level, levels } from "../lib/effort";
-import { useApp } from "../app";
+import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 import { type Draft } from "../lib/drafts";
 import { prNumber } from "../lib/pulls";
 import { Dialog } from "./dialog";
 
 export function Approval({ draft }: { draft: Draft }) {
-    const { checks, preferences, setApproval, feedback } = useApp();
+    const checks = useChecks();
+    const preferences = usePreferences();
+    const { setApproval } = useShellActions();
+    const feedback = useFeedback();
     const { config } = preferences;
     // Settings hold the defaults; a choice made here applies to this check only.
     const [agent, setAgent] = useState<Assistant>(config.agent);

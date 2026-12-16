@@ -3,22 +3,16 @@ import {
     type SubmitEvent,
     useEffect,
     useLayoutEffect,
-    useReducer,
     useRef,
     useState,
+    useSyncExternalStore,
 } from "react";
 import { ChatService, ChatStatus } from "../../bindings/obvizard/internal/app";
-import { useApp } from "../app";
+import { useFeedback, useLimits, usePreferences } from "../app";
 import { Dialog } from "../dialogs/dialog";
 import { toolCall } from "../lib/activity";
 import { shortNameOf } from "../lib/assistant";
-import {
-    type ChatMessage,
-    type ChatTurn,
-    Conversation,
-    isAnswering,
-    maxMessage,
-} from "../lib/chat";
+import { type ChatMessage, type ChatTurn, Conversation, isAnswering } from "../lib/chat";
 import { errorMessage } from "../lib/errors";
 import { copyText } from "../lib/report";
 import { Alert } from "../ui/common";
@@ -118,7 +112,8 @@ function TerminalDialog({
     agent: string;
     close: () => void;
 }) {
-    const { preferences, feedback } = useApp();
+    const preferences = usePreferences();
+    const feedback = useFeedback();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
@@ -232,13 +227,13 @@ function useStickToBottom(dependency: unknown) {
 }
 
 export function Chat({ conversation }: { conversation: string }) {
-    const { preferences } = useApp();
-    const [, refresh] = useReducer((n: number) => n + 1, 0);
-    const [session] = useState(() => new Conversation(conversation, refresh));
+    const preferences = usePreferences();
+    const limits = useLimits();
+    const [session] = useState(() => new Conversation(conversation));
+    const view = useSyncExternalStore(session.subscribe, session.getSnapshot);
     const [text, setText] = useState("");
     const [terminal, setTerminal] = useState(false);
     const input = useRef<HTMLTextAreaElement>(null);
-    const view = session.view;
     const agent = shortNameOf(view.agent) || "The assistant";
     const turn = view.turn;
     const answering = isAnswering(turn);
@@ -341,7 +336,7 @@ export function Chat({ conversation }: { conversation: string }) {
                     id="chat-input"
                     ref={input}
                     rows={2}
-                    maxLength={maxMessage}
+                    maxLength={limits.chatMessage}
                     placeholder={`Ask ${agent} about this review`}
                     value={text}
                     onChange={(event) => setText(event.target.value)}

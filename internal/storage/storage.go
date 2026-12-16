@@ -34,22 +34,31 @@ func (d Draft) Pulls() []string {
 	return append([]string{d.Primary}, strings.Fields(d.Companion)...)
 }
 
-// Review is a draft with its last report, as JSON, or "".
+// Review is a draft with the result of its last finished check.
 type Review struct {
 	Draft
-	Report     string `json:"report"`
-	Generation int64  `json:"generation"`
+	// Report is the saved run, as JSON, or "" before the first result. The
+	// app package defines its shape: storage never looks inside.
+	Report string `json:"report"`
+	// Generation is the latest launch of the check, or 0 before the first.
+	Generation int64 `json:"generation"`
+	// ReportGeneration is the launch that wrote Report.
+	ReportGeneration int64 `json:"reportGeneration"`
+	// Triage is what the person decided about the findings, as JSON, or "".
+	Triage string `json:"triage"`
 }
 
 // State is everything a window needs to start.
 type State struct {
-	Reviews     []Review          `json:"reviews"`
-	Preferences map[string]string `json:"preferences"`
+	Reviews     []Review              `json:"reviews"`
+	Preferences map[Preference]string `json:"preferences"`
 }
 
-// Store is the database.
+// Store is the database. New names its file, and Open opens it: the services
+// share one Store from the start, which the first of them opens at startup.
 type Store struct {
-	db *sql.DB
+	path string
+	db   *sql.DB
 }
 
 // DefaultPath is the database file.
@@ -67,6 +76,9 @@ const schema = `
 		companion_url TEXT NOT NULL,
 		position INTEGER,
 		report TEXT NOT NULL DEFAULT '',
+		conversation TEXT NOT NULL DEFAULT '',
+		report_generation INTEGER NOT NULL DEFAULT 0,
+		triage TEXT NOT NULL DEFAULT '',
 		PRIMARY KEY (primary_url, companion_url)
 	);
 	CREATE TABLE IF NOT EXISTS review_runs (
@@ -96,8 +108,29 @@ const schema = `
 	CREATE INDEX IF NOT EXISTS chat_messages_by_conversation ON chat_messages (conversation, id);
 `
 
-// Open opens or creates the database at path. The file is private to the user.
+// New returns the database at path, which Open opens.
+func New(path string) *Store { return &Store{path: path} }
+
+// Open opens or creates the database at path.
 func Open(ctx context.Context, path string) (*Store, error) {
+	store := New(path)
+	if err := store.Open(ctx); err != nil {
+		return nil, err
+	}
+	return store, nil
+}
+
+// Open opens or creates the database. The file is private to the user.
+func (s *Store) Open(ctx context.Context) error {
+	db, err := open(ctx, s.path)
+	if err != nil {
+		return err
+	}
+	s.db = db
+	return nil
+}
+
+func open(ctx context.Context, path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -127,6 +160,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("upgrade Obvizard storage: %w", err)
 	}
+	if err := migrate(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("upgrade Obvizard storage: %w", err)
+	}
 	if err := renamePreferences(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("rename Obvizard preferences: %w", err)
@@ -135,11 +172,16 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("remove retired Obvizard preferences: %w", err)
 	}
-	return &Store{db: db}, nil
+	return db, nil
 }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes the database, if it was opened.
+func (s *Store) Close() error {
+	if s.db == nil {
+		return nil
+	}
+	return s.db.Close()
+}
 
 // Load returns the queue and preferences.
 func (s *Store) Load(ctx context.Context) (State, error) {
@@ -160,7 +202,7 @@ func (s *Store) Load(ctx context.Context) (State, error) {
 }
 
 func queuedReviews(ctx context.Context, tx *sql.Tx) ([]Review, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT primary_url, companion_url, report, COALESCE(generation, 0)
+	rows, err := tx.QueryContext(ctx, `SELECT primary_url, companion_url, report, COALESCE(generation, 0), report_generation, triage
 		FROM reviews LEFT JOIN review_runs USING (primary_url, companion_url)
 		WHERE position IS NOT NULL ORDER BY position`)
 	if err != nil {
@@ -170,7 +212,7 @@ func queuedReviews(ctx context.Context, tx *sql.Tx) ([]Review, error) {
 	reviews := []Review{}
 	for rows.Next() {
 		var review Review
-		if err := rows.Scan(&review.Primary, &review.Companion, &review.Report, &review.Generation); err != nil {
+		if err := rows.Scan(&review.Primary, &review.Companion, &review.Report, &review.Generation, &review.ReportGeneration, &review.Triage); err != nil {
 			return nil, err
 		}
 		reviews = append(reviews, review)
@@ -178,15 +220,16 @@ func queuedReviews(ctx context.Context, tx *sql.Tx) ([]Review, error) {
 	return reviews, rows.Err()
 }
 
-func preferences(ctx context.Context, tx *sql.Tx) (map[string]string, error) {
+func preferences(ctx context.Context, tx *sql.Tx) (map[Preference]string, error) {
 	rows, err := tx.QueryContext(ctx, "SELECT name, value FROM preferences")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	prefs := make(map[string]string)
+	prefs := make(map[Preference]string)
 	for rows.Next() {
-		var name, value string
+		var name Preference
+		var value string
 		if err := rows.Scan(&name, &value); err != nil {
 			return nil, err
 		}
@@ -276,17 +319,54 @@ func (s *Store) BeginReview(ctx context.Context, draft Draft) (int64, error) {
 	return generation, err
 }
 
-// SaveReport only replaces the result of the latest launch. A false result
-// means the draft was removed or superseded, so retrying would be incorrect.
-func (s *Store) SaveReport(ctx context.Context, draft Draft, generation int64, report string) (bool, error) {
-	if !json.Valid([]byte(report)) {
-		return false, errors.New("invalid review report")
+// SaveReport replaces the result of a check with that of its latest launch,
+// in one transaction. write receives the review as saved so far, and returns
+// the run to save, as JSON; conversation names the conversation the run
+// refers to, or is "". The choices on findings stay: they are carried to the
+// new report by whoever shows it. A false result means the draft was removed
+// or superseded, so retrying would be incorrect.
+func (s *Store) SaveReport(ctx context.Context, draft Draft, generation int64, conversation string, write func(previous Review) (string, error)) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE reviews SET report = ?
+	defer tx.Rollback()
+	previous := Review{Draft: draft, Generation: generation}
+	err = tx.QueryRowContext(ctx, `SELECT report, report_generation, triage FROM reviews
 		WHERE primary_url = ? AND companion_url = ? AND position IS NOT NULL
 		AND EXISTS (SELECT 1 FROM review_runs r WHERE r.generation = ?
 		    AND r.primary_url = reviews.primary_url AND r.companion_url = reviews.companion_url)`,
-		report, draft.Primary, draft.Companion, generation)
+		draft.Primary, draft.Companion, generation).Scan(&previous.Report, &previous.ReportGeneration, &previous.Triage)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	report, err := write(previous)
+	if err != nil {
+		return false, err
+	}
+	if !json.Valid([]byte(report)) {
+		return false, errors.New("invalid review report")
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE reviews SET report = ?, report_generation = ?, conversation = ?
+		WHERE primary_url = ? AND companion_url = ?`, report, generation, conversation, draft.Primary, draft.Companion); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// SaveTriage records what the person decided about the findings of the
+// report that launch generation wrote. A false result means that report is
+// no longer the saved one.
+func (s *Store) SaveTriage(ctx context.Context, draft Draft, generation int64, triage string) (bool, error) {
+	if !json.Valid([]byte(triage)) {
+		return false, errors.New("invalid triage")
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE reviews SET triage = ?
+		WHERE primary_url = ? AND companion_url = ? AND position IS NOT NULL
+		AND report <> '' AND report_generation = ?`, triage, draft.Primary, draft.Companion, generation)
 	if err != nil {
 		return false, err
 	}
@@ -295,7 +375,7 @@ func (s *Store) SaveReport(ctx context.Context, draft Draft, generation int64, r
 }
 
 // SavePreference stores a known preference.
-func (s *Store) SavePreference(ctx context.Context, name, value string) error {
+func (s *Store) SavePreference(ctx context.Context, name Preference, value string) error {
 	if err := ValidPreference(name, value); err != nil {
 		return err
 	}
@@ -306,7 +386,7 @@ func (s *Store) SavePreference(ctx context.Context, name, value string) error {
 
 // retiredPreferences were saved by earlier versions for settings the app no
 // longer has: the folded sidebar and the sparkles switch.
-var retiredPreferences = [2]string{preferencePrefix + "sidebarCollapsed", preferencePrefix + "sparkles"}
+var retiredPreferences = [2]Preference{preferencePrefix + "sidebarCollapsed", preferencePrefix + "sparkles"}
 
 // renamePreferences gives the preferences saved under the app's former name
 // their current name. A preference already saved under the current name wins.
@@ -328,9 +408,68 @@ func renamePreferences(ctx context.Context, db *sql.DB) error {
 	return tx.Commit()
 }
 
+// schemaVersion is the PRAGMA user_version of a database whose reports are
+// saved by Go, with their conversation, launch and triage in columns.
+const schemaVersion = 1
+
+// reportLaunch is the launch that wrote a report saved by the page: the one
+// the report names, or else the latest launch of its draft.
+const reportLaunch = `CASE WHEN json_type(report, '$.generation') = 'integer'
+	THEN json_extract(report, '$.generation')
+	ELSE COALESCE((SELECT generation FROM review_runs r
+		WHERE r.primary_url = reviews.primary_url AND r.companion_url = reviews.companion_url), 0) END`
+
+// migrate brings a database made by an older version up to schemaVersion,
+// once. Until version 1 the page saved its own run with each report, and the
+// conversation, launch and triage were read from inside it.
+func migrate(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version >= schemaVersion {
+		return nil
+	}
+	for _, column := range [][2]string{
+		{"conversation", `TEXT NOT NULL DEFAULT ''`},
+		{"report_generation", `INTEGER NOT NULL DEFAULT 0`},
+		{"triage", `TEXT NOT NULL DEFAULT ''`},
+	} {
+		if err := addColumn(ctx, tx, "reviews", column[0], column[1]); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE reviews SET
+		conversation = CASE WHEN json_type(report, '$.report.conversation') = 'text'
+			THEN json_extract(report, '$.report.conversation') ELSE '' END,
+		report_generation = `+reportLaunch+`,
+		triage = CASE WHEN json_type(report, '$.triage') = 'object'
+			THEN json_object('generation', `+reportLaunch+`, 'choices', json(json_extract(report, '$.triage')))
+			ELSE '' END
+		WHERE report <> '' AND json_valid(report)`); err != nil {
+		return err
+	}
+	// PRAGMA takes no parameter: the version is a constant of this package.
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// database is what addColumn needs: the database, or a transaction on it.
+type database interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // addColumn adds a column to a table made by an older version. Table, column
 // and definition are constants of this package.
-func addColumn(ctx context.Context, db *sql.DB, table, column, definition string) error {
+func addColumn(ctx context.Context, db database, table, column, definition string) error {
 	var count int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&count); err != nil {
 		return err

@@ -1,11 +1,13 @@
-import { useApp } from "./app";
+import { useFeedback, usePreferences, useShellActions } from "./app";
 import { assistantName, assistantShortName } from "./lib/assistant";
 import { Icon } from "./ui/icon";
 import { Kbd } from "./ui/common";
 import { ariaShortcut, shortcut } from "./lib/platform";
 
 export function Welcome() {
-    const { preferences, compose, setSettings, feedback } = useApp();
+    const preferences = usePreferences();
+    const { compose, setSettings } = useShellActions();
+    const feedback = useFeedback();
     const { config, report, choose } = preferences;
     const { agent } = config;
     const reader = assistantShortName(agent);

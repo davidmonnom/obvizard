@@ -26,9 +26,23 @@ const (
 	StageSetup   Stage = "setup"
 	StageGitHub  Stage = "github"
 	StageSources Stage = "sources"
-	StageClaude  Stage = "claude"
-	StageReport  Stage = "report"
+	// StageAssistant is the assistant reading the code, whichever it is.
+	StageAssistant Stage = "assistant"
+	StageReport    Stage = "report"
 )
+
+// formerStageAssistant is how StageAssistant was saved when Claude Code was
+// the only assistant.
+const formerStageAssistant Stage = "claude"
+
+// CurrentStage is the stage a saved journal entry belongs to: journals
+// saved by earlier versions still read.
+func CurrentStage(saved Stage) Stage {
+	if saved == formerStageAssistant {
+		return StageAssistant
+	}
+	return saved
+}
 
 // Observer receives progress while a check runs.
 type Observer interface {

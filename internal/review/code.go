@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,11 +31,11 @@ func (a Archives) Write(ctx context.Context, s CodeFolder, destination string, p
 		return err
 	}
 	if err := writeArchive(ctx, a.Writer, s, partial, progress); err != nil {
-		os.RemoveAll(partial)
+		discard(partial)
 		return err
 	}
 	if err := os.Rename(partial, destination); err != nil {
-		os.RemoveAll(partial)
+		discard(partial)
 		return err
 	}
 	return nil
@@ -99,4 +100,13 @@ func (f Fallback) Write(ctx context.Context, s CodeFolder, destination string, p
 func hasHistory(folder string) bool {
 	info, err := os.Lstat(filepath.Join(folder, ".git"))
 	return err == nil && info.Mode().IsRegular()
+}
+
+// discard removes a code folder that couldn't be finished. The error that
+// stopped it is the one to report: a folder that stays is only logged, and
+// the next attempt removes it first.
+func discard(partial string) {
+	if err := os.RemoveAll(partial); err != nil {
+		slog.Warn("could not remove an unfinished code folder", "folder", partial, "error", err)
+	}
 }

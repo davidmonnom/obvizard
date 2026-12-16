@@ -1,7 +1,7 @@
 import type { Finding } from "../../bindings/obvizard/internal/review";
 
 /**
- * What the person decided about a finding. Saved with the report, and carried to the next check
+ * What the person decided about a finding. Saved with the check, and carried to the next report
  * of the same pull request while the finding is still reported.
  */
 export type Triage = "handled" | "dismissed";
@@ -63,26 +63,18 @@ export function sameFinding(a: Located, b: Located): boolean {
     return union > 0 && shared / union >= 0.5;
 }
 
-export function pastFindings(findings: readonly Finding[]): PastFinding[] {
-    return findings.map((finding) => ({
-        id: findingId(finding),
-        title: finding.title,
-        path: finding.path,
-        repository: finding.repository || undefined,
-    }));
+/** A finding of the previous check as the backend remembers it, with its id. */
+export function pastFinding(found: Located): PastFinding {
+    return {
+        id: findingId(found),
+        title: found.title,
+        path: found.path,
+        repository: found.repository || undefined,
+    };
 }
 
-export function isPastFinding(value: unknown): value is PastFinding {
-    if (!value || typeof value !== "object") {
-        return false;
-    }
-    const item = value as Partial<PastFinding>;
-    return (
-        typeof item.id === "string" &&
-        typeof item.title === "string" &&
-        typeof item.path === "string" &&
-        (item.repository === undefined || typeof item.repository === "string")
-    );
+export function pastFindings(findings: readonly Finding[]): PastFinding[] {
+    return findings.map(pastFinding);
 }
 
 /** For each current finding, the previous one it continues, if any. Each previous finding is used once. */
@@ -157,7 +149,7 @@ export function openFindings(
     return triage ? findings.filter((finding) => !triage[findingId(finding)]) : [...findings];
 }
 
-/** Keeps only valid choices from a saved report. */
+/** Keeps only the valid choices of those saved with a check. */
 export function restoreTriage(value: unknown): Record<string, Triage> | undefined {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
         return undefined;

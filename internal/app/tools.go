@@ -1,7 +1,7 @@
 package app
 
 import (
-	"log"
+	"log/slog"
 	"os"
 
 	"obvizard/internal/github"
@@ -24,7 +24,7 @@ func RunToolsIfRequested() { tools.RunIfRequested(toolRegistry) }
 func newLauncher(repositories *gitrepo.Store) *tools.Launcher {
 	executable, err := os.Executable()
 	if err != nil {
-		log.Printf("Obvizard's tools are unavailable: %v", err)
+		slog.Warn("Obvizard's tools are unavailable: checks run without them", "error", err)
 		return nil
 	}
 	git := ""

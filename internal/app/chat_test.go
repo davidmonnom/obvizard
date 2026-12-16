@@ -79,8 +79,8 @@ const chatDraft = "https://github.com/acme/project/pull/42"
 // refers to its conversation.
 func testChat(t *testing.T, session string, assistant *chatAgent) (*ChatService, *chatEvents, storage.Conversation) {
 	t.Helper()
-	reviews := testReviewService(t)
-	store := reviews.saved.store
+	wired := testServices(t)
+	reviews, store := wired.Reviews, wired.store
 	conversation, err := reviews.conversations.create(t.Context(), agent.KindClaude)
 	if err != nil {
 		t.Fatal(err)
@@ -101,17 +101,22 @@ func testChat(t *testing.T, session string, assistant *chatAgent) (*ChatService,
 		t.Fatal(err)
 	}
 	run, _ := json.Marshal(map[string]any{"status": "done", "report": review.Report{Summary: "One finding.", Conversation: conversation.ID}})
-	if ok, err := store.SaveReport(t.Context(), draft, generation, string(run)); !ok || err != nil {
+	if ok, err := saveRun(store, draft, generation, conversation.ID, run); !ok || err != nil {
 		t.Fatalf("save: %v, %v", ok, err)
 	}
 	reviews.conversations.release(conversation.ID)
 	conversation, _ = store.Conversation(t.Context(), conversation.ID)
 
-	chat := NewChatService(reviews, 1)
+	chat := wired.Chat
 	events := &chatEvents{states: make(chan ChatTurn, 64)}
 	chat.events = events
 	chat.assistant = func(WorkspaceConfig) (agent.Agent, error) { return assistant, nil }
 	return chat, events, conversation
+}
+
+// saveRun saves a run as it is, as the check that wrote it would.
+func saveRun(store *storage.Store, draft storage.Draft, generation int64, conversation string, run []byte) (bool, error) {
+	return store.SaveReport(context.Background(), draft, generation, conversation, func(storage.Review) (string, error) { return string(run), nil })
 }
 
 func send(t *testing.T, chat *ChatService, conversation, turnID, message string) {
@@ -140,7 +145,7 @@ func TestChatContinuesTheConversationOfTheReport(t *testing.T) {
 	}
 	task := assistant.task(0)
 	if task.Session != "s-1" || task.Message != "Why is it a regression?" || task.Effort != "high" ||
-		task.Dir != chat.reviews.conversations.folder(conversation.ID) {
+		task.Dir != chat.conversations.folder(conversation.ID) {
 		t.Fatalf("task = %+v", task)
 	}
 	if prompt, err := os.ReadFile(task.PromptPath); err != nil || !strings.Contains(string(prompt), "Review rules.") {
@@ -175,7 +180,7 @@ func TestChatStartsAgainFromTheReportWhenTheSessionIsGone(t *testing.T) {
 		t.Fatalf("seeded task = %+v", seeded)
 	}
 	// The new conversation is the one continued next.
-	if saved, _ := chat.store().Conversation(t.Context(), conversation.ID); saved.Session != "s-2" {
+	if saved, _ := chat.store.Conversation(t.Context(), conversation.ID); saved.Session != "s-2" {
 		t.Fatalf("session = %q", saved.Session)
 	}
 	send(t, chat, conversation.ID, "t2", "And now?")
@@ -232,7 +237,7 @@ func TestChatAnswersOneMessageAtATimeAndKeepsAStoppedAnswer(t *testing.T) {
 	if err := chat.SendChatMessage(ChatRequest{Conversation: conversation.ID, TurnID: "t2", Message: "Another"}); err == nil {
 		t.Fatal("a second message started while the first was answered")
 	}
-	if !chat.reviews.conversations.isHeld(conversation.ID) {
+	if !chat.conversations.isHeld(conversation.ID) {
 		t.Fatal("the conversation isn't held while it is answered")
 	}
 	if _, err := chat.CancelChat(t.Context(), conversation.ID, "earlier"); err == nil {
@@ -253,7 +258,7 @@ func TestChatAnswersOneMessageAtATimeAndKeepsAStoppedAnswer(t *testing.T) {
 func TestChatAndUpdateExcludeEachOther(t *testing.T) {
 	chat, events, conversation := testChat(t, "s-1", &chatAgent{})
 	engine := &testInstaller{}
-	updates := NewUpdateService("1.0.0", chat.reviews)
+	updates := newUpdateService("1.0.0", chat.gate)
 	updates.engine, updates.available = engine, "1.1.0"
 
 	// A question waiting for a slot already counts as work in progress.
@@ -285,10 +290,10 @@ func TestChatRefusesConversationsNoReportUses(t *testing.T) {
 
 func TestTerminalCommandContinuesTheSession(t *testing.T) {
 	chat, _, conversation := testChat(t, "s-1", &chatAgent{})
-	keeper := chat.reviews.conversations
+	keeper := chat.conversations
 	keeper.scheduleIdle(conversation.ID)
 	launch, err := chat.ContinueInTerminal(t.Context(), TerminalRequest{Conversation: conversation.ID, Effort: review.EffortMedium})
-	folder := chat.reviews.conversations.folder(conversation.ID)
+	folder := chat.conversations.folder(conversation.ID)
 	if err != nil || launch.Opened || launch.Command != "cd '"+folder+"' && '/bin/claude' '--resume' 's-1' '--effort' 'medium'" {
 		t.Fatalf("launch = %+v, %v", launch, err)
 	}
@@ -305,7 +310,7 @@ func TestTerminalCommandContinuesTheSession(t *testing.T) {
 func TestKeeperRemovesOnlyConversationsNoReportUses(t *testing.T) {
 	reviews := testReviewService(t)
 	keeper := reviews.conversations
-	store := reviews.saved.store
+	store := reviews.store
 	ctx := t.Context()
 
 	shown, err := keeper.create(ctx, agent.KindCodex)
@@ -324,7 +329,7 @@ func TestKeeperRemovesOnlyConversationsNoReportUses(t *testing.T) {
 	draft := storage.Draft{Primary: chatDraft}
 	generation, _ := store.BeginReview(ctx, draft)
 	run, _ := json.Marshal(map[string]any{"report": review.Report{Conversation: shown.ID}})
-	if ok, err := store.SaveReport(ctx, draft, generation, string(run)); !ok || err != nil {
+	if ok, err := saveRun(store, draft, generation, shown.ID, run); !ok || err != nil {
 		t.Fatalf("save: %v, %v", ok, err)
 	}
 	keeper.release(shown.ID)
@@ -377,9 +382,9 @@ func TestKeeperTidiesWhatAnEarlierRunLeft(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := storage.Draft{Primary: chatDraft}
-	generation, _ := reviews.saved.store.BeginReview(ctx, draft)
+	generation, _ := reviews.store.BeginReview(ctx, draft)
 	run, _ := json.Marshal(map[string]any{"report": review.Report{Conversation: kept.ID}})
-	if ok, err := reviews.saved.store.SaveReport(ctx, draft, generation, string(run)); !ok || err != nil {
+	if ok, err := saveRun(reviews.store, draft, generation, kept.ID, run); !ok || err != nil {
 		t.Fatalf("save: %v, %v", ok, err)
 	}
 	keeper.release(kept.ID)
@@ -403,7 +408,7 @@ func TestKeeperTidiesWhatAnEarlierRunLeft(t *testing.T) {
 
 	// Another process may be answering: the code of a recent message stays.
 	now := time.Now()
-	if _, err := reviews.saved.store.AddChatMessage(ctx, kept.ID, storage.ChatMessage{Role: "user", Text: "Why?", At: now.UnixMilli()}); err != nil {
+	if _, err := reviews.store.AddChatMessage(ctx, kept.ID, storage.ChatMessage{Role: "user", Text: "Why?", At: now.UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := keeper.tidy(ctx); err != nil {
@@ -414,7 +419,7 @@ func TestKeeperTidiesWhatAnEarlierRunLeft(t *testing.T) {
 	}
 	// Another process answers before the first deadline. The running
 	// sweeper must defer cleanup again without another app startup.
-	if _, err := reviews.saved.store.AddChatMessage(ctx, kept.ID, storage.ChatMessage{Role: "assistant", Text: "Because.", At: now.Add(5 * time.Minute).UnixMilli()}); err != nil {
+	if _, err := reviews.store.AddChatMessage(ctx, kept.ID, storage.ChatMessage{Role: "assistant", Text: "Because.", At: now.Add(5 * time.Minute).UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
 	expire := func(at time.Time) {
@@ -473,7 +478,7 @@ func TestReportStaysWhenItsConversationCantBeKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reviews.saved.store.DeleteConversation(t.Context(), lost.ID); err != nil {
+	if err := reviews.store.DeleteConversation(t.Context(), lost.ID); err != nil {
 		t.Fatal(err)
 	}
 	report := reviews.keepConversation(lost.ID, result)

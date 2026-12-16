@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Finding } from "../../bindings/obvizard/internal/review";
-import { useApp } from "../app";
+import { useFeedback, useShell } from "../app";
 import { highlight } from "../lib/highlight";
 import { openGitHub } from "../lib/pulls";
 import { reviewComment } from "../lib/report";
@@ -285,7 +285,8 @@ export function Findings({
     added?: Set<string>;
     onTriage: (id: string, choice: Triage | undefined) => void;
 }) {
-    const { copy, settings } = useApp();
+    const { copy } = useFeedback();
+    const { settings } = useShell();
     const [openIndex, setOpenIndex] = useState<number | null>(0);
     const [selected, setSelected] = useState(0);
     const list = useRef<HTMLDivElement>(null);

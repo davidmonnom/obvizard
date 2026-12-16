@@ -5,7 +5,7 @@ import { Icon } from "../ui/icon";
 import { useClock } from "../lib/hooks";
 import { relativeTime } from "../lib/format";
 import { Events } from "@wailsio/runtime";
-import { ClaudeUsage as ClaudeUsageEvent } from "../../bindings/events";
+import { AssistantUsage as AssistantUsageEvent } from "../../bindings/events";
 import { describeUsage, labels, mergeUsage, type UsageSnapshot } from "../lib/usage";
 import { WorkspaceService } from "../../bindings/obvizard/internal/app";
 import { Kind } from "../../bindings/obvizard/internal/agent";
@@ -31,13 +31,18 @@ export function UsagePanel({
 
     useEffect(
         () =>
-            Events.On(ClaudeUsageEvent, ({ data }) => {
+            Events.On(AssistantUsageEvent, ({ data }) => {
+                // Only Claude Code's limits are kept: Codex is asked for its own below.
+                if (data?.agent !== Kind.KindClaude) {
+                    return;
+                }
                 const snapshot = client.setQueryData<UsageSnapshot>(["claudeUsage"], (prev) =>
-                    mergeUsage(prev ?? {}, data, Date.now())
+                    mergeUsage(prev ?? {}, data.usage, Date.now())
                 );
-                void savePreference(Preference.claudeUsage, JSON.stringify(snapshot)).catch(
-                    () => undefined
-                );
+                void savePreference(
+                    Preference.PreferenceClaudeUsage,
+                    JSON.stringify(snapshot)
+                ).catch(() => undefined);
             }),
         [client]
     );

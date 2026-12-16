@@ -2,8 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -53,36 +54,30 @@ type ReviewRequest struct {
 }
 
 // ReviewService runs checks, a few at a time. It owns each check from start
-// to end, so reloading the page doesn't stop it: the page asks for the checks
-// with ReviewJobs and follows them again.
+// to end, saved report included, so reloading the page doesn't stop it: the
+// page asks for the checks with ReviewJobs and follows them again.
 type ReviewService struct {
-	saved *StorageService
+	store *storage.Store
 	slots chan struct{}
-	cache *archivecache.Cache
-	// repositories are the Git clones checks read, or nil without Git.
-	repositories *gitrepo.Store
+	// code is where checks get their code.
+	code codeSource
 	// tools serves read-only tools to the assistants, or is nil.
 	tools  *tools.Launcher
 	events emitter
 	// ctx lives as long as the application: Wails cancels it at shutdown.
 	ctx  context.Context
-	jobs jobs
+	jobs *jobs
 	// conversations keeps what is needed to continue a finished check.
 	conversations *conversationKeeper
 }
 
-// NewReviewService runs up to concurrent checks at once, sharing the Git
-// clones in repositories, or without them the archives in cache. The checks
-// that can be continued keep their analysis folder in sessions.
-func NewReviewService(cache *archivecache.Cache, repositories *gitrepo.Store, concurrent int, saved *StorageService, sessions string) *ReviewService {
-	service := &ReviewService{
-		slots: make(chan struct{}, concurrent), cache: cache, repositories: repositories, tools: newLauncher(repositories),
-		saved: saved, ctx: context.Background(),
-		conversations: newConversationKeeper(sessions, saved),
+// newReviewService runs up to concurrent checks at once. The checks that can
+// be continued keep their analysis folder with conversations.
+func newReviewService(store *storage.Store, gate *activity, conversations *conversationKeeper, code codeSource, launcher *tools.Launcher, concurrent int) *ReviewService {
+	return &ReviewService{
+		store: store, slots: make(chan struct{}, concurrent), code: code, tools: launcher,
+		ctx: context.Background(), jobs: newJobs(gate), conversations: conversations,
 	}
-	// A saved report can replace the last one that referred to a conversation.
-	saved.changed = service.conversations.sweepSoon
-	return service
 }
 
 // ServiceStartup connects the service to the application's events, then
@@ -138,7 +133,7 @@ func (s *ReviewService) StartReview(request ReviewRequest) error {
 	if request.Effort == "" {
 		request.Effort = review.EffortLow
 	}
-	job, err := s.jobs.add(ctx, s.saved.store, request, cancel)
+	job, err := s.jobs.add(ctx, s.store, request, cancel)
 	if err != nil {
 		cancel()
 		return err
@@ -161,13 +156,18 @@ func (s *ReviewService) ReviewJobs() []ReviewJob {
 	return s.jobs.list()
 }
 
-// ForgetReview lets go of an ended check, once the page has saved its result.
-// Its conversation is kept as long as the saved report refers to it.
+// ForgetReview lets go of an ended check, once the page has shown how it
+// ended. A report that was never saved goes with its conversation.
 func (s *ReviewService) ForgetReview(jobID string) {
-	if job, ok := s.jobs.forget(jobID); ok && job.Report != nil && job.Report.Conversation != "" {
-		s.conversations.release(job.Report.Conversation)
-		s.conversations.sweepSoon()
+	if job, ok := s.jobs.forget(jobID); ok && job.SaveError != "" && job.Report != nil && job.Report.Conversation != "" {
+		s.dropConversation(job.Report.Conversation)
 	}
+}
+
+// RetrySave saves the report of a check whose SaveError says it couldn't be,
+// and returns the check as it then stands.
+func (s *ReviewService) RetrySave(jobID string) (ReviewJob, error) {
+	return s.jobs.resave(jobID, s.save)
 }
 
 func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, request ReviewRequest, pulls []github.PullRequest) {
@@ -187,20 +187,60 @@ func (s *ReviewService) execute(ctx context.Context, cancel context.CancelFunc, 
 	s.emitState(job)
 	ctx, stop := context.WithTimeout(ctx, checkTimeout)
 	defer stop()
-	report, err := s.run(ctx, request, pulls, progressEvents{ctx: ctx, events: s.events, jobID: request.JobID, journal: &s.jobs})
+	report, err := s.run(ctx, request, pulls, progressEvents{ctx: ctx, events: s.events, jobID: request.JobID, journal: s.jobs, agent: assistantKind(request.Workspace.Agent)})
 	if ctx.Err() != nil {
 		err = stopped(ctx)
-	}
-	if err != nil && report.Conversation != "" {
-		s.dropConversation(report.Conversation)
 	}
 	s.end(request.JobID, report, err)
 }
 
+// end records how a check ended, saves the report of one that ended well,
+// then tells the page.
 func (s *ReviewService) end(jobID string, report review.Report, err error) {
-	if job, ok := s.jobs.end(jobID, report, err); ok {
+	job, ok := s.jobs.end(jobID, report, err, s.save)
+	// A report that isn't the result of its check leaves no conversation.
+	if (!ok || job.Status != JobDone) && report.Conversation != "" {
+		s.dropConversation(report.Conversation)
+	}
+	if ok {
 		s.emitState(job)
 	}
+}
+
+// save writes the report of a check that ended well to the database, with
+// what the check before it found, and returns the check with what the page
+// needs to show the result. The conversation of the check is held until then:
+// from there on, the saved report refers to it.
+func (s *ReviewService) save(job ReviewJob) ReviewJob {
+	draft := storage.Draft{Primary: job.Primary, Companion: job.Companion}
+	conversation := job.Report.Conversation
+	var run SavedRun
+	var triage *Triage
+	// The app context still works when the check was stopped as it ended.
+	saved, err := s.store.SaveReport(s.ctx, draft, job.Generation, conversation, func(previous storage.Review) (string, error) {
+		run, triage = savedRun(job, previous), decodeTriage(previous.Triage)
+		data, err := json.Marshal(run)
+		return string(data), err
+	})
+	switch {
+	case err != nil:
+		slog.Error("could not save the report of a check", "job", job.JobID, "error", err)
+		job.SaveError = "The report is ready, but Obvizard couldn't save it on this computer."
+		return job
+	case !saved:
+		job.Superseded = true
+		if conversation != "" {
+			s.dropConversation(conversation)
+		}
+		return job
+	}
+	job.Previous, job.PreviousUsage, job.Triage = run.Previous, run.PreviousUsage, triage
+	if conversation != "" {
+		s.conversations.release(conversation)
+	}
+	// The report it replaces may have been the last to refer to a conversation.
+	s.conversations.sweepSoon()
+	return job
 }
 
 func (s *ReviewService) emitState(job ReviewJob) {
@@ -235,7 +275,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	}
 	token := github.Token(ctx)
 	gh := github.NewClient(token, nil)
-	reviewer := review.Reviewer{GitHub: gh, Code: s.code(gh, token), Agent: assistant, Addons: addons, Tools: s.tools}
+	reviewer := review.Reviewer{GitHub: gh, Code: s.code.reader(gh, token), Agent: assistant, Addons: addons, Tools: s.tools}
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
 		Instructions: instructions, Effort: effort, Timeout: reviewTimeout,
@@ -244,7 +284,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	conversation, err := s.conversations.create(s.ctx, request.Workspace.Agent)
 	if err != nil {
 		// The check is worth more than its conversation: it runs without.
-		log.Printf("could not keep the conversation of a check: %v", err)
+		slog.Warn("could not keep the conversation of a check", "job", request.JobID, "error", err)
 		result, err := reviewer.Run(ctx, reviewRequest, observe)
 		return result.Report, err
 	}
@@ -262,7 +302,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 func (s *ReviewService) keepConversation(id string, result review.Result) review.Report {
 	if err := s.conversations.finish(s.ctx, id, result.Session); err != nil {
 		// The report is verified already: it stays, without its conversation.
-		log.Printf("could not keep the conversation of a check: %v", err)
+		slog.Warn("could not keep the conversation of a check", "conversation", id, "error", err)
 		s.dropConversation(id)
 		return result.Report
 	}
@@ -274,17 +314,26 @@ func (s *ReviewService) keepConversation(id string, result review.Result) review
 func (s *ReviewService) dropConversation(id string) {
 	s.conversations.release(id)
 	if err := s.conversations.discard(s.ctx, storage.Conversation{ID: id, Agent: s.conversationAgent(id)}); err != nil {
-		log.Printf("could not remove the conversation of a check: %v", err)
+		slog.Warn("could not remove the conversation of a check", "conversation", id, "error", err)
 	}
 }
 
 // conversationAgent is the kind of assistant of a saved conversation.
 func (s *ReviewService) conversationAgent(id string) string {
-	conversation, err := s.saved.store.Conversation(s.ctx, id)
+	conversation, err := s.store.Conversation(s.ctx, id)
 	if err != nil {
 		return string(agent.KindClaude)
 	}
 	return conversation.Agent
+}
+
+// assistantKind is the assistant a setting names: Claude Code when it names
+// none.
+func assistantKind(kind agent.Kind) agent.Kind {
+	if kind == "" {
+		return agent.KindClaude
+	}
+	return kind
 }
 
 // agentName is the program name of the assistant chosen in Settings, shown
@@ -323,6 +372,8 @@ type progressEvents struct {
 	events  emitter
 	jobID   string
 	journal *jobs
+	// agent is the assistant running the check.
+	agent agent.Kind
 }
 
 func (p progressEvents) Progress(stage review.Stage, message string) {
@@ -340,16 +391,23 @@ func (p progressEvents) Progress(stage review.Stage, message string) {
 
 func (p progressEvents) Usage(usage agent.Usage) {
 	if p.ctx.Err() == nil && p.events != nil {
-		p.events.Emit(EventClaudeUsage, usage)
+		p.events.Emit(EventAssistantUsage, AssistantUsage{Agent: p.agent, Usage: usage})
 	}
 }
 
-// code is where checks get their code: the Git clones, with history, or the
-// GitHub archives when Git is missing or fails.
-func (s *ReviewService) code(gh *github.Client, token string) review.Code {
-	archives := review.Archives{Writer: archive.Writer{Source: gh, Cache: s.cache}}
-	if s.repositories == nil {
+// codeSource is where checks and conversations get their code: the Git
+// clones, with history, or the GitHub archives when Git is missing or fails.
+type codeSource struct {
+	archives *archivecache.Cache
+	// repositories is nil without Git.
+	repositories *gitrepo.Store
+}
+
+// reader reads the code with one GitHub client and its token.
+func (c codeSource) reader(gh *github.Client, token string) review.Code {
+	archives := review.Archives{Writer: archive.Writer{Source: gh, Cache: c.archives}}
+	if c.repositories == nil {
 		return archives
 	}
-	return review.Fallback{Primary: review.Repositories{Store: s.repositories, Token: token}, Secondary: archives}
+	return review.Fallback{Primary: review.Repositories{Store: c.repositories, Token: token}, Secondary: archives}
 }

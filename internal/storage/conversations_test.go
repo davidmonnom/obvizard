@@ -39,16 +39,16 @@ func TestConversationsFollowTheSavedReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := store.SaveReport(ctx, draft, generation, `{"status":"done","report":{"summary":"One.","conversation":"first"}}`); !ok || err != nil {
+	const run = `{"status":"done","report":{"summary":"One.","conversation":"first"}}`
+	if ok, err := save(store, draft, generation, "first", run); !ok || err != nil {
 		t.Fatalf("save: %v, %v", ok, err)
 	}
 	unreferenced, err := store.UnreferencedConversations(ctx)
 	if err != nil || !slices.Equal(conversationIDs(unreferenced), []string{"second"}) {
 		t.Fatalf("unreferenced = %v, %v", conversationIDs(unreferenced), err)
 	}
-	report, err := store.ConversationReport(ctx, "first")
-	if err != nil || string(report) != `{"summary":"One.","conversation":"first"}` {
-		t.Fatalf("report = %s, %v", report, err)
+	if saved, err := store.ConversationRun(ctx, "first"); err != nil || saved != run {
+		t.Fatalf("run = %s, %v", saved, err)
 	}
 
 	// A re-run that fails keeps the report, and so its conversation.
@@ -67,7 +67,7 @@ func TestConversationsFollowTheSavedReports(t *testing.T) {
 	if err != nil || !slices.Equal(conversationIDs(unreferenced), []string{"first", "second"}) {
 		t.Fatalf("unreferenced = %v, %v", conversationIDs(unreferenced), err)
 	}
-	if _, err := store.ConversationReport(ctx, "first"); !errors.Is(err, ErrNoConversation) {
+	if _, err := store.ConversationRun(ctx, "first"); !errors.Is(err, ErrNoConversation) {
 		t.Fatalf("report of a removed check: %v", err)
 	}
 }

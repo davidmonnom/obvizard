@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -37,7 +37,7 @@ func SessionsRoot() (string, error) {
 // analysis folders, as long as a saved report refers to them.
 type conversationKeeper struct {
 	root  string
-	saved *StorageService
+	store *storage.Store
 	// now is the clock, replaced in tests.
 	now func() time.Time
 
@@ -57,9 +57,9 @@ type conversationKeeper struct {
 	sweeps chan struct{}
 }
 
-func newConversationKeeper(root string, saved *StorageService) *conversationKeeper {
+func newConversationKeeper(root string, store *storage.Store) *conversationKeeper {
 	return &conversationKeeper{
-		root: root, saved: saved, now: time.Now,
+		root: root, store: store, now: time.Now,
 		held: map[string]int{}, mine: map[string]bool{},
 		idle: map[string]time.Time{}, terminals: map[string]bool{}, pruning: map[string]chan struct{}{},
 		sweeps: make(chan struct{}, 1),
@@ -87,17 +87,14 @@ func (k *conversationKeeper) create(ctx context.Context, kind agent.Kind) (stora
 	if _, err := rand.Read(id[:]); err != nil {
 		return storage.Conversation{}, err
 	}
-	if kind == "" {
-		kind = agent.KindClaude
-	}
 	conversation := storage.Conversation{
-		ID: hex.EncodeToString(id[:]), Agent: string(kind), Folders: "[]", Created: k.now().UnixMilli(),
+		ID: hex.EncodeToString(id[:]), Agent: string(assistantKind(kind)), Folders: "[]", Created: k.now().UnixMilli(),
 	}
 	k.hold(conversation.ID)
 	k.mu.Lock()
 	k.mine[conversation.ID] = true
 	k.mu.Unlock()
-	if err := k.saved.store.SaveConversation(ctx, conversation); err != nil {
+	if err := k.store.SaveConversation(ctx, conversation); err != nil {
 		k.release(conversation.ID)
 		return storage.Conversation{}, err
 	}
@@ -110,7 +107,7 @@ func (k *conversationKeeper) finish(ctx context.Context, id string, session revi
 	if err != nil {
 		return err
 	}
-	return k.saved.store.FinishConversation(ctx, id, session.ID, string(folders))
+	return k.store.FinishConversation(ctx, id, session.ID, string(folders))
 }
 
 func (k *conversationKeeper) hold(id string) {
@@ -155,7 +152,7 @@ func (k *conversationKeeper) discard(ctx context.Context, conversation storage.C
 	if agent.Kind(conversation.Agent) == agent.KindClaude {
 		errs = append(errs, claude.RemoveTranscripts(folder))
 	}
-	errs = append(errs, os.RemoveAll(folder), k.saved.store.DeleteConversation(ctx, conversation.ID))
+	errs = append(errs, os.RemoveAll(folder), k.store.DeleteConversation(ctx, conversation.ID))
 	k.mu.Lock()
 	delete(k.mine, conversation.ID)
 	delete(k.idle, conversation.ID)
@@ -214,7 +211,7 @@ func (k *conversationKeeper) pruneIdle(ctx context.Context, id string) error {
 		k.mu.Unlock()
 	}()
 
-	last, err := k.saved.store.LastChatMessageAt(ctx, id)
+	last, err := k.store.LastChatMessageAt(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -224,7 +221,7 @@ func (k *conversationKeeper) pruneIdle(ctx context.Context, id string) error {
 		k.mu.Unlock()
 		return nil
 	}
-	conversation, err := k.saved.store.Conversation(ctx, id)
+	conversation, err := k.store.Conversation(ctx, id)
 	if errors.Is(err, storage.ErrNoConversation) {
 		return nil
 	}
@@ -241,7 +238,7 @@ func (k *conversationKeeper) pruneIdle(ctx context.Context, id string) error {
 // sweep removes the conversations no saved report refers to, except those in
 // use, and those another process may still be saving.
 func (k *conversationKeeper) sweep(ctx context.Context) error {
-	unreferenced, err := k.saved.store.UnreferencedConversations(ctx)
+	unreferenced, err := k.store.UnreferencedConversations(ctx)
 	if err != nil {
 		return err
 	}
@@ -256,7 +253,7 @@ func (k *conversationKeeper) sweep(ctx context.Context) error {
 		}
 		// A check releases its conversation only once its report is saved, so
 		// a report saved since the list was read is found here.
-		if _, err := k.saved.store.ConversationReport(ctx, conversation.ID); !errors.Is(err, storage.ErrNoConversation) {
+		if _, err := k.store.ConversationRun(ctx, conversation.ID); !errors.Is(err, storage.ErrNoConversation) {
 			errs = append(errs, err)
 			continue
 		}
@@ -277,7 +274,7 @@ func (k *conversationKeeper) sweepSoon() {
 // ctx ends.
 func (k *conversationKeeper) start(ctx context.Context) {
 	if err := k.tidy(ctx); err != nil {
-		log.Printf("could not tidy the saved conversations: %v", err)
+		slog.Warn("could not tidy the saved conversations", "error", err)
 	}
 	go func() {
 		for {
@@ -285,13 +282,13 @@ func (k *conversationKeeper) start(ctx context.Context) {
 			select {
 			case <-idle:
 				if err := k.pruneIdle(ctx, id); err != nil && ctx.Err() == nil {
-					log.Printf("could not remove the code of a quiet conversation: %v", err)
+					slog.Warn("could not remove the code of a quiet conversation", "conversation", id, "error", err)
 				}
 			case <-ctx.Done():
 				return
 			case <-k.sweeps:
 				if err := k.sweep(ctx); err != nil && ctx.Err() == nil {
-					log.Printf("could not remove the conversations no check uses: %v", err)
+					slog.Warn("could not remove the conversations no check uses", "error", err)
 				}
 			}
 		}
@@ -302,7 +299,7 @@ func (k *conversationKeeper) start(ctx context.Context) {
 // folders no conversation owns, then sweeps. Another Obvizard process may be
 // answering in a conversation with a recent message: its code stays.
 func (k *conversationKeeper) tidy(ctx context.Context) error {
-	conversations, err := k.saved.store.Conversations(ctx)
+	conversations, err := k.store.Conversations(ctx)
 	if err != nil {
 		return err
 	}

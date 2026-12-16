@@ -7,9 +7,6 @@ import type { ChatMessage } from "../../bindings/obvizard/internal/storage";
 
 export type { ChatMessage, ChatTurn };
 
-/** The longest message the backend accepts, in characters. */
-export const maxMessage = 20000;
-
 export function isAnswering(turn?: ChatTurn) {
     return turn?.status === ChatStatus.ChatPreparing || turn?.status === ChatStatus.ChatRunning;
 }
@@ -34,17 +31,32 @@ export interface ChatView {
 /**
  * Follows a conversation: its saved messages, then the answer being written, from the backend's
  * events. The backend owns the answer: it keeps going when the page reloads.
+ *
+ * A conversation is a store outside React: `subscribe` and `getSnapshot` are for
+ * useSyncExternalStore, and every change publishes a new view, never a changed one.
  */
 export class Conversation {
-    view: ChatView = { loading: true, agent: "", resumable: false, messages: [] };
+    private current: ChatView = { loading: true, agent: "", resumable: false, messages: [] };
+    private readonly listeners = new Set<() => void>();
     private sequence = 0;
     private starting?: Promise<void>;
     private readonly finished = new Set<string>();
 
-    constructor(
-        readonly id: string,
-        private readonly changed: () => void
-    ) {}
+    constructor(readonly id: string) {}
+
+    /** The conversation as last published. */
+    get view(): ChatView {
+        return this.current;
+    }
+
+    readonly subscribe = (listener: () => void) => {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    };
+
+    readonly getSnapshot = () => this.current;
 
     connect() {
         // Keep live progress when the history request returns an older snapshot.
@@ -196,7 +208,9 @@ export class Conversation {
 
     /** The composer took the message back. */
     takeUnsent() {
-        this.view = { ...this.view, unsent: undefined };
+        if (this.current.unsent !== undefined) {
+            this.update({ unsent: undefined });
+        }
     }
 
     private receive(turn: ChatTurn) {
@@ -239,7 +253,9 @@ export class Conversation {
     }
 
     private update(patch: Partial<ChatView>) {
-        this.view = { ...this.view, ...patch };
-        this.changed();
+        this.current = { ...this.current, ...patch };
+        for (const listener of this.listeners) {
+            listener();
+        }
     }
 }

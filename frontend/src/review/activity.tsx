@@ -117,7 +117,7 @@ function LogText({ message }: { message: string }) {
 
 // Several events can share a timestamp. Number them in arrival order so prepending
 // a row in the UI doesn't change the keys of the rows already on screen.
-function entryKeys(entries: JournalEntry[]) {
+function entryKeys(entries: readonly JournalEntry[]) {
     const counts = new Map<number, number>();
     const keys = new Map<JournalEntry, string>();
     for (const entry of entries) {
@@ -160,7 +160,7 @@ function useLogList() {
     return list;
 }
 
-function Log({ entries }: { entries: JournalEntry[] }) {
+function Log({ entries }: { entries: readonly JournalEntry[] }) {
     const list = useLogList();
     const keys = entryKeys(entries);
     return (

@@ -1,17 +1,10 @@
 import { StorageService } from "../../bindings/obvizard/internal/app";
+import { Preference } from "../../bindings/obvizard/internal/storage";
 
-/** The preferences saved in the database. */
-export const Preference = {
-    appearance: "obvizard.appearance",
-    accent: "obvizard.accent",
-    effort: "obvizard.effort",
-    workspace: "obvizard.workspace",
-    claudeUsage: "obvizard.claudeUsage",
-    sidebarWidth: "obvizard.sidebarWidth",
-} as const;
-export type PreferenceKey = (typeof Preference)[keyof typeof Preference];
+/** The preferences saved in the database: Go names them (storage.Preference). */
+export { Preference };
 
-const writes = new Map<PreferenceKey, Promise<void>>();
+const writes = new Map<Preference, Promise<void>>();
 
 export function parseStored<T>(value: string | null | undefined, fallback: T): T {
     try {
@@ -22,7 +15,7 @@ export function parseStored<T>(value: string | null | undefined, fallback: T): T
 }
 
 /** Save a preference. Writes to the same key happen in order. */
-export function savePreference(key: PreferenceKey, value: string): Promise<void> {
+export function savePreference(key: Preference, value: string): Promise<void> {
     const write = (writes.get(key) ?? Promise.resolve())
         .catch(() => undefined)
         .then(() => StorageService.SavePreference(key, value));

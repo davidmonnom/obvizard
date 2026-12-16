@@ -142,7 +142,7 @@ JSON
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(events, "\n"), "claude: Read · plugins/module.py") ||
+	if !strings.Contains(strings.Join(events, "\n"), "assistant: Read · plugins/module.py") ||
 		!strings.Contains(strings.Join(events, "\n"), "Instructions loaded · agend.md · SHA-256 ") ||
 		strings.Contains(strings.Join(events, "\n"), "Règle synthétique Obvizard.") ||
 		strings.Contains(strings.Join(events, "\n"), "ne pas publier") ||

@@ -229,32 +229,30 @@ func (i *testInstaller) Restart(context.Context) error {
 }
 
 func TestInstallRequiresIdleQueueAndConfirmedVersion(t *testing.T) {
-	entry := &jobEntry{}
 	engine := &testInstaller{}
-	queue := &jobs{entries: map[string]*jobEntry{"job": entry}}
-	service := &UpdateService{engine: engine, jobs: queue, available: "1.10.0"}
+	gate := &activity{}
+	queue := newJobs(gate)
+	service := &UpdateService{engine: engine, gate: gate, available: "1.10.0"}
 	install := func() error { return service.InstallUpdate(t.Context(), "1.10.0") }
-	for _, status := range []JobStatus{JobQueued, JobRunning, JobStopping} {
-		entry.job.Status = status
-		if install() == nil {
-			t.Fatalf("updated during %s", status)
-		}
+	// A check or an answer in progress, whatever its state.
+	if !gate.begin() || install() == nil {
+		t.Fatal("updated during work in progress")
 	}
-	entry.job.Status = JobDone
+	gate.end()
 	if service.InstallUpdate(t.Context(), "2.0.0") == nil || engine.downloads != 0 {
 		t.Fatal("unconfirmed download")
 	}
 	engine.downloadErr = errors.New("bad checksum")
-	if install() == nil || engine.restarts != 0 || queue.updating {
+	if install() == nil || engine.restarts != 0 || gate.updating {
 		t.Fatal("download failure must release reviews without restarting")
 	}
 	engine.downloadErr = nil
 	engine.restartErr = errors.New("helper error")
-	if install() == nil || queue.updating {
+	if install() == nil || gate.updating {
 		t.Fatal("restart failure blocked reviews")
 	}
 	engine.restartErr = nil
-	if err := install(); err != nil || engine.restarts != 2 || !queue.updating {
+	if err := install(); err != nil || engine.restarts != 2 || !gate.updating {
 		t.Fatalf("restart: %v", err)
 	}
 	if _, err := queue.add(t.Context(), nil, ReviewRequest{}, nil); err == nil {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { useApp } from "../app";
+import { useShell, useShellActions } from "../app";
 
 interface Props {
     id?: string;
@@ -37,7 +37,8 @@ export function Dialog({ id, className, title, description, cancel, children }: 
 }
 
 export function Confirmation() {
-    const { question, answer } = useApp();
+    const { question } = useShell();
+    const { answer } = useShellActions();
     if (!question) {
         return null;
     }

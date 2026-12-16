@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 )
@@ -20,12 +21,19 @@ func open(ctx context.Context, line string) error {
 	script := fmt.Sprintf("#!/bin/sh\nrm -f %s\n%s\n", Quote(file.Name()), line)
 	_, writeErr := file.WriteString(script)
 	if err := errors.Join(writeErr, file.Close(), os.Chmod(file.Name(), 0o700)); err != nil {
-		os.Remove(file.Name())
+		discard(file.Name())
 		return err
 	}
 	if err := exec.CommandContext(ctx, "/usr/bin/open", file.Name()).Run(); err != nil {
-		os.Remove(file.Name())
+		discard(file.Name())
 		return ErrUnavailable
 	}
 	return nil
+}
+
+// discard removes a command file no terminal will run and remove itself.
+func discard(path string) {
+	if err := os.Remove(path); err != nil {
+		slog.Warn("could not remove an unused terminal command file", "file", path, "error", err)
+	}
 }

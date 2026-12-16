@@ -1,5 +1,14 @@
 import { useContext, type KeyboardEvent, type PointerEvent } from "react";
-import { AppContext, useApp } from "../app";
+import {
+    ChecksContext,
+    PreferencesContext,
+    ShellActionsContext,
+    ShellContext,
+    useChecks,
+    useLimits,
+    usePreferences,
+    useShellActions,
+} from "../app";
 import { type Draft, draftKey } from "../lib/drafts";
 import { draftRepositories, draftTitle, pairLabel, prNumber, rawTitle } from "../lib/pulls";
 import { isActive } from "../lib/reviews";
@@ -23,7 +32,7 @@ const filterThreshold = 5;
 
 /** Narrows the list to checks with something to fix, to look at, or nothing left. */
 function QueueFilters() {
-    const checks = useContext(AppContext)?.checks;
+    const checks = useContext(ChecksContext);
     if (!checks) {
         return null;
     }
@@ -59,9 +68,10 @@ function QueueFilters() {
 
 /** Every card is 64px: the title on one line, then where it comes from and its status. */
 function QueueRow({ draft }: { draft: Draft }) {
-    const { checks, setSettings, edit } = useApp();
+    const checks = useChecks();
+    const { setSettings, edit } = useShellActions();
     const key = draftKey(draft);
-    const run = checks.queue.runs.get(key);
+    const run = checks.runs.get(key);
     const active = isActive(run);
     const step = run && active ? runningStep(run) : null;
     const state = outcome(run);
@@ -154,8 +164,9 @@ function QueueRow({ draft }: { draft: Draft }) {
 }
 
 function Queue() {
-    const app = useContext(AppContext);
-    const checks = app?.checks;
+    // Neither exists while the app loads.
+    const checks = useContext(ChecksContext);
+    const actions = useContext(ShellActionsContext);
     const search = checks?.search ?? "";
 
     function onKeydown(event: KeyboardEvent) {
@@ -217,7 +228,7 @@ function Queue() {
                     aria-label="Check a pull request"
                     title={"Check a pull request " + shortcut("N")}
                     aria-keyshortcuts={ariaShortcut("N")}
-                    onClick={() => app?.compose()}
+                    onClick={() => actions?.compose()}
                 >
                     <Icon name="plus" size={16} />
                 </button>
@@ -263,7 +274,7 @@ function Queue() {
 }
 
 function ThemeSwitch() {
-    const preferences = useContext(AppContext)?.preferences;
+    const preferences = useContext(PreferencesContext);
     const dark = preferences?.theme === "dark";
     return (
         <Switch
@@ -279,19 +290,22 @@ function ThemeSwitch() {
 }
 
 export function Sidebar({ usage }: { usage?: string }) {
-    const app = useContext(AppContext);
+    // None of these exists while the app loads: the sidebar then shows its frame only.
+    const preferences = useContext(PreferencesContext);
+    const shell = useContext(ShellContext);
+    const actions = useContext(ShellActionsContext);
 
     return (
-        <aside id="sidebar" className="sidebar" aria-label="Checks" inert={!app}>
+        <aside id="sidebar" className="sidebar" aria-label="Checks" inert={!preferences}>
             <div className="titlebar-space sidebar-top" aria-hidden="true" />
-            <Brand>{app && <UpdateButton />}</Brand>
+            <Brand>{preferences && <UpdateButton />}</Brand>
             <Queue />
             <footer className="sidebar-footer">
-                {app ? (
+                {preferences ? (
                     <UsagePanel
-                        agent={app.preferences.config.agent}
+                        agent={preferences.config.agent}
                         saved={usage}
-                        codexPath={app.preferences.config.codex ?? ""}
+                        codexPath={preferences.config.codex ?? ""}
                     />
                 ) : (
                     <UsageView
@@ -307,8 +321,8 @@ export function Sidebar({ usage }: { usage?: string }) {
                             id="nav-settings"
                             className="track-button"
                             aria-keyshortcuts={ariaShortcut("Comma")}
-                            aria-current={app?.settings ? "page" : undefined}
-                            onClick={() => app?.setSettings(!app.settings)}
+                            aria-current={shell?.settings ? "page" : undefined}
+                            onClick={() => actions?.setSettings(!shell?.settings)}
                         >
                             <Icon name="sliders" />
                             <span className="track-label">Settings</span>
@@ -339,7 +353,8 @@ function clearWidth() {
  * 240 and 400px, or double-click to go back to 288px.
  */
 export function SidebarHandle() {
-    const { sidebar } = useApp().preferences;
+    const { sidebar } = usePreferences();
+    const limits = useLimits();
 
     function startDrag(event: PointerEvent) {
         if (event.button !== 0) {
@@ -353,7 +368,7 @@ export function SidebarHandle() {
         document.documentElement.dataset.resizing = "true";
 
         const move = (moved: globalThis.PointerEvent) => {
-            now = clampWidth(from + moved.clientX - x);
+            now = clampWidth(from + moved.clientX - x, limits);
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
                 showWidth(now);
@@ -399,8 +414,8 @@ export function SidebarHandle() {
             aria-orientation="vertical"
             aria-label="Sidebar width"
             aria-controls="sidebar"
-            aria-valuemin={sidebarWidths.min}
-            aria-valuemax={sidebarWidths.max}
+            aria-valuemin={limits.minSidebarWidth}
+            aria-valuemax={limits.maxSidebarWidth}
             aria-valuenow={sidebar.width}
             tabIndex={0}
             title="Drag to resize · Double-click to reset"

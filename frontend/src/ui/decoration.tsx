@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useVersion } from "../app";
 import { AppIcon } from "./wizard";
 
 /**
@@ -6,6 +7,7 @@ import { AppIcon } from "./wizard";
  * the character, the name is set like a page title, and the version and update link sit below.
  */
 export function Brand({ children }: { children?: ReactNode }) {
+    const version = useVersion();
     return (
         <div className="brand">
             <AppIcon className="brand-mark" />
@@ -13,11 +15,11 @@ export function Brand({ children }: { children?: ReactNode }) {
                 <span className="brand-name" title="Obvizard: catch the obvious before you review.">
                     Obvizard
                 </span>
-                {/* From build/config.yml, read when the frontend is built: see VERSION.md. */}
+                {/* From build/config.yml, as Go read it: see VERSION.md. */}
                 <span className="brand-release">
-                    {__APP_VERSION__ && (
-                        <span className="brand-version" aria-label={`Version ${__APP_VERSION__}`}>
-                            v{__APP_VERSION__}
+                    {version && (
+                        <span className="brand-version" aria-label={`Version ${version}`}>
+                            v{version}
                         </span>
                     )}
                     {children}

@@ -1,3 +1,17 @@
+import { Accent as AccentName } from "../../bindings/obvizard/internal/storage";
+
+/** An accent colour, as Go names them (storage.Accent). */
+export type Accent = Exclude<AccentName, AccentName.$zero>;
+
+interface Palette {
+    id: Accent;
+    name: string;
+    light: string;
+    dark: string;
+    hat: string;
+    edge: string;
+}
+
 /**
  * The accent colours. Each one only drives the accent (buttons, selection, focus, links, progress
  * and the wizard's hat); severity colours never change. None sits near red, amber or green, which
@@ -6,7 +20,7 @@
  */
 export const palettes = [
     {
-        id: "gold",
+        id: AccentName.AccentGold,
         name: "Gold",
         light: "#F2B124",
         dark: "#FFD66B",
@@ -14,7 +28,7 @@ export const palettes = [
         edge: "#956400",
     },
     {
-        id: "arcane",
+        id: AccentName.AccentArcane,
         name: "Arcane",
         light: "#7C3FD0",
         dark: "#B784F0",
@@ -22,7 +36,7 @@ export const palettes = [
         edge: "#7C3FD0",
     },
     {
-        id: "midnight",
+        id: AccentName.AccentMidnight,
         name: "Midnight",
         light: "#4F46E5",
         dark: "#A5B4FC",
@@ -30,7 +44,7 @@ export const palettes = [
         edge: "#4F46E5",
     },
     {
-        id: "ocean",
+        id: AccentName.AccentOcean,
         name: "Ocean",
         light: "#0369A1",
         dark: "#7DD3FC",
@@ -38,7 +52,7 @@ export const palettes = [
         edge: "#0369A1",
     },
     {
-        id: "fuchsia",
+        id: AccentName.AccentFuchsia,
         name: "Fuchsia",
         light: "#A21CAF",
         dark: "#F0ABFC",
@@ -46,26 +60,33 @@ export const palettes = [
         edge: "#A21CAF",
     },
     {
-        id: "graphite",
+        id: AccentName.AccentGraphite,
         name: "Graphite",
         light: "#1F2937",
         dark: "#E5E7EB",
         hat: "#9CA3AF",
         edge: "#374151",
     },
-] as const;
+] as const satisfies readonly Palette[];
 
-export type Accent = (typeof palettes)[number]["id"];
+/** Fails to compile when Go names an accent that has no palette here. */
+type Missing = Exclude<Accent, (typeof palettes)[number]["id"]>;
+export const everyAccentHasAPalette: [Missing] extends [never] ? true : never = true;
+
 export type Mode = "light" | "dark" | "system";
 
-export const defaultAccent: Accent = "gold";
+export const defaultAccent: Accent = AccentName.AccentGold;
 
 export function isAccent(value: unknown): value is Accent {
     return palettes.some((palette) => palette.id === value);
 }
 
 /** Palettes removed because they sat next to a severity colour, and the closest one left. */
-const retiredAccents: Record<string, Accent> = { lagoon: "ocean", rose: "fuchsia", mocha: "gold" };
+const retiredAccents: Record<string, Accent> = {
+    lagoon: AccentName.AccentOcean,
+    rose: AccentName.AccentFuchsia,
+    mocha: AccentName.AccentGold,
+};
 
 /** The accent to use for a saved value: retired palettes move to their closest successor. */
 export function accentFrom(value: unknown): Accent {

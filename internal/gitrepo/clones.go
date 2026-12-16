@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -147,7 +149,11 @@ func (s *Store) RemoveClone(repository string) error {
 	if err := os.RemoveAll(path); err != nil {
 		return err
 	}
-	// The owner's folder goes with its last clone.
-	os.Remove(filepath.Dir(path))
+	// The owner's folder goes with its last clone: it stays, as expected,
+	// while it holds another one.
+	owner := filepath.Dir(path)
+	if err := os.Remove(owner); err != nil && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("could not remove the empty folder of a repository owner", "folder", owner, "error", err)
+	}
 	return nil
 }

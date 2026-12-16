@@ -1,5 +1,5 @@
 import { useRef, useState, type SubmitEvent } from "react";
-import { useApp } from "../app";
+import { useChecks, useFeedback, useShellActions } from "../app";
 import { addDraft, draftKey, makeDraft, maxPulls, normalizePR, relatedUrls } from "../lib/drafts";
 import { draftUrls } from "../lib/pulls";
 import { isActive } from "../lib/reviews";
@@ -15,7 +15,9 @@ interface RelatedField {
 }
 
 export function Composer({ primary }: { primary: string }) {
-    const { checks, feedback, setComposer, setSettings, confirm, start } = useApp();
+    const checks = useChecks();
+    const feedback = useFeedback();
+    const { setComposer, setSettings, confirm, start } = useShellActions();
     const { drafts, queue, saving } = checks;
     const linking = Boolean(primary);
     // Adding to a check that already reads several pull requests keeps them, then asks for one more.

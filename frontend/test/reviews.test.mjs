@@ -7,7 +7,6 @@ import { createServer } from "vite";
 const stub = fileURLToPath(new URL("./wails.mjs", import.meta.url));
 const vite = await createServer({
     configFile: false,
-    define: { __APP_VERSION__: JSON.stringify("test") },
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
     resolve: {
@@ -83,29 +82,26 @@ test("Markdown preserves gaps, legacy counts and incomplete reviews with no reas
     assert.doesNotMatch(reportMarkdown(report, draft), /Partial review|couldn't check/);
 });
 
-function setup(saved = [], existing = []) {
+// A check as the backend saved it.
+const savedRun = { status: "done", entries: [], report, previous: null };
+
+function setup(saved = [], existing = [], journalEntries = 160) {
     const starts = [],
-        writes = [],
+        forgotten = [],
         warnings = [];
     Object.assign(ReviewService, {
         ReviewJobs: async () => existing,
         StartReview: async (request) => {
             starts.push(request);
         },
-        ForgetReview: async () => {},
+        ForgetReview: async (jobId) => {
+            forgotten.push(jobId);
+        },
         CancelReview: async () => {
             throw new Error("offline");
         },
     });
-    StorageService.SaveReport = async (_, generation, value) => {
-        writes.push({ generation, value: JSON.parse(value) });
-        return true;
-    };
-    const queue = new ReviewQueue(
-        saved,
-        () => {},
-        (warning) => warnings.push(warning)
-    );
+    const queue = new ReviewQueue(saved, (warning) => warnings.push(warning), journalEntries);
     const disconnect = queue.connect();
     const start = () => queue.enqueue(draft, { agent: "codex" }, "high", {});
     const job = (status, generation = 1) => ({
@@ -115,6 +111,7 @@ function setup(saved = [], existing = []) {
         status,
         entries: [],
         effort: "high",
+        previous: null,
         ...(status === "done" ? { report } : {}),
     });
     return {
@@ -123,7 +120,7 @@ function setup(saved = [], existing = []) {
         start,
         job,
         starts,
-        writes,
+        forgotten,
         warnings,
         run: () => queue.runs.get(key),
     };
@@ -173,8 +170,8 @@ test("a failed stop resynchronizes and permits retry without unlocking the draft
     assert.equal(run().status, "cancelled");
 });
 
-test("completion racing with stop is saved once and stale events cannot revive the run", async () => {
-    const { queue, start, job, run, writes } = setup();
+test("completion racing with stop ends the check once and stale events cannot revive the run", async () => {
+    const { queue, start, job, run, forgotten, starts } = setup();
     start();
     const previous = job("cancelled");
     ReviewService.CancelReview = async () => {
@@ -183,7 +180,7 @@ test("completion racing with stop is saved once and stale events cannot revive t
     };
     await queue.cancel(key);
     assert.equal(run().status, "done");
-    assert.equal(writes.length, 1);
+    assert.deepEqual(forgotten, [starts[0].jobId]);
     start();
     Events.emit("review:state", job("done", 2));
     await tick();
@@ -191,20 +188,24 @@ test("completion racing with stop is saved once and stale events cannot revive t
     Events.emit("review:state", { ...previous, status: "done", report });
     await tick();
     assert.equal(run().status, "done");
+    assert.equal(run().generation, 2);
     assert.deepEqual(
-        writes.map((w) => w.generation),
-        [1, 2]
+        forgotten,
+        starts.map((request) => request.jobId)
     );
 });
 
-test("a rejected stale save never publishes the old report", async () => {
+test("a report the backend discarded as superseded is never published", async () => {
     const { start, job, run, warnings } = setup();
-    StorageService.SaveReport = async () => false;
     StorageService.Load = async () => ({
-        reviews: [{ ...draft, generation: 2, report: JSON.stringify(report) }],
+        reviews: [{ ...draft, generation: 2, run: { ...savedRun, generation: 2 }, triage: null }],
     });
     start();
-    Events.emit("review:state", { ...job("done"), report: { ...report, summary: "Old" } });
+    Events.emit("review:state", {
+        ...job("done"),
+        superseded: true,
+        report: { ...report, summary: "Old" },
+    });
     assert.equal(run().report, undefined);
     await tick();
     assert.equal(run().report.summary, "Current");
@@ -214,27 +215,101 @@ test("a rejected stale save never publishes the old report", async () => {
 test("only the persisted generation reconnects after reload", async () => {
     const old = { ...draft, generation: 1, jobId: "old", status: "done", report };
     const current = { ...draft, generation: 2, jobId: "new", status: "running", effort: "high" };
-    const { run, writes } = setup([{ ...draft, generation: 2, report: "" }], [old, current]);
+    const { run, forgotten } = setup([{ ...draft, generation: 2, run: null }], [old, current]);
     await tick();
     assert.equal(run().status, "running");
     assert.equal(run().effort, "high");
-    assert.equal(writes.length, 0);
+    assert.equal(forgotten.length, 0);
+});
+
+test("a report the backend couldn't save is shown, and saved again after a reload", async () => {
+    const { start, job, run, warnings, forgotten, queue } = setup();
+    start();
+    const unsaved = { ...job("done"), saveError: "Couldn't save it." };
+    Events.emit("review:state", unsaved);
+    Events.emit("review:state", unsaved);
+    assert.equal(run().report.summary, "Current");
+    assert.deepEqual(warnings, ["Couldn't save it."]);
+    // The backend keeps the report: the page doesn't let go of the check.
+    assert.equal(forgotten.length, 0);
+    assert.equal(queue.hasActiveJobs(), false);
+
+    const retried = [];
+    const reloaded = setup([{ ...draft, generation: 1, run: null, triage: null }], [unsaved]);
+    ReviewService.RetrySave = async (jobId) => {
+        retried.push(jobId);
+        return { ...unsaved, saveError: "" };
+    };
+    await tick();
+    await tick();
+    assert.deepEqual(retried, [unsaved.jobId]);
+    assert.equal(reloaded.run().report.summary, "Current");
+    assert.deepEqual(reloaded.forgotten, [unsaved.jobId]);
+    assert.equal(reloaded.warnings.length, 0);
+});
+
+test("every change publishes new runs and leaves the published ones as they were", async () => {
+    const { queue, start, job, run } = setup();
+    let changes = 0;
+    const unsubscribe = queue.subscribe(() => changes++);
+    const empty = queue.getSnapshot();
+    start();
+    const queued = queue.getSnapshot();
+    assert.notEqual(queued, empty);
+    assert.equal(empty.size, 0);
+    Events.emit("review:state", job("running"));
+    const running = run();
+    Events.emit("review:progress", {
+        jobId: job("running").jobId,
+        stage: "setup",
+        message: "Checking",
+        at: 1,
+    });
+    assert.equal(run().entries.length, 1);
+    assert.notEqual(run(), running);
+    assert.equal(running.entries.length, 0);
+    assert.equal(queued.get(key).status, "queued");
+    assert.equal(queue.getSnapshot(), queue.getSnapshot());
+    assert.equal(changes, 3);
+    unsubscribe();
+    Events.emit("review:state", job("done"));
+    await tick();
+    assert.equal(changes, 3);
+    assert.equal(run().status, "done");
+});
+
+test("a check keeps as many progress messages as the backend does", () => {
+    const { start, job, run } = setup([], [], 2);
+    start();
+    Events.emit("review:state", job("running"));
+    for (const message of ["one", "two", "three"]) {
+        Events.emit("review:progress", {
+            jobId: job("running").jobId,
+            stage: "assistant",
+            message,
+            at: 1,
+        });
+    }
+    assert.deepEqual(
+        run().entries.map((entry) => entry.message),
+        ["two", "three"]
+    );
 });
 
 test("disconnecting stops progress and ignores an outstanding reload", async () => {
     const job = { ...draft, generation: 1, jobId: "late", status: "running" };
-    const { run, disconnect } = setup([{ ...draft, generation: 1, report: "" }], [job]);
+    const { run, disconnect } = setup([{ ...draft, generation: 1, run: null }], [job]);
     disconnect();
     Events.emit("review:state", job);
     await tick();
     assert.equal(run(), undefined);
 });
 
-test("a broken report does not prevent other checks from opening", () => {
+test("a check whose saved report can't be read opens without it, next to the others", () => {
     const broken = { primary: "https://github.com/acme/app/pull/43" };
     const { run, queue } = setup([
-        { ...broken, report: JSON.stringify({ ...report, findings: [null] }) },
-        { ...draft, report: JSON.stringify(report) },
+        { ...broken, generation: 1, run: null, triage: null },
+        { ...draft, generation: 2, run: savedRun, triage: null },
     ]);
     assert.equal(queue.runs.get(draftKey(broken)), undefined);
     assert.equal(run().report.summary, "Current");
@@ -281,7 +356,7 @@ test("search matches the second pull request by URL, title and branch", async ()
 test("the React report shows coverage gaps and escapes code excerpts", async () => {
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { AppContext } = await vite.ssrLoadModule("/src/app.ts");
+    const { FeedbackContext, ShellContext } = await vite.ssrLoadModule("/src/app.ts");
     const { ReportView } = await vite.ssrLoadModule("/src/review/report.tsx");
     const excerpt = [{ line: 42, kind: "added", text: "<em>source</em>" }];
     const partial = {
@@ -293,13 +368,17 @@ test("the React report shows coverage gaps and escapes code excerpts", async () 
     };
     const html = renderToStaticMarkup(
         createElement(
-            AppContext,
+            FeedbackContext,
             { value: {} },
-            createElement(ReportView, {
-                report: partial,
-                run: { status: "done", entries: [] },
-                onTriage: () => undefined,
-            })
+            createElement(
+                ShellContext,
+                { value: {} },
+                createElement(ReportView, {
+                    report: partial,
+                    run: { status: "done", entries: [] },
+                    onTriage: () => undefined,
+                })
+            )
         )
     );
     assert.match(html, /Partial review/);

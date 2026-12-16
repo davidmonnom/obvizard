@@ -1,6 +1,6 @@
-import { useEffect, useCallback, useReducer, useRef, useState } from "react";
+import { useEffect, useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { StorageService } from "../bindings/obvizard/internal/app";
-import type { Review } from "../bindings/obvizard/internal/storage";
+import type { SavedReview } from "../bindings/obvizard/internal/app";
 import { draftKey, restoreDrafts, type Draft } from "./lib/drafts";
 import { ReviewQueue } from "./lib/reviews";
 import {
@@ -13,23 +13,29 @@ import {
 
 export type Tab = "activity" | "chat" | "details" | "findings";
 
-export function useChecks(saved: Review[], warn: (text: string) => void) {
+/** The queue of checks with their runs, and what the sidebar shows of them. */
+export function useChecksState(
+    saved: SavedReview[],
+    warn: (text: string) => void,
+    journalEntries: number
+) {
     const [drafts, setDrafts] = useState(() => restoreDrafts(saved));
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<StatusFilter>("all");
     const [selection, setSelection] = useState("");
     const [chosenTab, setTab] = useState<Tab>();
     const [saving, setSaving] = useState(false);
-    const [revision, refresh] = useReducer((n) => n + 1, 0);
-    const [queue] = useState(() => new ReviewQueue(saved, refresh, warn));
-    const groups = groupDrafts(drafts, search, queue.runs, filter);
-    const counts = filterCounts(drafts, search, queue.runs);
+    const [queue] = useState(() => new ReviewQueue(saved, warn, journalEntries));
+    // The queue publishes a new map of runs with every change.
+    const runs = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
+    const groups = groupDrafts(drafts, search, runs, filter);
+    const counts = filterCounts(drafts, search, runs);
     const visible = groups.flatMap((group) => group.items);
     const draft =
         (visible.length ? visible : drafts).find((item) => draftKey(item) === selection) ??
         visible[0];
     const selected = draft ? draftKey(draft) : "";
-    const run = queue.runs.get(selected);
+    const run = runs.get(selected);
     const complete = Boolean(run?.report);
     const [wasComplete, setWasComplete] = useState(complete);
     const tab = chosenTab ?? (complete ? "findings" : "activity");
@@ -63,7 +69,7 @@ export function useChecks(saved: Review[], warn: (text: string) => void) {
     useEffect(() => queue.connect(), [queue]);
 
     const restore = useCallback(
-        (reviews: Review[]) => {
+        (reviews: SavedReview[]) => {
             queue.restoreReports(reviews);
             setDrafts(restoreDrafts(reviews));
         },
@@ -121,10 +127,11 @@ export function useChecks(saved: Review[], warn: (text: string) => void) {
             current = false;
             window.removeEventListener("focus", reload);
         };
-    }, [drafts, queue, revision, saving, restore]);
+    }, [drafts, queue, runs, saving, restore]);
 
     return {
         queue,
+        runs,
         drafts,
         draft,
         run,

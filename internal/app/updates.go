@@ -100,15 +100,16 @@ type updateEngine interface {
 // UpdateService keeps the release and its verification data on the Go side.
 // Only the version the user actually saw can be installed.
 type UpdateService struct {
-	current   string
-	jobs      *jobs
+	current string
+	// gate tells whether checks or answers are in progress.
+	gate      *activity
 	engine    updateEngine
 	mu        sync.Mutex
 	available string
 }
 
-func NewUpdateService(version string, reviews *ReviewService) *UpdateService {
-	return &UpdateService{current: version, jobs: &reviews.jobs}
+func newUpdateService(version string, gate *activity) *UpdateService {
+	return &UpdateService{current: version, gate: gate}
 }
 
 func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptions) error {
@@ -175,15 +176,15 @@ func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error
 	if version == "" || version != s.available || s.engine == nil {
 		return errors.New("Check for updates again before installing.")
 	}
-	if !s.jobs.beginUpdate() {
+	if !s.gate.beginUpdate() {
 		return errors.New("Finish or stop all checks and chat replies before updating.")
 	}
 	if err := s.engine.DownloadAndInstall(ctx); err != nil {
-		s.jobs.cancelUpdate()
+		s.gate.cancelUpdate()
 		return errors.New("Could not download or verify the update. Check your GitHub access and that the installation folder is writable.")
 	}
 	if err := s.engine.Restart(ctx); err != nil {
-		s.jobs.cancelUpdate()
+		s.gate.cancelUpdate()
 		return errors.New("Could not start the update helper. Reopen Obvizard and try again.")
 	}
 	s.available = ""

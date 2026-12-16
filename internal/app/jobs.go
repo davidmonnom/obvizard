@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"obvizard/internal/agent"
 	"obvizard/internal/review"
 	"obvizard/internal/storage"
 )
@@ -55,6 +56,22 @@ type ReviewJob struct {
 	// Titles are the pull requests' titles by URL, as read when the check was
 	// approved, so the page names a check while it runs.
 	Titles map[string]string `json:"titles,omitempty"`
+
+	// What follows is known once the report of a check that ended well is
+	// saved, which the service does before it says the check is done.
+
+	// Previous and PreviousUsage are those of the saved run (SavedRun).
+	Previous      []PastFinding      `json:"previous"`
+	PreviousUsage *agent.Consumption `json:"previousUsage,omitempty"`
+	// Triage are the choices made on the report this one replaces, for the
+	// page to carry to the findings reported again.
+	Triage *Triage `json:"triage,omitempty"`
+	// Superseded says the report was discarded: its draft was removed, or
+	// started again, in another window.
+	Superseded bool `json:"superseded,omitempty"`
+	// SaveError says why the report couldn't be saved. The check stays
+	// here with its report, and RetrySave tries again.
+	SaveError string `json:"saveError,omitempty"`
 }
 
 func (job ReviewJob) ended() bool {
@@ -65,32 +82,38 @@ type jobEntry struct {
 	job    ReviewJob
 	cancel context.CancelFunc
 	done   chan struct{}
+	// saving is set while the report is being saved, outside the lock: the
+	// check is ending, or its save is being retried.
+	saving bool
 }
 
 // jobs keeps the checks of the service until the page lets go of them.
 type jobs struct {
-	mu       sync.Mutex
-	entries  map[string]*jobEntry
-	chats    int
-	updating bool
+	// gate counts each check as work in progress, from add to end.
+	gate *activity
+
+	mu      sync.Mutex
+	entries map[string]*jobEntry
+}
+
+func newJobs(gate *activity) *jobs {
+	return &jobs{gate: gate, entries: map[string]*jobEntry{}}
 }
 
 func (j *jobs) add(ctx context.Context, store *storage.Store, request ReviewRequest, cancel context.CancelFunc) (ReviewJob, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.updating {
-		return ReviewJob{}, errors.New("Wait for Obvizard to finish updating before starting a check.")
-	}
-	if j.entries == nil {
-		j.entries = map[string]*jobEntry{}
-	}
 	if _, exists := j.entries[request.JobID]; exists {
 		return ReviewJob{}, errors.New("This check has already started.")
+	}
+	if !j.gate.begin() {
+		return ReviewJob{}, errors.New("Wait for Obvizard to finish updating before starting a check.")
 	}
 	// Reserve the generation only after rejecting duplicates. A duplicate
 	// request must never invalidate a job that is already running.
 	generation, err := store.BeginReview(ctx, storage.Draft{Primary: request.Primary, Companion: request.Companion})
 	if err != nil {
+		j.gate.end()
 		return ReviewJob{}, err
 	}
 	job := ReviewJob{
@@ -102,12 +125,12 @@ func (j *jobs) add(ctx context.Context, store *storage.Store, request ReviewRequ
 	return job.copy(), nil
 }
 
-// update changes a check that hasn't ended, and returns a copy of it.
+// update changes a check that isn't ending or ended, and returns a copy of it.
 func (j *jobs) update(jobID string, change func(*jobEntry)) (ReviewJob, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	entry, ok := j.entries[jobID]
-	if !ok || entry.job.ended() {
+	if !ok || entry.saving || entry.job.ended() {
 		return ReviewJob{}, false
 	}
 	change(entry)
@@ -135,22 +158,64 @@ func (j *jobs) record(jobID string, entry JournalEntry) {
 	})
 }
 
-func (j *jobs) end(jobID string, report review.Report, err error) (ReviewJob, bool) {
-	return j.update(jobID, func(entry *jobEntry) {
-		job := &entry.job
-		job.Ended = time.Now().UnixMilli()
-		switch {
-		case job.Status == JobStopping:
-			job.Status = JobCancelled
-		case err == nil:
-			job.Status = JobDone
-			job.Report = &report
-		default:
-			job.Status = JobError
-			job.Error = err.Error()
-		}
-		close(entry.done)
-	})
+// end records how a check ended, and returns it. The report of a check
+// that ended well goes through save first, which returns the check with what
+// saving gave: the page only hears of a result that is already in the
+// database. save runs outside the lock, as it waits for the database.
+func (j *jobs) end(jobID string, report review.Report, err error, save func(ReviewJob) ReviewJob) (ReviewJob, bool) {
+	j.mu.Lock()
+	entry, ok := j.entries[jobID]
+	if !ok || entry.saving || entry.job.ended() {
+		j.mu.Unlock()
+		return ReviewJob{}, false
+	}
+	entry.saving = true
+	job := entry.job.copy()
+	j.mu.Unlock()
+
+	job.Ended = time.Now().UnixMilli()
+	switch {
+	case job.Status == JobStopping:
+		job.Status = JobCancelled
+	case err == nil:
+		job.Status = JobDone
+		job.Report = &report
+		job = save(job)
+	default:
+		job.Status = JobError
+		job.Error = err.Error()
+	}
+
+	// A Stop that arrived while the report was being saved finds the check
+	// done: its reply says so.
+	j.mu.Lock()
+	entry.job, entry.saving = job, false
+	close(entry.done)
+	j.mu.Unlock()
+	j.gate.end()
+	return job.copy(), true
+}
+
+// resave gives the report of a check that couldn't be saved to save again,
+// and returns the check with what it gave.
+func (j *jobs) resave(jobID string, save func(ReviewJob) ReviewJob) (ReviewJob, error) {
+	j.mu.Lock()
+	entry, ok := j.entries[jobID]
+	if !ok || entry.saving || entry.job.Status != JobDone || entry.job.SaveError == "" {
+		j.mu.Unlock()
+		return ReviewJob{}, errors.New("This check has no report waiting to be saved.")
+	}
+	entry.saving = true
+	job := entry.job.copy()
+	j.mu.Unlock()
+
+	job.SaveError = ""
+	job = save(job)
+
+	j.mu.Lock()
+	entry.job, entry.saving = job, false
+	j.mu.Unlock()
+	return job.copy(), nil
 }
 
 // cancel returns the actual terminal state even if the check finished first.
@@ -162,13 +227,15 @@ func (j *jobs) cancel(ctx context.Context, jobID string) (ReviewJob, error) {
 		j.mu.Unlock()
 		return ReviewJob{}, errors.New("This check is no longer available.")
 	}
-	if !entry.job.ended() {
+	if !entry.saving && !entry.job.ended() {
 		entry.job.Status = JobStopping
 	}
 	j.mu.Unlock()
 	entry.cancel()
 	select {
 	case <-entry.done:
+		j.mu.Lock()
+		defer j.mu.Unlock()
 		return entry.job.copy(), nil
 	case <-ctx.Done():
 		return ReviewJob{}, ctx.Err()
@@ -191,7 +258,7 @@ func (j *jobs) forget(jobID string) (ReviewJob, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	entry, ok := j.entries[jobID]
-	if !ok || !entry.job.ended() {
+	if !ok || entry.saving || !entry.job.ended() {
 		return ReviewJob{}, false
 	}
 	delete(j.entries, jobID)
@@ -203,6 +270,7 @@ func (j *jobs) forget(jobID string) (ReviewJob, bool) {
 func (job ReviewJob) copy() ReviewJob {
 	job.Entries = slices.Clone(job.Entries)
 	job.Titles = maps.Clone(job.Titles)
+	job.Previous = slices.Clone(job.Previous)
 	return job
 }
 
@@ -219,45 +287,4 @@ func approvedTitles(pulls []review.PullScope) map[string]string {
 		titles[pull.URL] = pull.Title
 	}
 	return titles
-}
-
-// Count chats from registration through the final database write, including
-// time spent waiting for an assistant slot.
-func (j *jobs) beginChat() bool {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if j.updating {
-		return false
-	}
-	j.chats++
-	return true
-}
-
-func (j *jobs) endChat() {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	j.chats--
-}
-
-// Reserve the idle queue under the same lock as add and beginChat, so no
-// new work can start before Wails takes over the restart.
-func (j *jobs) beginUpdate() bool {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if j.updating || j.chats != 0 {
-		return false
-	}
-	for _, entry := range j.entries {
-		if !entry.job.ended() {
-			return false
-		}
-	}
-	j.updating = true
-	return true
-}
-
-func (j *jobs) cancelUpdate() {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	j.updating = false
 }

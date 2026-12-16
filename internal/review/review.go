@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -192,9 +193,13 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 	// Only the small files stay with a kept conversation: the diffs and the
 	// prompts. The code takes space, and Restore brings it back. Pruning
 	// first also removes the worktrees from the clones.
-	Prune(dir, r.folders)
+	if pruneErr := Prune(dir, r.folders); pruneErr != nil {
+		slog.Warn("could not remove the code of a check", "folder", dir, "error", pruneErr)
+	}
 	if err != nil || !r.keep {
-		os.RemoveAll(dir)
+		if removeErr := os.RemoveAll(dir); removeErr != nil {
+			slog.Warn("could not remove the analysis folder of a check", "folder", dir, "error", removeErr)
+		}
 	}
 	return result, err
 }
@@ -400,13 +405,13 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	}
 	instructions := r.instructions.Source()
 	offered := r.offerTools()
-	r.observe.Progress(StageClaude, fmt.Sprintf("Starting %s in read-only mode · Effort %s", r.Agent.Name(), r.effort))
-	r.observe.Progress(StageClaude, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
+	r.observe.Progress(StageAssistant, fmt.Sprintf("Starting %s in read-only mode · Effort %s", r.Agent.Name(), r.effort))
+	r.observe.Progress(StageAssistant, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
 		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + " Review this manifest:\n" + string(manifest),
 		Persist: r.keep, Tools: offered,
-	}, r.observer(StageClaude))
+	}, r.observer(StageAssistant))
 	if err != nil {
 		return Report{}, "", err
 	}
@@ -497,11 +502,11 @@ func (r *run) offerTools() *agent.Tools {
 	}
 	offered, err := r.Tools.Offer(r.dir, sources)
 	if err != nil {
-		r.observe.Progress(StageClaude, "Obvizard's tools are unavailable: "+err.Error())
+		r.observe.Progress(StageAssistant, "Obvizard's tools are unavailable: "+err.Error())
 		return nil
 	}
 	if offered != nil {
-		r.observe.Progress(StageClaude, "Tools offered · "+strings.Join(offered.Names, ", "))
+		r.observe.Progress(StageAssistant, "Tools offered · "+strings.Join(offered.Names, ", "))
 	}
 	return offered
 }

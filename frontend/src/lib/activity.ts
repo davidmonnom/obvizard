@@ -14,7 +14,7 @@ function stageHeadline(stage: Stage, reader: string): string {
             return "Fetching the pull request";
         case Stage.StageSources:
             return "Preparing the code";
-        case Stage.StageClaude:
+        case Stage.StageAssistant:
             return `${reader} is reading the code`;
         case Stage.StageReport:
             return "Checking the results";
@@ -44,7 +44,7 @@ export const stepNames: Record<string, string> = {
     [Stage.StageSetup]: "Check setup",
     [Stage.StageGitHub]: "Fetch the PR",
     [Stage.StageSources]: "Prepare the code",
-    [Stage.StageClaude]: "Review the changes",
+    [Stage.StageAssistant]: "Review the changes",
     [Stage.StageReport]: "Check the results",
 };
 
@@ -84,7 +84,7 @@ export function fileName(path: string): string {
     return path.split("/").at(-1) ?? path;
 }
 
-export function countCalls(entries: JournalEntry[]): { reads: number; searches: number } {
+export function countCalls(entries: readonly JournalEntry[]): { reads: number; searches: number } {
     let reads = 0;
     let searches = 0;
     for (const entry of entries) {
@@ -145,7 +145,7 @@ export function progress(run: ReviewRun, repositories: string[]) {
 }
 
 /** Fold consecutive tool calls, preserving newest-first order. */
-export function logGroups(entries: JournalEntry[]) {
+export function logGroups(entries: readonly JournalEntry[]) {
     const groups: JournalEntry[][] = [];
     for (const entry of [...entries].reverse()) {
         const last = groups.at(-1);

@@ -1,14 +1,14 @@
 //go:build (darwin && arm64 && !ios) || (linux && amd64 && !android)
 
-// Obvizard takes a first pass at GitHub pull requests with Claude Code and
-// points out obvious bugs and clear points of attention.
+// Obvizard takes a first pass at GitHub pull requests with Claude Code or
+// Codex and points out obvious bugs and clear points of attention.
 package main
 
 import (
 	"context"
 	"embed"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"regexp"
 
@@ -29,7 +29,8 @@ var assets embed.FS
 //go:embed build/config.yml
 var buildConfig string
 
-// Use the same version as the sidebar, including for local production builds.
+// appVersion is the version under info: in build/config.yml. The page takes
+// it from here, so the sidebar and the updater never disagree.
 func appVersion() string {
 	match := regexp.MustCompile(`(?ms)^info:.*?^  version: "([^"]+)"`).FindStringSubmatch(buildConfig)
 	if len(match) != 2 {
@@ -57,31 +58,33 @@ func main() {
 	app.RunToolsIfRequested()
 	cacheRoot, err := archivecache.DefaultRoot()
 	if err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
 	databasePath, err := storage.DefaultPath()
 	if err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
 	sessionsRoot, err := app.SessionsRoot()
 	if err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
-	cache := archivecache.New(cacheRoot, archivecache.DefaultLimit)
-	saved := app.NewStorageService(databasePath)
-	clones := repositories()
-	reviews := app.NewReviewService(cache, clones, concurrentReviews, saved, sessionsRoot)
+	services := app.NewServices(app.Config{
+		Version: appVersion(), DatabasePath: databasePath, SessionsRoot: sessionsRoot,
+		Archives: archivecache.New(cacheRoot, archivecache.DefaultLimit), Repositories: repositories(),
+		ConcurrentReviews: concurrentReviews, ConcurrentChats: concurrentChats,
+	})
 
 	obvizard := application.New(application.Options{
 		Name:        "Obvizard",
 		Description: "Catch the obvious before you review: a first pass on GitHub pull requests",
 		Services: []application.Service{
-			application.NewService(&app.WorkspaceService{}),
-			application.NewService(saved),
-			application.NewService(app.NewCodeCacheService(cache, clones)),
-			application.NewService(reviews),
-			application.NewService(app.NewChatService(reviews, concurrentChats)),
-			application.NewService(app.NewUpdateService(appVersion(), reviews)),
+			application.NewService(services.Workspace),
+			// The storage service opens the database the next ones read at startup.
+			application.NewService(services.Storage),
+			application.NewService(services.CodeCache),
+			application.NewService(services.Reviews),
+			application.NewService(services.Chat),
+			application.NewService(services.Updates),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -111,8 +114,14 @@ func main() {
 	configureWindow(obvizard, options)
 
 	if err := obvizard.Run(); err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
+}
+
+// fatal reports why Obvizard can't start or go on, and stops it.
+func fatal(err error) {
+	slog.Error("Obvizard stopped", "error", err)
+	os.Exit(1)
 }
 
 // moveFormerData moves what the app saved under its former name. If it can't,
@@ -124,7 +133,7 @@ func moveFormerData() {
 		return
 	}
 	if err := formername.MoveData(config, cache); err != nil {
-		log.Printf("could not move the data saved under the former name: %v", err)
+		slog.Warn("could not move the data saved under the former name", "error", err)
 	}
 }
 
@@ -133,12 +142,12 @@ func moveFormerData() {
 func repositories() *gitrepo.Store {
 	root, err := gitrepo.DefaultRoot()
 	if err != nil {
-		log.Print(err)
+		slog.Warn("checks will read archives without Git history", "error", err)
 		return nil
 	}
 	git, err := gitrepo.Find(context.Background())
 	if err != nil {
-		log.Print(err)
+		slog.Warn("checks will read archives without Git history", "error", err)
 		return nil
 	}
 	return gitrepo.New(root, git)

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Kind } from "../../bindings/obvizard/internal/agent";
-import { useApp } from "../app";
+import { useLimits, usePreferences, useShell } from "../app";
 import { assistantName, sharingReminder } from "../lib/assistant";
 import { effortName, levels } from "../lib/effort";
 import { type Mode, palettes } from "../lib/palettes";
@@ -46,7 +46,7 @@ function SettingRow({
 }
 
 function PathField({ field }: { field: Field }) {
-    const { preferences } = useApp();
+    const preferences = usePreferences();
     const { config, report, choose, update, check, showResult, rechecking } = preferences;
     const [editing, setEditing] = useState(false);
     const instructions = field === "instructions";
@@ -116,7 +116,8 @@ function PathField({ field }: { field: Field }) {
 }
 
 export function Settings() {
-    const { settings, preferences } = useApp();
+    const { settings } = useShell();
+    const preferences = usePreferences();
     const { config, setAgent, effort, changeEffort, missing, save, update } = preferences;
 
     useEffect(() => {
@@ -235,7 +236,10 @@ const modes: readonly { value: Mode; label: string; icon: "sun" | "moon" | "moni
 
 /** Mode and accent colour: native radios, so arrow keys move the choice; each applies right away. */
 function Appearance() {
-    const { mode, accent, changeTheme, changeAccent } = useApp().preferences;
+    const { mode, accent, changeTheme, changeAccent } = usePreferences();
+    // Only the accents Go accepts can be chosen: one it doesn't know couldn't be saved.
+    const { accents } = useLimits();
+    const offered = palettes.filter((palette) => accents?.includes(palette.id));
     return (
         <section className="settings-card" aria-labelledby="appearance-title">
             <header>
@@ -264,7 +268,7 @@ function Appearance() {
                 hint="Buttons, selection and the wizard's hat. Severity colours never change."
             >
                 <div className="accent-grid">
-                    {palettes.map((palette) => (
+                    {offered.map((palette) => (
                         <label
                             key={palette.id}
                             className="accent-tile"

@@ -1,16 +1,35 @@
-import { createContext, useContext, useState } from "react";
-import type { State } from "../bindings/obvizard/internal/storage";
-import { draftKey, type Draft } from "./lib/drafts";
-import { draftUrls, pairLabel } from "./lib/pulls";
-import { copyText } from "./lib/report";
-import { isActive } from "./lib/reviews";
-import { usePreferences } from "./settings/use_preferences";
-import { useChecks } from "./use_checks";
-import { useFeedback } from "./ui/feedback";
-import { errorMessage } from "./lib/errors";
-import { isTyping, useShortcut } from "./lib/hooks";
+import { type Context, createContext, useContext } from "react";
+import type { Limits } from "../bindings/obvizard/internal/app";
+import type { Draft } from "./lib/drafts";
+import type { usePreferencesState } from "./settings/use_preferences";
+import type { Notice } from "./ui/feedback";
+import type { useChecksState } from "./use_checks";
 
-interface Question {
+/**
+ * The state of the app, one context per area, so a component renders again only for what it reads:
+ * a progress message of a check doesn't reach Settings, and a toast doesn't reach the report.
+ * The providers are in providers.tsx.
+ */
+
+/** Tells the person what happened. These never change: calling them causes no render. */
+export interface Feedback {
+    /** Shows an error above the check, or clears it with "". */
+    warn: (text: string) => void;
+    notify: (next: Notice) => void;
+    dismiss: (undo?: boolean) => void;
+    copy: (text: string) => Promise<void>;
+}
+
+/** What `warn` and `notify` currently show. */
+export interface Notices {
+    error: string;
+    notice?: Notice;
+}
+
+export type Preferences = ReturnType<typeof usePreferencesState>;
+export type Checks = ReturnType<typeof useChecksState>;
+
+export interface Question {
     title: string;
     description: string;
     action: string;
@@ -18,174 +37,60 @@ interface Question {
     resolve: (confirmed: boolean) => void;
 }
 
-export function useController(initial: State) {
-    const feedback = useFeedback();
-    const preferences = usePreferences(initial.preferences ?? {}, feedback.warn);
-    const checks = useChecks(initial.reviews ?? [], feedback.warn);
-    const { queue, selected, run, draft, drafts, saving } = checks;
-    const [settings, setSettings] = useState(false);
-    const [composer, setComposer] = useState<string>();
-    const [approval, setApproval] = useState<Draft>();
-    const [question, setQuestion] = useState<Question>();
+/** Which page and dialogs are open. */
+export interface Shell {
+    settings: boolean;
+    /** The link the "new check" dialog opens with, or undefined while it is closed. */
+    composer?: string;
+    /** The check waiting for approval. */
+    approval?: Draft;
+    question?: Question;
+}
 
-    async function copy(text: string) {
-        try {
-            await copyText(text);
-            feedback.notify({ text: "Copied to clipboard", done: true });
-        } catch {
-            feedback.warn("Obvizard couldn't copy to the clipboard.");
-        }
-    }
-
-    function confirm(
+/** What opens pages and dialogs, and acts on the checks through them. */
+export interface ShellActions {
+    setSettings: (open: boolean) => void;
+    setComposer: (primary: string | undefined) => void;
+    setApproval: (draft: Draft | undefined) => void;
+    compose: (primary?: string) => void;
+    findCheck: () => void;
+    start: (item: Draft) => void;
+    /** Separates or removes a check. `ask` confirms even when no report would be lost. */
+    edit: (item: Draft, split: boolean, ask?: boolean) => Promise<void>;
+    confirm: (
         title: string,
         description: string,
         action: string,
-        tone: Question["tone"] = "danger"
-    ) {
-        return new Promise<boolean>((resolve) =>
-            setQuestion({ title, description, action, tone, resolve })
-        );
-    }
-
-    function findCheck() {
-        setSettings(false);
-        requestAnimationFrame(() =>
-            document.querySelector<HTMLInputElement>("#queue-search")?.select()
-        );
-    }
-
-    function compose(primary = "") {
-        if (!saving) {
-            setComposer(primary);
-        }
-    }
-
-    function start(item: Draft) {
-        if (isActive(queue.runs.get(draftKey(item)))) {
-            return;
-        }
-        if (!preferences.config.instructions) {
-            setSettings(true);
-            preferences.setMissing(true);
-            return;
-        }
-        setApproval(item);
-    }
-
-    /** Separates or removes a check. `ask` confirms even when no report would be lost. */
-    async function edit(item: Draft, split: boolean, ask = false) {
-        const current = queue.runs.get(draftKey(item));
-        if (saving || isActive(current)) {
-            return;
-        }
-        if (current?.report || ask) {
-            const agreed = split
-                ? await confirm(
-                      "Check them separately?",
-                      "Obvizard will make one check per pull request and delete the combined report.",
-                      "Separate them"
-                  )
-                : await confirm(
-                      "Remove this check?",
-                      current?.report
-                          ? `${pairLabel(item)} and its report will be deleted from Obvizard.`
-                          : `${pairLabel(item)} will be removed from your checks.`,
-                      "Remove"
-                  );
-            if (!agreed) {
-                return;
-            }
-        }
-        const replacements = split ? draftUrls(item).map((primary) => ({ primary })) : [];
-        try {
-            await checks.save(drafts.flatMap((entry) => (entry === item ? replacements : [entry])));
-            if (replacements[0]) {
-                checks.reveal(replacements[0]);
-            } else {
-                requestAnimationFrame(() =>
-                    (
-                        document.querySelector<HTMLButtonElement>(".queue-row[aria-current]") ??
-                        document.getElementById("new-review")
-                    )?.focus({ preventScroll: true })
-                );
-            }
-            feedback.warn("");
-            feedback.notify({
-                text: split ? "The pull requests are now separate checks." : "Check removed.",
-            });
-        } catch (error) {
-            feedback.warn(
-                errorMessage(
-                    error,
-                    split
-                        ? "Obvizard couldn't separate them."
-                        : "Obvizard couldn't remove the check."
-                )
-            );
-        }
-    }
-
-    useShortcut((event) => {
-        const command = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
-        const key = event.key.toLowerCase();
-        if (command && ["n", "f", "k", ",", "enter"].includes(key)) {
-            event.preventDefault();
-            if (question || composer !== undefined || approval) {
-                return;
-            }
-            if (key === "n") {
-                compose();
-            } else if (key === ",") {
-                setSettings(true);
-            } else if (key === "enter") {
-                if (draft && !settings && !saving) {
-                    start(draft);
-                }
-            } else {
-                findCheck();
-            }
-        } else if (
-            key === "escape" &&
-            !settings &&
-            !isTyping(event) &&
-            isActive(run) &&
-            !document.querySelector("dialog[open]")
-        ) {
-            event.preventDefault();
-            void queue.cancel(selected);
-        }
-    });
-
-    return {
-        feedback,
-        copy,
-        preferences,
-        checks,
-        settings,
-        setSettings,
-        composer,
-        setComposer,
-        compose,
-        findCheck,
-        approval,
-        setApproval,
-        start,
-        edit,
-        confirm,
-        question,
-        answer: (agreed: boolean) => {
-            question?.resolve(agreed);
-            setQuestion(undefined);
-        },
-    };
+        tone?: Question["tone"]
+    ) => Promise<boolean>;
+    answer: (agreed: boolean) => void;
 }
 
-export const AppContext = createContext<ReturnType<typeof useController> | null>(null);
-export function useApp() {
-    const value = useContext(AppContext);
+/** The bounds Go enforces, which the page stays within before asking. */
+export const LimitsContext = createContext<Limits | null>(null);
+/** The app's version, as Go says it: "" while the app loads, or when the build doesn't say. */
+export const VersionContext = createContext("");
+export const FeedbackContext = createContext<Feedback | null>(null);
+export const NoticesContext = createContext<Notices | null>(null);
+/** Also read directly while the app loads: there are no preferences or checks yet. */
+export const PreferencesContext = createContext<Preferences | null>(null);
+export const ChecksContext = createContext<Checks | null>(null);
+export const ShellContext = createContext<Shell | null>(null);
+export const ShellActionsContext = createContext<ShellActions | null>(null);
+
+function useRequired<T>(context: Context<T | null>): T {
+    const value = useContext(context);
     if (!value) {
         throw new Error("Missing Obvizard provider");
     }
     return value;
 }
+
+export const useLimits = () => useRequired(LimitsContext);
+export const useVersion = () => useContext(VersionContext);
+export const useFeedback = () => useRequired(FeedbackContext);
+export const useNotices = () => useRequired(NoticesContext);
+export const usePreferences = () => useRequired(PreferencesContext);
+export const useChecks = () => useRequired(ChecksContext);
+export const useShell = () => useRequired(ShellContext);
+export const useShellActions = () => useRequired(ShellActionsContext);

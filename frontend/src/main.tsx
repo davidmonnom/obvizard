@@ -7,8 +7,15 @@ import { Window } from "@wailsio/runtime";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { StorageService } from "../bindings/obvizard/internal/app";
 import { Kind } from "../bindings/obvizard/internal/agent";
-import type { State } from "../bindings/obvizard/internal/storage";
-import { AppContext, useApp, useController } from "./app";
+import type { State } from "../bindings/obvizard/internal/app";
+import {
+    ChecksContext,
+    useChecks,
+    useNotices,
+    usePreferences,
+    useShell,
+    useShellActions,
+} from "./app";
 import { Approval } from "./dialogs/approval";
 import { Composer } from "./dialogs/composer";
 import { Confirmation } from "./dialogs/dialog";
@@ -16,6 +23,7 @@ import { assistantName, assistantShortName } from "./lib/assistant";
 import type { Draft } from "./lib/drafts";
 import { draftUrls, openGitHub, prNumber, repositoryOf } from "./lib/pulls";
 import { Preference } from "./lib/storage";
+import { AppProviders } from "./providers";
 import { Actions } from "./review/actions";
 import { LinkedPulls } from "./review/linked";
 import { Detail } from "./review/detail";
@@ -23,12 +31,13 @@ import { Settings } from "./settings/settings";
 import { Sidebar, SidebarHandle } from "./sidebar/sidebar";
 import { Alert } from "./ui/common";
 import { Skeleton, Sparkles } from "./ui/decoration";
+import { Toasts } from "./ui/feedback";
 import { Icon } from "./ui/icon";
 import { Welcome } from "./welcome";
 
 function Toolbar({ settings, draft }: { settings?: boolean; draft?: Draft }) {
     // The toolbar also shows while the app loads, before there is any app state.
-    const run = useContext(AppContext)?.checks.run;
+    const run = useContext(ChecksContext)?.run;
     // With several pull requests, each is a chip that opens it: no separate GitHub link.
     const single = draft && !settings && draftUrls(draft).length === 1;
     return (
@@ -75,7 +84,9 @@ function Toolbar({ settings, draft }: { settings?: boolean; draft?: Draft }) {
 }
 
 function Alerts() {
-    const { preferences, checks, setSettings } = useApp();
+    const preferences = usePreferences();
+    const checks = useChecks();
+    const { setSettings } = useShellActions();
     const { agent } = preferences.config;
     const other = agent === Kind.KindCodex ? Kind.KindClaude : Kind.KindCodex;
     const result = preferences.report?.[agent];
@@ -120,48 +131,88 @@ function Alerts() {
     );
 }
 
-function Application({ initial }: { initial: State }) {
-    const controller = useController(initial);
-    const { checks, settings, feedback, approval, composer } = controller;
-    const layout = {
-        "--sidebar-width": controller.preferences.sidebar.width + "px",
-    } as CSSProperties;
+/** The toolbar of the check shown, or of Settings. */
+function CheckToolbar() {
+    const { settings } = useShell();
+    const { draft } = useChecks();
+    return <Toolbar settings={settings} draft={draft} />;
+}
+
+/** Sparkles are for empty pages only: a report is work, not decoration. */
+function EmptySparkles() {
+    const { settings } = useShell();
+    const { drafts } = useChecks();
+    return !drafts.length && !settings ? <Sparkles /> : null;
+}
+
+function ErrorBanner() {
+    const { error } = useNotices();
     return (
-        <AppContext value={controller}>
-            <div className="shell" style={layout}>
-                <Sidebar usage={initial.preferences?.[Preference.claudeUsage]} />
-                <SidebarHandle />
-                <main className="content">
-                    <Toolbar settings={settings} draft={checks.draft} />
-                    {/* Sparkles are for empty pages only: a report is work, not decoration. */}
-                    {!checks.drafts.length && !settings && <Sparkles />}
-                    <section id="reviews-view" aria-label="Review" hidden={settings}>
-                        <p
-                            id="pr-feedback"
-                            className="banner"
-                            role="status"
-                            hidden={!feedback.error}
-                            data-kind="error"
-                        >
-                            {feedback.error}
-                        </p>
-                        <Alerts />
-                        <section id="review-detail" className="detail" aria-label="Review details">
-                            {checks.draft ? (
-                                <Detail key={checks.selected} draft={checks.draft} />
-                            ) : (
-                                <Welcome />
-                            )}
-                        </section>
-                    </section>
-                    <Settings />
-                </main>
-            </div>
-            {feedback.toasts}
+        <p id="pr-feedback" className="banner" role="status" hidden={!error} data-kind="error">
+            {error}
+        </p>
+    );
+}
+
+function ReviewDetail() {
+    const { draft, selected } = useChecks();
+    return (
+        <section id="review-detail" className="detail" aria-label="Review details">
+            {draft ? <Detail key={selected} draft={draft} /> : <Welcome />}
+        </section>
+    );
+}
+
+function ReviewsView() {
+    const { settings } = useShell();
+    return (
+        <section id="reviews-view" aria-label="Review" hidden={settings}>
+            <ErrorBanner />
+            <Alerts />
+            <ReviewDetail />
+        </section>
+    );
+}
+
+function Dialogs() {
+    const { composer, approval } = useShell();
+    return (
+        <>
             {composer !== undefined && <Composer primary={composer} />}
             {approval && <Approval draft={approval} />}
             <Confirmation />
-        </AppContext>
+        </>
+    );
+}
+
+/**
+ * The frame of the app. It only reads the sidebar's width: each part below reads the state it
+ * shows, so a check that progresses doesn't render the whole window again.
+ */
+function Shell({ usage }: { usage?: string }) {
+    const { sidebar } = usePreferences();
+    const layout = { "--sidebar-width": sidebar.width + "px" } as CSSProperties;
+    return (
+        <div className="shell" style={layout}>
+            <Sidebar usage={usage} />
+            <SidebarHandle />
+            <main className="content">
+                <CheckToolbar />
+                <EmptySparkles />
+                <ReviewsView />
+                <Settings />
+            </main>
+        </div>
+    );
+}
+
+function Application({ initial }: { initial: State }) {
+    return (
+        <AppProviders initial={initial}>
+            <Shell usage={initial.preferences?.[Preference.PreferenceClaudeUsage]} />
+            <Toasts />
+            <Dialogs />
+        </AppProviders>
     );
 }
 

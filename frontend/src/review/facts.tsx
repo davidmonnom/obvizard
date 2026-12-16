@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Usage } from "../../bindings/obvizard/internal/review";
-import { useApp } from "../app";
+import { useChecks } from "../app";
 import {
     compactCount,
     compareWithOthers,
@@ -132,12 +132,12 @@ function medianOf(group: Group): string {
 
 /** What the check used, and how it compares with the check before it and the other saved checks. */
 function UsageFacts({ run }: { run: ReviewRun }) {
-    const { checks } = useApp();
+    const checks = useChecks();
     const usage = run.report?.usage;
     if (!hasUsage(usage)) {
         return null;
     }
-    const others = [...checks.queue.runs.values()]
+    const others = [...checks.runs.values()]
         .filter((other) => other !== run)
         .map((other) => other.report?.usage)
         .filter(hasUsage);

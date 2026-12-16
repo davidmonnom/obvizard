@@ -6,7 +6,8 @@ Run `wails3 dev` from the repository root to generate the native bindings and st
 
 | Area | Files |
 | --- | --- |
-| Startup, layout and keyboard shortcuts | [main.tsx](src/main.tsx), [app.ts](src/app.ts) |
+| Startup and layout | [main.tsx](src/main.tsx) |
+| Shared state by area, dialogs and keyboard shortcuts | [app.ts](src/app.ts) (contexts and hooks), [providers.tsx](src/providers.tsx) |
 | Sidebar, search and assistant usage | [sidebar/](src/sidebar), [use_checks.ts](src/use_checks.ts) |
 | Findings, activity and source details | [review/](src/review) |
 | Adding, confirming and starting checks | [dialogs/](src/dialogs) |
@@ -17,7 +18,9 @@ Run `wails3 dev` from the repository root to generate the native bindings and st
 | Themes and styles by UI area | [styles/](styles), loaded in the order defined in [index.css](styles/index.css) |
 | Fonts and third-party licences | [public/](public) |
 
-Go owns running checks and SQLite persistence. [ReviewQueue](src/lib/reviews.ts) tracks native events by job ID and generation. React subscribes when the view mounts and disconnects on cleanup. TanStack Query manages native reads and mutations. Each approval dialog uses a fresh preview and cancels outstanding work when closed.
+Go owns running checks and SQLite persistence, saved reports included: a check is done once its report is in the database. The page saves only the choices made on findings, and carries them to the next report. [ReviewQueue](src/lib/reviews.ts) tracks native events by job ID and generation. It and [Conversation](src/lib/chat.ts) are stores outside React, read with `useSyncExternalStore`: every change publishes new objects and never changes a published one. React subscribes when the view mounts and disconnects on cleanup. TanStack Query manages native reads and mutations. Each approval dialog uses a fresh preview and cancels outstanding work when closed.
+
+State is shared one context per area ([app.ts](src/app.ts)): feedback, preferences, checks, and the shell of pages and dialogs. Read the narrowest one, so a progress message of a check doesn't render Settings again. Keep the functions of `useFeedback` stable.
 
 ## Local checks
 

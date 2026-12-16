@@ -7,7 +7,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { useApp } from "../app";
+import { useShellActions } from "../app";
 import { maxPulls, type Draft } from "../lib/drafts";
 import {
     draftUrls,
@@ -58,7 +58,7 @@ function LinkedMenu({
     run: ReviewRun | undefined;
     hidden: number;
 }) {
-    const { compose } = useApp();
+    const { compose } = useShellActions();
     const urls = draftUrls(draft);
     const [open, setOpen] = useState(false);
     const wrapper = useRef<HTMLDivElement>(null);

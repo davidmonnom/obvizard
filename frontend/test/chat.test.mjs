@@ -101,7 +101,9 @@ test("a conversation follows its answer and keeps the saved messages", async () 
         ],
     });
     let changes = 0;
-    const conversation = new Conversation("c1", () => changes++);
+    const conversation = new Conversation("c1");
+    const loading = conversation.getSnapshot();
+    const unsubscribe = conversation.subscribe(() => changes++);
     const disconnect = conversation.connect();
     await tick();
     assert.equal(conversation.view.loading, false);
@@ -155,12 +157,20 @@ test("a conversation follows its answer and keeps the saved messages", async () 
     );
     assert.equal(conversation.view.resumable, true);
     assert.ok(changes > 3);
+    // Each change published a new view: the first one is as it was.
+    assert.equal(loading.loading, true);
+    assert.equal(loading.messages.length, 0);
+    assert.notEqual(conversation.getSnapshot(), loading);
+    const seen = changes;
+    unsubscribe();
+    conversation.takeUnsent();
+    assert.equal(changes, seen);
     disconnect();
 });
 
 test("a message without an answer comes back to the composer", async () => {
     chatStub({ agent: "Claude Code", resumable: true, messages: [] });
-    const conversation = new Conversation("c2", () => {});
+    const conversation = new Conversation("c2");
     const disconnect = conversation.connect();
     await tick();
     await conversation.send("Lost?", {}, "low");
@@ -186,7 +196,7 @@ test("a conversation that no report uses says so", async () => {
     ChatService.ChatHistory = async () => {
         throw new Error("This conversation is no longer available.");
     };
-    const conversation = new Conversation("gone", () => {});
+    const conversation = new Conversation("gone");
     const disconnect = conversation.connect();
     await tick();
     assert.equal(conversation.view.unavailable, "This conversation is no longer available.");
@@ -208,7 +218,7 @@ test("reopening during an answer shows its question once", async () => {
             question,
         },
     });
-    const conversation = new Conversation("c3", () => {});
+    const conversation = new Conversation("c3");
     const disconnect = conversation.connect();
     await tick();
     assert.equal(conversation.view.turn.question.id, 2);
@@ -223,7 +233,7 @@ test("an answer that ends before the history keeps its answer", async () => {
     const question = { id: 2, role: "user", text: "Why?", at: 2 };
     let resolve;
     ChatService.ChatHistory = () => new Promise((done) => (resolve = done));
-    const conversation = new Conversation("c4", () => {});
+    const conversation = new Conversation("c4");
     const disconnect = conversation.connect();
     // The history was read while the answer was running...
     const history = {
@@ -263,7 +273,7 @@ test("an answer that ends before the history keeps its answer", async () => {
 
 test("Stop waits for registration and targets only the requested turn", async () => {
     chatStub({ agent: "Codex", resumable: true, messages: [] });
-    const conversation = new Conversation("waiting", () => {});
+    const conversation = new Conversation("waiting");
     const disconnect = conversation.connect();
     await tick();
     const registration = Promise.withResolvers();
@@ -290,7 +300,7 @@ test("Stop waits for registration and targets only the requested turn", async ()
 
 test("a failed Stop can be retried and a missed completion is recovered", async () => {
     chatStub({ agent: "Codex", resumable: true, messages: [] });
-    const conversation = new Conversation("retry", () => {});
+    const conversation = new Conversation("retry");
     const disconnect = conversation.connect();
     await tick();
     await conversation.send("Why?", {}, "low");
@@ -317,7 +327,7 @@ test("a late event cannot revive a finished turn, including after reopening", as
             messages: restored ? [question] : [],
             turn: restored ? turn : undefined,
         });
-        const conversation = new Conversation("finished", () => {});
+        const conversation = new Conversation("finished");
         const disconnect = conversation.connect();
         await tick();
         if (!restored) {
@@ -341,7 +351,7 @@ test("a completed history supersedes a running event received while opening chat
         messages: [question, answer],
         turn: { ...running, status: "done", answer },
     });
-    const conversation = new Conversation("opening", () => {});
+    const conversation = new Conversation("opening");
     const disconnect = conversation.connect();
     Events.emit("chat:state", running);
     await tick();

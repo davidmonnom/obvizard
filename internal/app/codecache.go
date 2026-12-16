@@ -15,9 +15,9 @@ type CodeCacheService struct {
 	repositories *gitrepo.Store
 }
 
-// NewCodeCacheService manages the archives in cache and, with Git, the
+// newCodeCacheService manages the archives in cache and, with Git, the
 // clones in repositories, which may be nil.
-func NewCodeCacheService(cache *archivecache.Cache, repositories *gitrepo.Store) *CodeCacheService {
+func newCodeCacheService(cache *archivecache.Cache, repositories *gitrepo.Store) *CodeCacheService {
 	return &CodeCacheService{archives: cache, repositories: repositories}
 }
 

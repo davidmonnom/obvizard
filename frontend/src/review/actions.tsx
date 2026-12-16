@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useApp } from "../app";
+import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 import { assistantName, isAssistant, names } from "../lib/assistant";
 import { maxPulls, type Draft } from "../lib/drafts";
 import { effortName, isLevel, labels } from "../lib/effort";
@@ -77,7 +77,7 @@ function Menu({ summary, children }: { summary?: string; children: ReactNode }) 
 }
 
 function Options() {
-    const { preferences } = useApp();
+    const preferences = usePreferences();
     const { config, effort, setAgent, changeEffort } = preferences;
 
     return (
@@ -137,7 +137,9 @@ function Options() {
 }
 
 export function Actions({ draft }: { draft: Draft }) {
-    const { checks, copy, edit, compose, start } = useApp();
+    const checks = useChecks();
+    const { copy } = useFeedback();
+    const { edit, compose, start } = useShellActions();
     const { run, queue, selected, saving } = checks;
     if (isActive(run)) {
         const waiting = run?.status === "stopping" && !run.stopFailed;

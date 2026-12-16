@@ -44,12 +44,6 @@ type ChatMessage struct {
 // ErrNoConversation reports that a conversation was removed.
 var ErrNoConversation = errors.New("This conversation is no longer available. Run the check again to start a new one.")
 
-// conversationOfReport reads the conversation a saved check refers to. Saved
-// checks are the frontend's runs: the report is inside, and older ones may
-// not be JSON at all.
-const conversationOfReport = `CASE WHEN json_valid(reviews.report)
-	THEN json_extract(reviews.report, '$.report.conversation') END`
-
 // SaveConversation records the conversation of a check that just finished.
 func (s *Store) SaveConversation(ctx context.Context, c Conversation) error {
 	if c.ID == "" || c.Agent == "" || !json.Valid([]byte(c.Folders)) {
@@ -81,7 +75,7 @@ func (s *Store) Conversations(ctx context.Context) ([]Conversation, error) {
 // that is still running, or whose report isn't saved yet, has one too.
 func (s *Store) UnreferencedConversations(ctx context.Context) ([]Conversation, error) {
 	return s.conversations(ctx, `SELECT id, agent, session, snapshots, created FROM conversations c
-		WHERE NOT EXISTS (SELECT 1 FROM reviews WHERE `+conversationOfReport+` = c.id)
+		WHERE NOT EXISTS (SELECT 1 FROM reviews WHERE reviews.conversation = c.id)
 		ORDER BY created`)
 }
 
@@ -147,16 +141,15 @@ func (s *Store) DeleteConversation(ctx context.Context, id string) error {
 	return tx.Commit()
 }
 
-// ConversationReport returns the report of the saved check that refers to
-// the conversation, as JSON.
-func (s *Store) ConversationReport(ctx context.Context, id string) (json.RawMessage, error) {
-	var report string
-	err := s.db.QueryRowContext(ctx, `SELECT json_extract(reviews.report, '$.report') FROM reviews
-		WHERE `+conversationOfReport+` = ? LIMIT 1`, id).Scan(&report)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNoConversation
+// ConversationRun returns the saved run of the check that refers to the
+// conversation, as JSON, or ErrNoConversation when no saved check does.
+func (s *Store) ConversationRun(ctx context.Context, id string) (string, error) {
+	var run string
+	err := s.db.QueryRowContext(ctx, `SELECT report FROM reviews WHERE conversation = ? LIMIT 1`, id).Scan(&run)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && id == "") {
+		return "", ErrNoConversation
 	}
-	return json.RawMessage(report), err
+	return run, err
 }
 
 // AddChatMessage saves a message at the end of a conversation that exists.

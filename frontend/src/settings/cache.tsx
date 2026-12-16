@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CodeCacheService } from "../../bindings/obvizard/internal/app";
 import type { Source, Summary } from "../../bindings/obvizard/internal/archivecache";
 import type { Clone } from "../../bindings/obvizard/internal/gitrepo";
-import { useApp } from "../app";
+import { useFeedback, useShell } from "../app";
 import { fileSize, plural } from "../lib/format";
 import { openGitHub, prNumber, repositoryTitle } from "../lib/pulls";
 import { Pill, RelativeTime } from "../ui/common";
@@ -287,7 +287,8 @@ function Archives({
 }
 
 export function Cache() {
-    const { settings, feedback } = useApp();
+    const { settings } = useShell();
+    const feedback = useFeedback();
     // What the person removed, hidden while the undo is offered.
     const [pending, setPending] = useState<string>();
     const client = useQueryClient();

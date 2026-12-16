@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { useApp } from "../app";
+import { useChecks, usePreferences, useShellActions } from "../app";
 import { assistantShortName } from "../lib/assistant";
 import type { Draft } from "../lib/drafts";
 import { effortName } from "../lib/effort";
@@ -123,9 +123,7 @@ function revisionText(draft: Draft, run?: ReviewRun): ReactNode {
 }
 
 function Tabs() {
-    const {
-        checks: { run, tab, setTab },
-    } = useApp();
+    const { run, tab, setTab } = useChecks();
     const tabs = {
         findings: "Findings",
         chat: "Chat",
@@ -185,11 +183,9 @@ function Tabs() {
 }
 
 function Content({ draft }: { draft: Draft }) {
-    const {
-        checks: { run, tab, queue },
-        preferences,
-        start,
-    } = useApp();
+    const { run, tab, queue } = useChecks();
+    const preferences = usePreferences();
+    const { start } = useShellActions();
     if (tab === "findings" && run?.report) {
         return (
             <ReportView
@@ -229,10 +225,8 @@ function Content({ draft }: { draft: Draft }) {
 }
 
 export function Detail({ draft }: { draft: Draft }) {
-    const {
-        checks: { run, queue, selected, tab },
-        start,
-    } = useApp();
+    const { run, queue, selected, tab } = useChecks();
+    const { start } = useShellActions();
     // With several pull requests, the main one gives the title and the others are counted.
     const { fetched } = usePullTitles({ primary: draft.primary }, run);
     const parsed = draftParsedTitle({ primary: draft.primary }, run, fetched);

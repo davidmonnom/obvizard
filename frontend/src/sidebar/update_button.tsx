@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Events, Updater } from "@wailsio/runtime";
 import { UpdateService } from "../../bindings/obvizard/internal/app";
-import { useApp } from "../app";
+import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 
 const checkInterval = 6 * 60 * 60 * 1000;
 const packagedAppError = "Updates are available in the packaged desktop app.";
 type ManualCheck = "idle" | "checking" | "current" | "failed";
 
 export function UpdateButton() {
-    const { feedback, confirm, checks, preferences } = useApp();
+    const feedback = useFeedback();
+    const { confirm } = useShellActions();
+    const checks = useChecks();
+    const preferences = usePreferences();
     const [manualCheck, setManualCheck] = useState<ManualCheck>("idle");
     const [progress, setProgress] = useState("");
     const install = useMutation({

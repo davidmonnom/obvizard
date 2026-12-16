@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -207,6 +208,15 @@ func (s *Store) clonePath(repository string) string {
 	return filepath.Join(s.root, filepath.FromSlash(strings.ToLower(repository))+".git")
 }
 
+// discard removes a clone that couldn't be set up. The error that stopped it
+// is the one to report: a folder that stays is only logged, and the next
+// attempt removes it first.
+func discard(partial string) {
+	if err := os.RemoveAll(partial); err != nil {
+		slog.Warn("could not remove an unfinished clone", "folder", partial, "error", err)
+	}
+}
+
 // repository returns the clone of a repository, creating it empty if needed.
 func (s *Store) repository(ctx context.Context, repository string) (string, error) {
 	path := s.clonePath(repository)
@@ -230,12 +240,12 @@ func (s *Store) repository(ctx context.Context, repository string) (string, erro
 		{"remote.origin.url", s.remote(repository)},
 	}
 	if err := s.run(ctx, "", "", nil, "init", "--bare", "--quiet", partial); err != nil {
-		os.RemoveAll(partial)
+		discard(partial)
 		return "", err
 	}
 	for _, setting := range settings {
 		if err := s.run(ctx, partial, "", nil, "config", setting[0], setting[1]); err != nil {
-			os.RemoveAll(partial)
+			discard(partial)
 			return "", err
 		}
 	}
@@ -243,12 +253,12 @@ func (s *Store) repository(ctx context.Context, repository string) (string, erro
 	// alone: worktrees would read it and think they are bare too.
 	for _, args := range [][]string{{"config", "--unset", "core.bare"}, {"config", "--worktree", "core.bare", "true"}} {
 		if err := s.run(ctx, partial, "", nil, args...); err != nil {
-			os.RemoveAll(partial)
+			discard(partial)
 			return "", err
 		}
 	}
 	if err := os.Rename(partial, path); err != nil {
-		os.RemoveAll(partial)
+		discard(partial)
 		return "", err
 	}
 	return path, nil
