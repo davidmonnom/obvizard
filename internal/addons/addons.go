@@ -26,6 +26,11 @@ type Pull struct {
 // only asked about pull requests; it returns its zero value for any it
 // doesn't recognise.
 type Addon interface {
+	// Name is how people call the addon's repositories, such as "Odoo".
+	Name() string
+	// AllTools returns every tool the addon can offer, whatever the pull
+	// requests: Settings lists them.
+	AllTools() []tools.Tool
 	// ContextRepository returns "owner/repository" of a repository worth
 	// reading alongside the pull requests, on the branch the first one
 	// targets, or "". It must not call the network: the answer is shown

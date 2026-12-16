@@ -7,6 +7,7 @@ import { type Mode, palettes } from "../lib/palettes";
 import { Icon } from "../ui/icon";
 import { Switch } from "../ui/switch";
 import { Wizard } from "../ui/wizard";
+import { About } from "./about";
 import { Cache } from "./cache";
 import type { Field } from "./use_preferences";
 
@@ -245,6 +246,7 @@ export function Settings() {
                         </label>
                     </section>
                     <Cache />
+                    <About />
                     <p
                         id="workspace-status"
                         className="field-status"

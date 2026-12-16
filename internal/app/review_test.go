@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"obvizard/internal/agent"
+	"obvizard/internal/github"
 	"obvizard/internal/review"
 	"obvizard/internal/storage"
 )
@@ -495,5 +496,37 @@ func TestTheNextCheckKnowsWhatWasFoundAndDecided(t *testing.T) {
 	}
 	if other, err := s.store.Review(t.Context(), storage.Draft{Primary: "https://github.com/acme/app/pull/999"}); err != nil || other.Report != "" {
 		t.Fatalf("a draft that isn't queued = %+v, %v", other, err)
+	}
+}
+
+func TestSettingsListEveryToolOnce(t *testing.T) {
+	groups := (&WorkspaceService{}).AssistantTools()
+	titles, seen := []string{}, map[string]bool{}
+	for _, group := range groups {
+		titles = append(titles, group.Title)
+		if group.Note == "" || len(group.Tools) == 0 {
+			t.Errorf("group %q is empty: %+v", group.Title, group)
+		}
+		for _, tool := range group.Tools {
+			if tool.Description == "" || seen[tool.Name] {
+				t.Errorf("tool %q of %s has no description or is listed twice", tool.Name, group.Title)
+			}
+			seen[tool.Name] = true
+		}
+	}
+	if strings.Join(titles, ",") != "Claude Code,Codex,Obvizard,Odoo" {
+		t.Fatalf("groups = %v", titles)
+	}
+	for _, name := range []string{"Read", "Glob", "Grep", "shell", "changed_files", "definition", "related_tests", "odoo_model", "odoo_access"} {
+		if !seen[name] {
+			t.Errorf("%s is not listed", name)
+		}
+	}
+	// Every tool a check can offer is there: the registry of any pull request.
+	odoo, _ := github.ParsePullRequest("https://github.com/odoo/odoo/pull/1")
+	for _, tool := range toolRegistry([]github.PullRequest{odoo}) {
+		if !seen[tool.Name] {
+			t.Errorf("%s is offered to checks but not listed", tool.Name)
+		}
 	}
 }

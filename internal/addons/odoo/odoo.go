@@ -23,6 +23,9 @@ type Addon struct{}
 
 var _ addons.Addon = Addon{}
 
+// Name is how people call these repositories.
+func (Addon) Name() string { return "Odoo" }
+
 func isOdoo(pr github.PullRequest) bool {
 	_, ok := counterpart[pr.Repo]
 	return pr.Owner == owner && ok

@@ -47,6 +47,8 @@ func (contextAddon) ContextRepository(pulls []github.PullRequest) string {
 	}
 	return ""
 }
+func (contextAddon) Name() string                             { return "Context" }
+func (contextAddon) AllTools() []tools.Tool                   { return nil }
 func (contextAddon) CheckPulls([]addons.Pull) error           { return nil }
 func (contextAddon) Tools([]github.PullRequest) []tools.Tool  { return nil }
 func (contextAddon) Instructions([]github.PullRequest) string { return "" }

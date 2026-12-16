@@ -21,13 +21,18 @@ const maxMatches = 60
 // Tools offers the Odoo tools when a pull request is in Odoo Community or
 // Enterprise. They search every code folder of the check, so the other
 // repository counts too when it is read as context.
-func (Addon) Tools(pulls []github.PullRequest) []tools.Tool {
+func (a Addon) Tools(pulls []github.PullRequest) []tools.Tool {
 	for _, pr := range pulls {
 		if isOdoo(pr) {
-			return []tools.Tool{modelTool, xmlidTool, viewsTool, fieldTool, dependsTool, accessTool}
+			return a.AllTools()
 		}
 	}
 	return nil
+}
+
+// AllTools are the Odoo tools.
+func (Addon) AllTools() []tools.Tool {
+	return []tools.Tool{modelTool, xmlidTool, viewsTool, fieldTool, dependsTool, accessTool}
 }
 
 var (

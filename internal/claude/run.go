@@ -19,6 +19,9 @@ import (
 // readOnlyTools are the only tools Claude Code gets, here and in a terminal.
 const readOnlyTools = "Read,Glob,Grep"
 
+// ReadOnlyTools names the tools of its own Claude Code gets.
+func ReadOnlyTools() []string { return strings.Split(readOnlyTools, ",") }
+
 // restrictedArguments run Claude Code without input from the user's settings,
 // MCP servers, hooks or commands, and with the read-only tools only, plus
 // Obvizard's own tools when there are some.

@@ -404,7 +404,137 @@ input[readonly] {
   color: var(--ink);
 }
 
+/* About: the tools of the assistant, one panel for each place they come from. A row gives a
+   tool's name and what it does, and unfolds to the rest of its description. */
+.about-version {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font: 500 12px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
+.about-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
 
+.about-group-head {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--surface-soft);
+}
 
+.about-group-head h3 {
+  font: 600 13px/18px var(--font-sans);
+  color: var(--ink);
+}
 
+.about-group-head .section-count {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.about-group-head p {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.about-tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.about-tool {
+  border-top: 1px solid var(--border);
+}
+
+.about-line {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 14px;
+  gap: 12px;
+  align-items: baseline;
+  min-height: 34px;
+  padding: 8px 14px;
+}
+
+.about-tool summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.about-tool summary::-webkit-details-marker {
+  display: none;
+}
+
+.about-tool summary:hover {
+  background: var(--surface-soft);
+}
+
+.about-name {
+  justify-self: start;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: 500 12px/18px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.about-summary {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text);
+}
+
+.about-chevron {
+  align-self: center;
+  color: var(--text-muted);
+  transition: transform var(--fast);
+}
+
+.about-tool details[open] .about-chevron {
+  transform: rotate(90deg);
+}
+
+/* The rest of the description lines up under the summary. */
+.about-details {
+  margin: 0;
+  padding: 0 40px 10px 174px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+@container settings-card (max-width: 560px) {
+  .about-line {
+    grid-template-columns: minmax(0, 1fr) 14px;
+    gap: 2px 12px;
+  }
+
+  .about-name {
+    grid-column: 1;
+  }
+
+  .about-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .about-chevron {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .about-details {
+    padding-left: 14px;
+  }
+}
