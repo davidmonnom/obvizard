@@ -2,7 +2,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Kind } from "../../bindings/obvizard/internal/agent";
 import { preview } from "../lib/preview";
-import { type Assistant, assistantName, sharingNotice } from "../lib/assistant";
+import { type Assistant, assistantName } from "../lib/assistant";
 import { effortName, type Level, levels } from "../lib/effort";
 import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 import { type Draft, draftKey } from "../lib/drafts";
@@ -56,14 +56,16 @@ export function Approval({ draft }: { draft: Draft }) {
         <Dialog
             className="scope-dialog"
             title="scope-title"
-            description="scope-notice"
+            description="scope-description"
             cancel={cancel}
         >
             <header className="scope-head">
                 <h2 id="scope-title">
                     {count === 1 ? "Check this pull request" : `Check ${count} pull requests`}
                 </h2>
-                <p className="quiet">Choose who reads the code and what they can see.</p>
+                <p className="quiet" id="scope-description">
+                    Choose who reads the code and what they can see.
+                </p>
             </header>
             <p
                 className="field-status"
@@ -185,11 +187,6 @@ export function Approval({ draft }: { draft: Draft }) {
                     </div>
                 )}
             </div>
-            {/* Follows the assistant chosen above, so the person reads it before starting. */}
-            <p className="gold-note scope-notice" id="scope-notice" aria-live="polite">
-                <Icon name="shield" />
-                <span>{sharingNotice(agent)}</span>
-            </p>
             <footer className="dialog-actions">
                 <button className="button secondary" data-focus onClick={cancel}>
                     Cancel

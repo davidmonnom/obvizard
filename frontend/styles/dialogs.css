@@ -253,9 +253,3 @@ dialog .setting-row {
 .share-toggle:has(input:focus-visible) {
   box-shadow: var(--ring);
 }
-
-/* The sharing notice, next to the button that starts sharing. */
-.scope-notice {
-  font-size: 13px;
-  line-height: 18px;
-}

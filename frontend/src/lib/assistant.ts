@@ -27,11 +27,6 @@ export function sharingReminder(agent: Assistant): string {
     return `Your guidelines, PR details and code excerpts go to ${names[agent].provider}. Only check code you're allowed to share.`;
 }
 
-export function sharingNotice(agent: Assistant): string {
-    const { name, provider } = names[agent];
-    return `${name} sends your guidelines, PR details, commit messages and code excerpts to ${provider}. Only check code you're allowed to share with ${provider}.`;
-}
-
 /** The short name for a program name saved with a report, such as "Claude Code". */
 export function shortNameOf(name: string | undefined): string | undefined {
     return Object.values(names).find((entry) => entry.name === name)?.short ?? name;
