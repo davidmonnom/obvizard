@@ -173,6 +173,11 @@ JSON
 	if report.Language != "en" {
 		t.Fatalf("unexpected report language: %q", report.Language)
 	}
+	// What the assistant wrote while it worked is kept with the report, to
+	// be shown on demand, and never goes into the progress messages.
+	if report.Raw != "ne pas publier ce texte" || report.WithoutRaw().Raw != "" || report.WithoutRaw().Summary != report.Summary {
+		t.Fatalf("unexpected raw result: %q", report.Raw)
+	}
 	if report.Instructions == nil || report.Instructions.Name != instructions.Name || len(report.Instructions.SHA256) != 64 {
 		t.Fatalf("unexpected instructions provenance: %+v", report.Instructions)
 	}
@@ -245,6 +250,10 @@ JSON
 		t.Fatal(err)
 	}
 	report := result.Report
+	// The assistant wrote nothing besides its structured answer: that is its result.
+	if !strings.HasPrefix(report.Raw, "{\n  \"summary\": \"Checked.\"") || !strings.Contains(report.Raw, `"evidence": "new"`) {
+		t.Fatalf("unexpected raw result: %q", report.Raw)
+	}
 	if len(report.Sources) != 1 || report.Sources[0].Repository != "fluvy" || report.Sources[0].Branch != "main" ||
 		len(report.Findings) != 1 || !report.Findings[0].InDiff {
 		t.Fatalf("unexpected report: %+v", report)

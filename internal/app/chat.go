@@ -481,7 +481,7 @@ func (s *ChatService) seed(ctx context.Context, conversationID string, question 
 	if !ok {
 		return "", errors.New("The report of this check can't be read again.")
 	}
-	report, err := json.Marshal(run.Report)
+	report, err := json.Marshal(run.Report.WithoutRaw())
 	if err != nil {
 		return "", err
 	}

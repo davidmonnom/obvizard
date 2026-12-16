@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Report } from "../../bindings/obvizard/internal/review";
-import { useVersion } from "../app";
+import { useShell, useVersion } from "../app";
 import { dateTime } from "../lib/format";
+import { isTyping, useShortcut } from "../lib/hooks";
 import { readableLinks } from "../lib/pulls";
 import { limitations, ordered } from "../lib/report";
 import { countBySeverity, verdictOf } from "../lib/status";
 import { type Changes, changesSince, openFindings, type Triage } from "../lib/triage";
-import type { ReviewRun } from "../lib/reviews";
+import { runAgent, type ReviewRun } from "../lib/reviews";
 import { Pill, Archive } from "../ui/common";
 import { Icon } from "../ui/icon";
 import { Findings } from "./findings";
@@ -158,6 +159,40 @@ function Verdict({
     );
 }
 
+/**
+ * The assistant's result as it gave it, before Obvizard verified the findings and laid them out:
+ * what it wrote in its own words, in Markdown, or its structured answer when it wrote nothing else.
+ */
+function RawResult({ raw }: { raw?: string }) {
+    if (!raw) {
+        return (
+            <p className="quiet">
+                What the assistant wrote wasn't kept with this report. Check again to see it.
+            </p>
+        );
+    }
+    let structured = false;
+    try {
+        structured = typeof JSON.parse(raw) === "object";
+    } catch {
+        // Words, not a structured answer.
+    }
+    return structured ? (
+        <pre
+            className="report-raw"
+            tabIndex={0}
+            role="region"
+            aria-label="The assistant's structured answer"
+        >
+            <code>{raw}</code>
+        </pre>
+    ) : (
+        <div className="report-raw-text">
+            <Markdown text={raw} />
+        </div>
+    );
+}
+
 export function ReportView({
     run,
     report,
@@ -168,6 +203,24 @@ export function ReportView({
     onTriage: (id: string, choice: Triage | undefined) => void;
 }) {
     const version = useVersion();
+    const { settings } = useShell();
+    // R switches the whole report to what the assistant wrote, and back.
+    const [raw, setRaw] = useState(false);
+    useShortcut((event) => {
+        if (
+            event.key.toLowerCase() !== "r" ||
+            settings ||
+            isTyping(event) ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            document.querySelector("dialog[open]")
+        ) {
+            return;
+        }
+        event.preventDefault();
+        setRaw(!raw);
+    });
     const reasons = limitations(report);
     const points = ordered(report);
     const changes = changesSince(run.previous, report.findings ?? []);
@@ -176,6 +229,44 @@ export function ReportView({
         report.instructions?.name ? `Guidelines: ${report.instructions.name}` : "",
         run.ended ? dateTime(run.ended) : "",
     ].filter(Boolean);
+
+    const footer = (
+        <footer className="report-footer">
+            {parts.map((part, index) => (
+                <Fragment key={part}>
+                    {index > 0 && <span className="provenance-dot">·</span>}
+                    <span>{part}</span>
+                </Fragment>
+            ))}
+            <button
+                className="text-button report-raw-toggle"
+                aria-pressed={raw}
+                aria-keyshortcuts="R"
+                title={raw ? "Back to the report (R)" : "Show what the assistant wrote (R)"}
+                onClick={() => setRaw(!raw)}
+            >
+                {raw ? "Back to the report" : "Raw output"}
+            </button>
+        </footer>
+    );
+
+    if (raw) {
+        return (
+            <div className="report">
+                <section className="report-section">
+                    <div className="section-head">
+                        <h2 className="section-title">What {runAgent(run)} wrote</h2>
+                        <p className="shortcut-legend" aria-hidden="true">
+                            <kbd className="kbd">R</kbd>
+                            <span>back to the report</span>
+                        </p>
+                    </div>
+                    <RawResult raw={report.raw} />
+                </section>
+                {footer}
+            </div>
+        );
+    }
 
     const page = (
         <div className="report">
@@ -219,14 +310,7 @@ export function ReportView({
                     </ul>
                 </section>
             )}
-            <footer className="report-footer">
-                {parts.map((part, index) => (
-                    <Fragment key={part}>
-                        {index > 0 && <span className="provenance-dot">·</span>}
-                        <span>{part}</span>
-                    </Fragment>
-                ))}
-            </footer>
+            {footer}
         </div>
     );
 

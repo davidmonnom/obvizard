@@ -150,7 +150,16 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 	// A review that can't be continued is still a review: its conversation
 	// will be started again from the report.
 	// A review starts its conversation, so the cost estimate is its own.
-	return agent.Result{Output: result.Structured, Session: kept.saved(result.SessionID), Consumption: result.consumption(true)}, nil
+	// The review as the assistant wrote it once it had read the code or,
+	// when it wrote nothing then, whatever it wrote.
+	text := strings.TrimSpace(result.Final)
+	if text == "" {
+		text = strings.TrimSpace(result.Answer)
+	}
+	if text == "" {
+		text = strings.TrimSpace(result.Result)
+	}
+	return agent.Result{Output: result.Structured, Text: text, Session: kept.saved(result.SessionID), Consumption: result.consumption(true)}, nil
 }
 
 // Chat answers a message, continuing task.Session or starting a new
@@ -282,6 +291,9 @@ type streamResult struct {
 	streamEvent
 	// Answer is every text block of the assistant, separated by a blank line.
 	Answer string
+	// Final is what the assistant wrote after it last read or searched the
+	// code: its conclusion, without the notes it made while reading.
+	Final string
 	// toolCalls counts the tools Claude called, and obvizardCalls those of
 	// Obvizard's server; duration is how long the run took.
 	toolCalls, obvizardCalls int
@@ -338,7 +350,7 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 32<<10), 8<<20)
 	var result streamResult
-	var answer []string
+	var answer, final []string
 	text := &textStream{}
 	text.observer, _ = observer.(agent.ChatObserver)
 	for scanner.Scan() {
@@ -380,8 +392,13 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 				case "text":
 					if strings.TrimSpace(block.Text) != "" {
 						answer = append(answer, strings.TrimSpace(block.Text))
+						final = append(final, strings.TrimSpace(block.Text))
 					}
 				case "tool_use":
+					// What came before a look at the code was a note on the way.
+					if readsCode(block.Name) {
+						final = nil
+					}
 					result.toolCalls++
 					if strings.HasPrefix(block.Name, "mcp__") {
 						result.obvizardCalls++
@@ -394,6 +411,7 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 		}
 	}
 	result.Answer = strings.Join(answer, "\n\n")
+	result.Final = strings.Join(final, "\n\n")
 	if err := scanner.Err(); err != nil {
 		return result, err
 	}
@@ -401,6 +419,13 @@ func readStream(stdout io.Reader, dir string, observer agent.Observer) (streamRe
 		return result, errors.New("Missing Claude Code result.")
 	}
 	return result, nil
+}
+
+// readsCode reports the tools the assistant reads and searches the code
+// with: its own read-only ones and Obvizard's. The tool it returns its
+// structured output with isn't one.
+func readsCode(tool string) bool {
+	return strings.HasPrefix(tool, "mcp__") || strings.Contains(","+readOnlyTools+",", ","+tool+",")
 }
 
 // describeTool turns a tool call into an activity line: "Read · path" or

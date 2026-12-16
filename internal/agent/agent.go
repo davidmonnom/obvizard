@@ -67,6 +67,10 @@ type Tools struct {
 type Result struct {
 	// Output is the JSON answer.
 	Output json.RawMessage
+	// Text is what the assistant wrote in its own words while it worked,
+	// every message in order with a blank line between them. It is "" when
+	// the assistant wrote nothing besides Output.
+	Text string
 	// Session names the saved conversation, or is "" when none was saved.
 	Session string
 	// Consumption is what the run used.

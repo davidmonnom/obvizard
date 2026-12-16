@@ -48,7 +48,7 @@ Keep pull requests and code easy to scan. Use pixel art for the wizard, icons, s
 
 - Reuse [pixel icons](src/ui/icon.tsx) and [shared controls](src/ui/common.tsx). Give icon-only buttons an accessible name and tooltip. Keep targets at least 28 px, text contrast at least 4.5:1 and keyboard focus visible.
 - Use the accent for actions and selection. Pair severity colours with words. Use tinted badges in dark mode and a dot with text in the sidebar.
-- Keep one finding open at most. The triangle follows the active finding on click or keyboard navigation. A/Z move between findings and C copies the active one. Show ⌘ on macOS and Ctrl on Linux.
+- Keep one finding open at most. The triangle follows the active finding on click or keyboard navigation. A/Z move between findings, C copies the active one and R switches the report to what the assistant wrote. Show ⌘ on macOS and Ctrl on Linux.
 - Keep mana bars continuous. Shimmer only inside the fill and stop at a reached limit. Use `--fast` and `--slow` for transitions and honour [reduced motion](styles/motion.css).
 
 Before shipping, check both themes at 800 × 600 and at a wider size. Resize the sidebar, navigate by keyboard and try long titles, loading, empty and error states. Hide unavailable data.

@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -207,5 +208,49 @@ func TestReadStreamAddsUpWhatCodexUsed(t *testing.T) {
 	want := agent.Consumption{InputTokens: 5000, CachedInputTokens: 4000, OutputTokens: 300, ToolCalls: 2, ObvizardToolCalls: 1}
 	if result.consumption != want {
 		t.Fatalf("consumption = %+v, want %+v", result.consumption, want)
+	}
+}
+
+func TestProseLeavesOutTheStructuredAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		messages []string
+		want     string
+	}{
+		{[]string{"Reading the diff.", "The tax mapping changed.", `{"summary":"S"}`}, "Reading the diff.\n\nThe tax mapping changed."},
+		{[]string{`{"summary":"S"}`}, ""},
+		{[]string{"Only words."}, "Only words."},
+		{nil, ""},
+	} {
+		if got := prose(tc.messages); got != tc.want {
+			t.Errorf("prose(%q) = %q", tc.messages, got)
+		}
+	}
+}
+
+func TestReviewIsWhatCodexWroteAfterItsLastCommand(t *testing.T) {
+	var result streamResult
+	event := func(kind, item, field, value string) streamEvent {
+		line, _ := json.Marshal(map[string]any{"type": kind, "item": map[string]string{"type": item, field: value}})
+		var decoded streamEvent
+		if err := json.Unmarshal(line, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		return decoded
+	}
+	message := func(text string) streamEvent { return event("item.completed", "agent_message", "text", text) }
+	command := event("item.started", "command_execution", "command", "rg tax")
+	for _, event := range []streamEvent{message("Reading the diff."), command, message("I found no crashes."), message(`{"summary":"S"}`)} {
+		handle(event, t.TempDir(), &recorder{}, &result)
+	}
+	if got := review(result); got != "I found no crashes." {
+		t.Fatalf("review = %q", got)
+	}
+	// Nothing written after the last command: the notes are all there is.
+	result = streamResult{}
+	for _, event := range []streamEvent{message("Reading the diff."), command, message(`{"summary":"S"}`)} {
+		handle(event, t.TempDir(), &recorder{}, &result)
+	}
+	if got := review(result); got != "Reading the diff." {
+		t.Fatalf("review without a conclusion = %q", got)
 	}
 }

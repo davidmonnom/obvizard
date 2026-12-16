@@ -1,6 +1,7 @@
 package review
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -423,7 +424,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	}
 	report := Report{
 		Language: reportLanguage, Agent: r.Agent.Name(), Summary: parsed.Summary, Complete: *parsed.Complete,
-		Sources: r.sources, Findings: []Finding{}, Instructions: &instructions,
+		Sources: r.sources, Findings: []Finding{}, Instructions: &instructions, Raw: rawResult(result),
 	}
 	for _, gap := range parsed.CoverageGaps {
 		if gap = strings.TrimSpace(gap); gap != "" {
@@ -442,6 +443,19 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 		}
 	}
 	return report, result.Session, nil
+}
+
+// rawResult is the assistant's result as it gave it: its own words or, when
+// it wrote none, its structured answer, indented to be read.
+func rawResult(result agent.Result) string {
+	if text := strings.TrimSpace(result.Text); text != "" {
+		return text
+	}
+	var indented bytes.Buffer
+	if json.Indent(&indented, result.Output, "", "  ") != nil {
+		return string(result.Output)
+	}
+	return indented.String()
 }
 
 // verify checks every citation, gives the assistant one chance to correct the ones

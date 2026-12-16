@@ -378,6 +378,8 @@ export function Findings({
                     <span>copy as comment</span>
                     <kbd className="kbd">H</kbd>
                     <span>handled</span>
+                    <kbd className="kbd">R</kbd>
+                    <span>raw output</span>
                 </p>
             </div>
             <div className="finding-cards" ref={list}>

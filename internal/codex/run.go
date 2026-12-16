@@ -136,7 +136,25 @@ func (c Codex) Run(ctx context.Context, task agent.Task, observer agent.Observer
 	if task.Persist {
 		session = result.thread
 	}
-	return agent.Result{Output: answer, Session: session, Consumption: result.consumption}, nil
+	return agent.Result{Output: answer, Text: review(result), Session: session, Consumption: result.consumption}, nil
+}
+
+// review is the review as Codex wrote it once it had read the code or, when
+// it wrote nothing then, whatever it wrote.
+func review(result streamResult) string {
+	if text := prose(result.final); text != "" {
+		return text
+	}
+	return prose(result.messages)
+}
+
+// prose is what Codex wrote in its own words during a run: its messages,
+// without the structured answer, which it also sends as its last message.
+func prose(messages []string) string {
+	if last := len(messages) - 1; last >= 0 && json.Valid([]byte(messages[last])) {
+		messages = messages[:last]
+	}
+	return strings.Join(messages, "\n\n")
 }
 
 // Chat answers a message, continuing task.Session or starting a kept
@@ -255,7 +273,10 @@ type streamResult struct {
 	lastMessage string
 	// messages are every message of the assistant, for a conversation.
 	messages []string
-	failure  string
+	// final are the messages since Codex last ran a command: its
+	// conclusion, without the notes it made while reading.
+	final   []string
+	failure string
 	// consumption adds up the turns, and the commands Codex ran.
 	consumption agent.Consumption
 }
@@ -286,6 +307,7 @@ func handle(event streamEvent, dir string, observer agent.Observer, result *stre
 	case "item.started":
 		if event.Item != nil && event.Item.Type == "command_execution" {
 			result.consumption.ToolCalls++
+			result.final = nil
 			if strings.Contains(event.Item.Command, "--obvizard-tools") {
 				result.consumption.ObvizardToolCalls++
 			}
@@ -302,6 +324,7 @@ func handle(event streamEvent, dir string, observer agent.Observer, result *stre
 					chat.Text(text)
 				}
 				result.messages = append(result.messages, text)
+				result.final = append(result.final, text)
 			}
 		}
 	case "turn.completed":

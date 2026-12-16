@@ -100,7 +100,7 @@ func testChat(t *testing.T, session string, assistant *chatAgent) (*ChatService,
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, _ := json.Marshal(map[string]any{"status": "done", "report": review.Report{Summary: "One finding.", Conversation: conversation.ID}})
+	run, _ := json.Marshal(map[string]any{"status": "done", "report": review.Report{Summary: "One finding.", Conversation: conversation.ID, Raw: "As first written."}})
 	if ok, err := saveRun(store, draft, generation, conversation.ID, run); !ok || err != nil {
 		t.Fatalf("save: %v, %v", ok, err)
 	}
@@ -176,7 +176,8 @@ func TestChatStartsAgainFromTheReportWhenTheSessionIsGone(t *testing.T) {
 		t.Fatalf("turn = %+v", turn)
 	}
 	seeded := assistant.task(1)
-	if seeded.Session != "" || !strings.Contains(seeded.Message, `"summary":"One finding."`) || !strings.HasSuffix(seeded.Message, "Still true?") {
+	if seeded.Session != "" || !strings.Contains(seeded.Message, `"summary":"One finding."`) || !strings.HasSuffix(seeded.Message, "Still true?") ||
+		strings.Contains(seeded.Message, "As first written.") {
 		t.Fatalf("seeded task = %+v", seeded)
 	}
 	// The new conversation is the one continued next.

@@ -72,6 +72,18 @@ type Report struct {
 	// Usage is what the assistant used. Reports saved before it was
 	// recorded have none.
 	Usage *Usage `json:"usage,omitempty"`
+	// Raw is the assistant's result as it gave it, before Obvizard verified
+	// the findings and laid them out: what it wrote in its own words while
+	// it worked or, when it wrote nothing else, its structured answer. Reports
+	// saved before it was kept have none.
+	Raw string `json:"raw,omitempty"`
+}
+
+// WithoutRaw returns the report without the assistant's own words: to hand
+// the report back to an assistant, which would otherwise read it twice.
+func (r Report) WithoutRaw() Report {
+	r.Raw = ""
+	return r
 }
 
 // Usage is what the assistant used for a check: the review itself, the

@@ -384,3 +384,30 @@ func TestRunReportsWhatItUsed(t *testing.T) {
 		t.Fatalf("continued conversation = %+v, %v", answer.Consumption, err)
 	}
 }
+
+func TestRunKeepsWhatTheAssistantWrote(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	for name, tc := range map[string]struct{ stream, want string }{
+		"its review, without the notes made while reading": {
+			`{"type":"assistant","message":{"content":[{"type":"text","text":" I read the diff. "},{"type":"tool_use","name":"Read","input":{}}]}}` + "\n" +
+				`{"type":"assistant","message":{"content":[{"type":"text","text":"Checking the callers."},{"type":"tool_use","name":"mcp__obvizard__changed_files","input":{}}]}}` + "\n" +
+				`{"type":"assistant","message":{"content":[{"type":"text","text":"I found no crashes."}]}}` + "\n" +
+				`{"type":"assistant","message":{"content":[{"type":"text","text":"MEDIUM: the mapping ignores archived taxes."},{"type":"tool_use","name":"StructuredOutput","input":{}}]}}` + "\n" +
+				`{"type":"result","result":"Done.","structured_output":{"ok":true}}`,
+			"I found no crashes.\n\nMEDIUM: the mapping ignores archived taxes.",
+		},
+		"else every note": {
+			`{"type":"assistant","message":{"content":[{"type":"text","text":"I read the diff."},{"type":"tool_use","name":"Grep","input":{}}]}}` + "\n" +
+				`{"type":"result","result":"Done.","structured_output":{"ok":true}}`,
+			"I read the diff.",
+		},
+		"else the text of its result": {`{"type":"result","result":" Done. ","structured_output":{"ok":true}}`, "Done."},
+		"or nothing":                  {`{"type":"result","structured_output":{"ok":true}}`, ""},
+	} {
+		fake := &fakeClaude{t: t, save: true, stream: tc.stream}
+		result, err := New("/bin/claude", fake.command).Run(t.Context(), agent.Task{Dir: t.TempDir(), Effort: "low", MaxTurns: 3}, &recorder{})
+		if err != nil || result.Text != tc.want || string(result.Output) != `{"ok":true}` {
+			t.Errorf("%s: %q, %v", name, result.Text, err)
+		}
+	}
+}
