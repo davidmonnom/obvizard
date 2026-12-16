@@ -203,11 +203,16 @@
   border-bottom-color: var(--ink);
 }
 
-.detail-result {
+/* One scroller for the title, the tabs and the result: reading to the end of a review frees the
+   space the title took. */
+.detail-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* What scrolls up fades out over 24px instead of being cut by the toolbar's edge. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px);
+  mask-image: linear-gradient(to bottom, transparent, #000 24px);
 }
 
 /* Focused only to scroll or for shortcuts: never a ring. */

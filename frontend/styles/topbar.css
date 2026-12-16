@@ -1,10 +1,13 @@
 /* ---------- Top bar ---------- */
 
+/* 8px more above the row than below it, so the buttons don't crowd the window's top edge. */
 .toolbar {
   position: relative;
   z-index: 2;
   flex: none;
-  height: 52px;
+  box-sizing: border-box;
+  height: 60px;
+  padding-top: 8px;
   --wails-draggable: drag;
   user-select: none;
 }

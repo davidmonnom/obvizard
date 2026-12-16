@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
 import { useChecks, usePreferences, useShellActions } from "../app";
 import { assistantShortName } from "../lib/assistant";
 import type { Draft } from "../lib/drafts";
@@ -235,9 +235,15 @@ export function Detail({ draft }: { draft: Draft }) {
     const more = linked ? ` and ${linked} linked pull request${linked === 1 ? "" : "s"}` : "";
     const match = /^(.+?)\s*(\([^()]+\))$/.exec(title);
     const limited = run?.error && /rate limit/i.test(run.error) && /github/i.test(run.error);
+    // The title, facts and tabs scroll with the result, so a long one gets the whole height.
+    // Another tab or check starts at the top again.
+    const scroller = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        scroller.current?.scrollTo({ top: 0 });
+    }, [tab, selected]);
 
     return (
-        <>
+        <div className="detail-scroll" ref={scroller}>
             <div className="detail-head">
                 {/* One line for the title and one for the facts: the same height for every pull request. */}
                 <div className="detail-heading">
@@ -297,6 +303,6 @@ export function Detail({ draft }: { draft: Draft }) {
                     <Content draft={draft} />
                 </div>
             </div>
-        </>
+        </div>
     );
 }

@@ -205,7 +205,7 @@ function useStickToBottom(dependency: unknown) {
     const following = useRef(true);
 
     useEffect(() => {
-        const scroller = end.current?.closest(".detail-result");
+        const scroller = end.current?.closest(".detail-scroll");
         if (!scroller) {
             return;
         }

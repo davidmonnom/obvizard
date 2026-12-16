@@ -21,7 +21,7 @@
 
 .content-sparkles {
   position: absolute;
-  inset: 52px 0 0;
+  inset: 60px 0 0;
   z-index: 0;
   overflow: hidden;
 }
@@ -165,7 +165,8 @@
   margin-inline-start: calc((var(--panel-width) - var(--page-width)) / 2);
 }
 
-/* The two 52px bands at the top move the window; what is clickable in them stays clickable. */
+/* The bands at the top (52px in the sidebar, 60px over the content) move the window; what is
+   clickable in them stays clickable. */
 .titlebar-space {
   flex: none;
   height: 52px;
