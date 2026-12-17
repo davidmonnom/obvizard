@@ -26,3 +26,10 @@ A pull request is code written by someone else, and sometimes by someone hostile
 | 🙋 **You stay in charge** | Each check shows the repositories, branches and commit it will share, and waits for your approval. It stops if the pull request changes in the meantime. Reports stay on your computer. |
 
 **Good to know.** The sandbox stops writes, not reads: Codex could still read other files on your computer, though it has no way to send them anywhere but its own provider. **Continue in terminal** leaves the sandbox, which is why Obvizard asks first.
+
+## Privacy
+
+> [!IMPORTANT]
+> When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only reads from GitHub and keeps reports on your computer.
+
+See [SECURITY.md](SECURITY.md) for every layer of protection and how to report a vulnerability.

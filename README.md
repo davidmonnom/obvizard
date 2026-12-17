@@ -23,7 +23,7 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 
 <br>
 
-<img src="docs/images/review.png" alt="Example review in Obvizard, split between the light and dark themes. A zero shipping quote triggers the standard fee. The finding highlights the fallback on line 42 of shipping.ts.">
+<img src="docs/images/screenshots.png" alt="Obvizard side by side. Left, light theme: a finished check, where a zero shipping quote triggers the standard fee on line 42 of shipping.ts. Right, dark theme: a check in progress, step 4 of 5, with Claude Code reading the code in read-only mode.">
 
 </div>
 
@@ -145,27 +145,6 @@ sudo apparmor_parser -r /etc/apparmor.d/obvizard
 ```
 
 </details>
-
-## Keyboard shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| <kbd>⌘</kbd> <kbd>N</kbd> | Check a pull request |
-| <kbd>⌘</kbd> <kbd>K</kbd> | Find a check |
-| <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
-| <kbd>A</kbd> / <kbd>Z</kbd> | Previous / next finding |
-| <kbd>C</kbd> | Copy the finding as a PR comment |
-| <kbd>H</kbd> | Mark the finding as handled |
-| <kbd>R</kbd> | Show the assistant’s raw output |
-
-On Linux, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>.
-
-## Privacy
-
-> [!IMPORTANT]
-> When you approve a check, your assistant sends your guidelines, PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only reads from GitHub and keeps reports on your computer.
-
-See [SECURITY.md](SECURITY.md) for every layer of protection and how to report a vulnerability.
 
 ## How it works
 
