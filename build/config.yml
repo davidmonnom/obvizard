@@ -8,7 +8,7 @@ info:
   productIdentifier: "dev.obvizard.desktop" # The unique product identifier
   description: "Static review of GitHub pull requests" # The application description
   comments: "Local pull request review" # Comments
-  version: "1.4.0" # The application version
+  version: "1.5.0" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"
