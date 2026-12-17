@@ -14,6 +14,7 @@ const (
 	EventAssistantUsage = "assistant:usage"
 	EventChatState      = "chat:state"
 	EventChatText       = "chat:text"
+	EventUpdateProgress = "update:progress"
 )
 
 // ReviewProgress is one step of a running check.
@@ -36,6 +37,7 @@ func init() {
 	application.RegisterEvent[AssistantUsage](EventAssistantUsage)
 	application.RegisterEvent[ChatTurn](EventChatState)
 	application.RegisterEvent[ChatText](EventChatText)
+	application.RegisterEvent[UpdateProgress](EventUpdateProgress)
 }
 
 // emitter sends events to the frontend: the application's event manager,

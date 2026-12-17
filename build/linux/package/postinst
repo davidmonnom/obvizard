@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+profile=/etc/apparmor.d/usr.bin.obvizard
+
+if [ "$1" = configure ]; then
+    # Older AppArmor can't read the profile and doesn't restrict user
+    # namespaces either, so leave it out there.
+    if [ -e /etc/apparmor.d/abi/4.0 ]; then
+        install -m 0644 /usr/share/obvizard/apparmor "$profile"
+        if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+            apparmor_parser -r "$profile" ||
+                echo "obvizard: could not load $profile. If the window does not open, see https://github.com/davidmonnom/obvizard#linux--amd64" >&2
+        fi
+    fi
+fi

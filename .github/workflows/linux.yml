@@ -69,10 +69,35 @@ jobs:
         env:
           OBVIZARD_UPDATE_ARCHIVE: ${{ github.workspace }}/bin/obvizard-linux-amd64.tar.gz
         run: go test -count=1 -run '^TestPackagedUpdate$' -v ./internal/app
+      - name: Build the Debian package
+        run: sh build/linux/package/build.sh bin/obvizard bin/obvizard-linux-amd64.deb
+      - name: Verify the package update with Wails
+        env:
+          OBVIZARD_UPDATE_PACKAGE: ${{ github.workspace }}/bin/obvizard-linux-amd64.deb
+        run: go test -count=1 -run '^TestPackageRelease$' -v ./internal/app
+      - name: Install and remove the package
+        run: |
+          sudo apt-get install -y ./bin/obvizard-linux-amd64.deb
+          cmp bin/obvizard /usr/bin/obvizard
+          test -f /usr/share/applications/obvizard.desktop
+          # Where AppArmor runs, WebKit's sandbox must be allowed without any manual step.
+          if [ -r /sys/kernel/security/apparmor/profiles ]; then
+            sudo grep -q '^obvizard-package ' /sys/kernel/security/apparmor/profiles
+          fi
+          sudo apt-get remove -y obvizard
+          test ! -e /usr/bin/obvizard
+          test ! -e /etc/apparmor.d/usr.bin.obvizard
       - uses: actions/upload-artifact@v7
         with:
           name: obvizard-linux-amd64.tar.gz
           path: bin/obvizard-linux-amd64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obvizard-linux-amd64.deb
+          path: bin/obvizard-linux-amd64.deb
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

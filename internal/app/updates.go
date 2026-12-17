@@ -20,6 +20,7 @@ import (
 
 const releaseRepo = "davidmonnom/obvizard"
 
+// archiveName is the release asset Wails swaps the app with.
 func archiveName(platform, arch string) string {
 	switch platform + "/" + arch {
 	case "darwin/arm64":
@@ -31,14 +32,28 @@ func archiveName(platform, arch string) string {
 	}
 }
 
-func matchArchive(req updater.CheckRequest, assets []releases.ReleaseAsset) int {
-	name := archiveName(req.Platform, req.Arch)
-	for i, asset := range assets {
-		if name != "" && asset.Name == name {
-			return i
+// assetName is the release asset this installation updates from: the
+// package when Obvizard was installed from one, the archive otherwise.
+func assetName(platform, arch string, packaged bool) string {
+	if packaged {
+		if platform+"/"+arch == "linux/amd64" {
+			return packageAsset
 		}
+		return ""
 	}
-	return -1
+	return archiveName(platform, arch)
+}
+
+func matchAsset(packaged bool) func(updater.CheckRequest, []releases.ReleaseAsset) int {
+	return func(req updater.CheckRequest, assets []releases.ReleaseAsset) int {
+		name := assetName(req.Platform, req.Arch, packaged)
+		for i, asset := range assets {
+			if name != "" && asset.Name == name {
+				return i
+			}
+		}
+		return -1
+	}
 }
 
 // Resolve credentials at request time so signing in with gh works without
@@ -82,10 +97,10 @@ func (t releaseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-func releaseProvider(base http.RoundTripper) (updater.Provider, error) {
+func releaseProvider(base http.RoundTripper, packaged bool) (updater.Provider, error) {
 	return releases.New(releases.Config{
 		Repository:    releaseRepo,
-		AssetMatcher:  matchArchive,
+		AssetMatcher:  matchAsset(packaged),
 		ChecksumAsset: "SHA256SUMS",
 		HTTPClient:    &http.Client{Transport: releaseTransport{base}, Timeout: 5 * time.Minute},
 	})
@@ -124,7 +139,8 @@ func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptio
 			return nil
 		}
 	}
-	provider, err := releaseProvider(http.DefaultTransport)
+	packaged := runtime.GOOS == "linux" && installedByPackage()
+	provider, err := releaseProvider(http.DefaultTransport, packaged)
 	if err != nil {
 		return err
 	}
@@ -136,6 +152,10 @@ func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptio
 		return err
 	}
 	s.engine = app.Updater
+	if packaged {
+		// Wails still finds the release; installing it is the package's job.
+		s.engine = newPackageEngine(app.Updater.Check, provider, app.Event, app.Quit)
+	}
 	return nil
 }
 
@@ -167,7 +187,8 @@ func (s *UpdateService) CheckForUpdates(ctx context.Context) (string, error) {
 	return s.available, nil
 }
 
-// InstallUpdate downloads, verifies and hands the swap to Wails' restart helper.
+// InstallUpdate downloads and verifies the update, then hands the swap to
+// Wails' restart helper or, for an installed package, the package to apt.
 func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error {
 	if !s.mu.TryLock() {
 		return errors.New("An update is already in progress.")
@@ -181,6 +202,9 @@ func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error
 	}
 	if err := s.engine.DownloadAndInstall(ctx); err != nil {
 		s.gate.cancelUpdate()
+		if shown := updateError(""); errors.As(err, &shown) {
+			return errors.New(string(shown))
+		}
 		return errors.New("Could not download or verify the update. Check your GitHub access and that the installation folder is writable.")
 	}
 	if err := s.engine.Restart(ctx); err != nil {

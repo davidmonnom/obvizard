@@ -1,12 +1,29 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Events, Updater } from "@wailsio/runtime";
-import { UpdateService } from "../../bindings/obvizard/internal/app";
+import { UpdateProgress as UpdateProgressEvent } from "../../bindings/events";
+import { UpdateService, UpdateStage } from "../../bindings/obvizard/internal/app";
 import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 
 const checkInterval = 6 * 60 * 60 * 1000;
 const packagedAppError = "Updates are available in the packaged desktop app.";
 type ManualCheck = "idle" | "checking" | "current" | "failed";
+
+// What the button says while an installed Linux package updates itself.
+function packageProgress(stage: UpdateStage, percent: number): string {
+    switch (stage) {
+        case UpdateStage.UpdateDownloading:
+            return percent > 0 ? `Downloading ${percent}%` : "Downloading…";
+        case UpdateStage.UpdateVerifying:
+            return "Verifying…";
+        case UpdateStage.UpdateAuthorizing:
+            return "Enter your password…";
+        case UpdateStage.UpdateRestarting:
+            return "Restarting…";
+        default:
+            return "";
+    }
+}
 
 export function UpdateButton() {
     const feedback = useFeedback();
@@ -40,6 +57,13 @@ export function UpdateButton() {
             Events.On(events.Verifying, () => setProgress("Verifying…")),
             Events.On(events.Installing, () => setProgress("Installing…")),
             Events.On(events.UpdateReady, () => setProgress("Restarting…")),
+            // An installed Linux package reports its own steps instead of Wails'.
+            Events.On(UpdateProgressEvent, ({ data }) => {
+                const text = data ? packageProgress(data.stage, data.percent) : "";
+                if (text) {
+                    setProgress(text);
+                }
+            }),
         ];
         return () => unsubscribe.forEach((off) => off());
     }, []);

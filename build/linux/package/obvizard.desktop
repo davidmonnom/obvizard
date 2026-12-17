@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Obvizard
+Comment=Catch the obvious before you review
+Exec=/usr/bin/obvizard
+Icon=obvizard
+Terminal=false
+Categories=Development;

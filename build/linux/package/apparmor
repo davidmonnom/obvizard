@@ -1,0 +1,11 @@
+# Ubuntu 23.10 and later refuse user namespaces to programs without a profile
+# that allows them, and WebKit needs one for its sandbox. This profile confines
+# nothing: it only names the installed executable and allows that.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile obvizard-package /usr/bin/obvizard flags=(unconfined) {
+  userns,
+
+  include if exists <local/usr.bin.obvizard>
+}

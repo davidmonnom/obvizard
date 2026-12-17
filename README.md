@@ -17,7 +17,7 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 
 <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-darwin-arm64.zip"><img src="docs/images/macos.svg" width="220" alt="Download for macOS · Apple Silicon · ZIP"></a>
 &nbsp;
-<a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz"><img src="docs/images/linux.svg" width="220" alt="Download for Linux · AMD64 · TAR.GZ"></a>
+<a href="https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.deb"><img src="docs/images/linux.svg" width="220" alt="Download for Linux · AMD64 · DEB"></a>
 
 <sub><a href="https://github.com/davidmonnom/obvizard/releases">All releases</a> · <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/SHA256SUMS">Checksums</a></sub>
 
@@ -116,19 +116,27 @@ open obvizard.app
 
 ### Linux · AMD64
 
-Install GTK 4 and WebKitGTK 6.0, then unpack the [Linux archive](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz) from the folder containing it.
+On Ubuntu 24.04 or Debian 13, download the [Debian package](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.deb) and install it from the folder containing it. It brings GTK 4, WebKitGTK 6.0, a menu entry and the AppArmor profile WebKit's sandbox needs on Ubuntu.
 
 ```sh
-sudo apt install libgtk-4-1 libwebkitgtk-6.0-4   # Ubuntu 24.04 or Debian 13
+sudo apt install ./obvizard-linux-amd64.deb
+```
+
+Obvizard updates itself from the sidebar: it downloads the new package, checks it and asks for your password to install it.
+
+<details>
+<summary><b>Without root: the archive</b></summary>
+
+Install GTK 4 and WebKitGTK 6.0, then unpack the [Linux archive](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz) from the folder containing it. Updates then need no password.
+
+```sh
+sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
 mkdir -p "$HOME/.local/bin"
 tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
 "$HOME/.local/bin/obvizard"
 ```
 
-<details>
-<summary><b>Ubuntu 23.10 and later: allow WebKit’s sandbox</b></summary>
-
-AppArmor stops WebKit, which draws the window, from starting its sandbox, and Obvizard says so instead of opening. Allow it with an AppArmor profile, once. The profile follows the path above, so updates keep working; change the path if you installed Obvizard elsewhere.
+On Ubuntu 23.10 and later, AppArmor stops WebKit, which draws the window, from starting its sandbox, and Obvizard says so instead of opening. Allow it with an AppArmor profile, once. The profile follows the path above, so updates keep working; change the path if you installed Obvizard elsewhere.
 
 ```sh
 sudo tee /etc/apparmor.d/obvizard > /dev/null <<'EOF'
