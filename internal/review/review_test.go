@@ -444,3 +444,30 @@ func TestParsePullsReadsSeveralRelatedPullRequests(t *testing.T) {
 		t.Error("an invalid related link was accepted")
 	}
 }
+
+func TestALargeOrThoroughCheckGetsMoreTurns(t *testing.T) {
+	for _, tc := range []struct {
+		effort Effort
+		lines  int
+		want   int
+	}{
+		{EffortLow, 0, 56},
+		{EffortLow, 399, 56},
+		{EffortMedium, 800, 86},
+		{EffortHigh, 0, 112},
+		{EffortHigh, 26000, 176},
+		// The size never adds more than sizeMaxTurns.
+		{EffortLow, 1_000_000, 120},
+	} {
+		if got := reviewTurns(tc.effort, tc.lines); got != tc.want {
+			t.Errorf("%s, %d lines: %d turns, want %d", tc.effort, tc.lines, got, tc.want)
+		}
+	}
+	r := run{diffs: map[string]diff{
+		"app":     newDiff([]byte("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1,2 @@\n-old\n+new\n+more\n")),
+		"plugins": newDiff([]byte("diff --git a/b.py b/b.py\n--- a/b.py\n+++ b/b.py\n@@ -1 +1 @@\n-old\n+new\n")),
+	}}
+	if got := r.addedLines(); got != 3 {
+		t.Fatalf("added lines = %d", got)
+	}
+}

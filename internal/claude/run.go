@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,6 +145,10 @@ func (c Claude) Run(ctx context.Context, task agent.Task, observer agent.Observe
 		"--append-system-prompt-file", task.PromptPath,
 	)
 	result, err := c.stream(ctx, task.Dir, kept.writable(), append(args, kept.arguments...), task.Input, observer)
+	if errors.Is(err, errStepLimit) {
+		return agent.Result{}, fmt.Errorf("Claude Code used the %d steps a check allows before it finished: there is too much to read at once."+
+			" Check the pull requests one at a time, or choose a lighter level.", task.MaxTurns)
+	}
 	if err != nil {
 		return agent.Result{}, err
 	}
@@ -183,6 +188,9 @@ func (c Claude) Chat(ctx context.Context, task agent.ChatTask, observer agent.Ch
 		"--append-system-prompt-file", task.PromptPath,
 	)
 	result, err := c.stream(ctx, task.Dir, kept.writable(), append(args, kept.arguments...), task.Message, observer)
+	if errors.Is(err, errStepLimit) {
+		return agent.ChatResult{}, errors.New("Claude Code stopped before finishing. Ask a narrower question.")
+	}
 	if err != nil {
 		return agent.ChatResult{}, err
 	}
@@ -234,12 +242,68 @@ func (c Claude) stream(ctx context.Context, dir string, writable, args []string,
 		if strings.Contains(output, "No conversation found") {
 			return result, agent.ErrSessionNotFound
 		}
-		return result, explainFailure(output)
+		// The message for the person is short: what Claude Code itself
+		// reported goes to the technical log, so a failure is never mute.
+		if detail := failureDetail(result, stderr.String(), waitErr, streamErr); detail != "" && ctx.Err() == nil {
+			observer.Activity(detail)
+		}
+		return result, explainFailure(result.Subtype, output)
 	}
 	return result, nil
 }
 
-func explainFailure(output string) error {
+// errStepLimit says the run used every turn it was allowed.
+var errStepLimit = errors.New("Claude Code stopped before finishing.")
+
+// The subtypes of a result that is not a success. A failed result has no
+// text: the subtype and its errors are all that says why.
+const (
+	subtypeMaxTurns         = "error_max_turns"
+	subtypeStructuredOutput = "error_max_structured_output_retries"
+)
+
+// detailLimit bounds what a failure adds to the technical log, in characters.
+const detailLimit = 400
+
+// failureDetail is what Claude Code reported when it stopped, on one line:
+// the kind of failure, how far it got and its own error message. These are
+// the program's diagnostics, never what the assistant wrote about the code.
+func failureDetail(result streamResult, stderr string, waitErr, streamErr error) string {
+	parts := []string{"Claude Code stopped"}
+	if result.Subtype != "" && result.Subtype != "success" {
+		parts = append(parts, result.Subtype)
+	}
+	if result.NumTurns > 0 {
+		parts = append(parts, fmt.Sprintf("after %d turns", result.NumTurns))
+	}
+	reported := append(slices.Clone(result.Errors), result.Result, lastLine(stderr))
+	if streamErr != nil {
+		reported = append(reported, "unreadable output: "+streamErr.Error())
+	}
+	if waitErr != nil {
+		reported = append(reported, waitErr.Error())
+	}
+	for _, text := range reported {
+		if text = strings.Join(strings.Fields(text), " "); text != "" {
+			if cut := []rune(text); len(cut) > detailLimit {
+				text = string(cut[:detailLimit]) + "…"
+			}
+			parts = append(parts, text)
+			break
+		}
+	}
+	if len(parts) == 1 {
+		return ""
+	}
+	return strings.Join(parts, " · ")
+}
+
+func lastLine(text string) string {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	return lines[len(lines)-1]
+}
+
+func explainFailure(subtype, output string) error {
 	detail := strings.ToLower(output)
 	switch {
 	case sandbox.Failed(detail):
@@ -250,10 +314,16 @@ func explainFailure(output string) error {
 		return errors.New("Claude Code usage limit reached.")
 	case strings.Contains(detail, "unknown option"):
 		return errors.New("Unsupported Claude Code version. Update the CLI.")
-	case strings.Contains(detail, "max turns") || strings.Contains(detail, "max_turns"):
-		return errors.New("Claude Code stopped before finishing. Ask a narrower question.")
+	case subtype == subtypeMaxTurns || strings.Contains(detail, "max turns") || strings.Contains(detail, "max_turns"):
+		return errStepLimit
+	case strings.Contains(detail, "prompt is too long") || strings.Contains(detail, "context length") || strings.Contains(detail, "context window"):
+		return errors.New("There is too much to read at once for Claude Code. Check the pull requests one at a time, or choose a lighter level.")
+	case subtype == subtypeStructuredOutput:
+		return errors.New("Claude Code read the code but could not write its report in the expected form. Try again.")
+	case strings.Contains(detail, "overloaded") || strings.Contains(detail, "api error"):
+		return errors.New("Claude Code could not reach its provider. Try again in a moment. The technical log says what it reported.")
 	default:
-		return errors.New("Claude Code did not complete the analysis.")
+		return errors.New("Claude Code did not complete the analysis. The technical log says what it reported.")
 	}
 }
 
