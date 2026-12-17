@@ -19,7 +19,13 @@ import (
 )
 
 const (
+	// A check is given reviewMaxTurns turns at Quick, more at the levels
+	// that read further, and one more for every turnLines lines the pull
+	// requests add, up to sizeMaxTurns: a large change takes more reading,
+	// whatever the level.
 	reviewMaxTurns     = 56
+	turnLines          = 400
+	sizeMaxTurns       = 64
 	commitMessageLimit = 8000
 	commitMessageWait  = 12 * time.Second
 	analysisDirPrefix  = "obvizard-review-"
@@ -220,6 +226,29 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 		}
 	}
 	return result, err
+}
+
+// reviewTurns is how many turns the assistant gets for a check.
+func reviewTurns(effort Effort, addedLines int) int {
+	turns := reviewMaxTurns
+	switch effort {
+	case EffortMedium:
+		turns += reviewMaxTurns / 2
+	case EffortHigh:
+		turns *= 2
+	}
+	return turns + min(addedLines/turnLines, sizeMaxTurns)
+}
+
+// addedLines counts the lines the pull requests of this check add.
+func (r *run) addedLines() int {
+	total := 0
+	for _, diff := range r.diffs {
+		for _, lines := range diff.added {
+			total += len(lines)
+		}
+	}
+	return total
 }
 
 // analysisFolder creates the folder the assistant reads: dir, or a temporary one.
@@ -434,7 +463,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, countSkills(skills.Count), shortSHA, skills.SHA256))
 	}
 	result, err := r.Agent.Run(ctx, agent.Task{
-		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
+		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewTurns(r.effort, r.addedLines()),
 		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + r.extrasNote() + " Review this manifest:\n" + string(manifest),
 		Persist: r.keep, Tools: offered,
 	}, r.observer(StageAssistant))

@@ -411,3 +411,56 @@ func TestRunKeepsWhatTheAssistantWrote(t *testing.T) {
 		}
 	}
 }
+
+func TestAFailedRunSaysWhy(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	for name, tc := range map[string]struct {
+		stream, message, logged string
+	}{
+		// A failed result has no text: only its subtype says the turns ran out.
+		"turn limit": {
+			`{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":56,"errors":[]}`,
+			"Claude Code used the 56 steps a check allows before it finished",
+			"Claude Code stopped · error_max_turns · after 56 turns",
+		},
+		"report format": {
+			`{"type":"result","subtype":"error_max_structured_output_retries","is_error":true,"num_turns":12}`,
+			"could not write its report in the expected form",
+			"Claude Code stopped · error_max_structured_output_retries · after 12 turns",
+		},
+		"too much to read": {
+			`{"type":"result","subtype":"success","is_error":true,"num_turns":40,"result":"Prompt is too long"}`,
+			"too much to read at once",
+			"Claude Code stopped · after 40 turns · Prompt is too long",
+		},
+		"anything else": {
+			`{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["  spawn\n failed  "]}`,
+			"did not complete the analysis. The technical log says what it reported.",
+			"Claude Code stopped · error_during_execution · spawn failed",
+		},
+	} {
+		observer := &recorder{}
+		fake := &fakeClaude{t: t, stream: tc.stream}
+		_, err := New("/bin/claude", fake.command).Run(t.Context(), agent.Task{Dir: t.TempDir(), Effort: "high", MaxTurns: 56}, observer)
+		if err == nil || !strings.Contains(err.Error(), tc.message) {
+			t.Errorf("%s: message %v", name, err)
+		}
+		if !slices.Contains(observer.activity, tc.logged) {
+			t.Errorf("%s: technical log %q", name, observer.activity)
+		}
+	}
+	// An answer that runs out of turns keeps its own advice.
+	fake := &fakeClaude{t: t, stream: `{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":30}`}
+	_, err := New("/bin/claude", fake.command).Chat(t.Context(), agent.ChatTask{Dir: t.TempDir(), Message: "Why?", Effort: "low", MaxTurns: 30}, &recorder{})
+	if err == nil || err.Error() != "Claude Code stopped before finishing. Ask a narrower question." {
+		t.Fatalf("chat: %v", err)
+	}
+	// Long diagnostics are cut, and what the assistant wrote is never logged.
+	long := failureDetail(streamResult{streamEvent: streamEvent{Errors: []string{strings.Repeat("é", detailLimit+50)}}, Answer: "prose"}, "", nil, nil)
+	if len([]rune(long)) > detailLimit+40 || strings.Contains(long, "prose") || !strings.HasSuffix(long, "…") {
+		t.Fatalf("detail: %d characters", len([]rune(long)))
+	}
+	if failureDetail(streamResult{}, "", nil, nil) != "" {
+		t.Fatal("a detail without anything reported")
+	}
+}
