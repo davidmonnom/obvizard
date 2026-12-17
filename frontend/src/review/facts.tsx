@@ -29,6 +29,7 @@ export function Facts({ draft, run }: { draft: Draft; run?: ReviewRun }) {
     const report = run?.report;
     const other = report?.sources?.filter((source) => !source.pullUrl);
     const instructions = report?.instructions;
+    const skills = report?.skills;
 
     return (
         <div className="card facts">
@@ -108,6 +109,14 @@ export function Facts({ draft, run }: { draft: Draft; run?: ReviewRun }) {
                                 {instructions.sha256.slice(0, 12)}
                             </code>
                         </Fact>
+                        {skills && (
+                            <Fact label="Skills available">
+                                {`${skills.name} · ${skills.count} ${skills.count === 1 ? "skill" : "skills"} · `}
+                                <code title={"SHA-256 " + skills.sha256}>
+                                    {skills.sha256.slice(0, 12)}
+                                </code>
+                            </Fact>
+                        )}
                     </dl>
                 </section>
             )}

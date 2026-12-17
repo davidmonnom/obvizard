@@ -51,14 +51,22 @@ function PathField({ field }: { field: Field }) {
     const { config, report, choose, update, check, showResult, rechecking } = preferences;
     const [editing, setEditing] = useState(false);
     const instructions = field === "instructions";
-    const label = instructions ? "Guidelines file" : assistantName(field) + " program";
+    const skills = field === "skills";
+    const program = !instructions && !skills;
+    const label = instructions
+        ? "Guidelines file"
+        : skills
+          ? "Skills folder"
+          : assistantName(field) + " program";
     const waiting = rechecking(field) || (check.isFetching && !report);
     const result = !editing && showResult(field) && !waiting ? report?.[field] : undefined;
     const choosing = choose.variables === field;
     const pending = !editing && waiting && showResult(field);
     const error =
         choosing && choose.isError
-            ? "Obvizard could not open the file picker."
+            ? skills
+                ? "Obvizard could not open the folder picker."
+                : "Obvizard could not open the file picker."
             : check.isError
               ? "Obvizard could not check this path."
               : "";
@@ -67,8 +75,8 @@ function PathField({ field }: { field: Field }) {
     return (
         <div
             className="setting-row"
-            hidden={!instructions && config.agent !== field}
-            data-agent-field={instructions ? undefined : field}
+            hidden={program && config.agent !== field}
+            data-agent-field={program ? field : undefined}
         >
             <label className="setting-label" htmlFor={field}>
                 {label}
@@ -80,8 +88,15 @@ function PathField({ field }: { field: Field }) {
                         key={config[field]}
                         defaultValue={config[field]}
                         spellCheck={false}
+                        aria-describedby={skills ? "skills-hint" : undefined}
                         aria-invalid={result ? !result.ok : undefined}
-                        placeholder={instructions ? "A Markdown file" : "Found automatically"}
+                        placeholder={
+                            instructions
+                                ? "A Markdown file"
+                                : skills
+                                  ? "Optional"
+                                  : "Found automatically"
+                        }
                         onChange={() => setEditing(true)}
                         onBlur={(event) => {
                             if (editing) {
@@ -96,11 +111,15 @@ function PathField({ field }: { field: Field }) {
                         data-field={field}
                         disabled={choose.isPending}
                         aria-label={
-                            instructions ? "Choose the guidelines file" : "Choose the " + label
+                            instructions
+                                ? "Choose the guidelines file"
+                                : skills
+                                  ? "Choose the skills folder"
+                                  : "Choose the " + label
                         }
                         onClick={() => choose.mutate(field)}
                     >
-                        {instructions ? "Choose file…" : "Choose…"}
+                        {instructions ? "Choose file…" : skills ? "Choose folder…" : "Choose…"}
                     </button>
                 </div>
                 <p
@@ -111,6 +130,13 @@ function PathField({ field }: { field: Field }) {
                 >
                     {error || (pending ? "Checking…" : result?.message)}
                 </p>
+                {skills && (
+                    <p className="field-hint" id="skills-hint">
+                        Each folder with a SKILL.md is a skill. The assistant reads the ones that
+                        fit a check. Only documents are copied for it: scripts are never copied or
+                        run.
+                    </p>
+                )}
             </div>
         </div>
     );
@@ -190,9 +216,10 @@ export function Settings() {
                     <section className="settings-card" aria-labelledby="guidelines-title">
                         <header>
                             <h2 id="guidelines-title">What to look out for</h2>
-                            <p>Your review guidelines, added to every check.</p>
+                            <p>Your review guidelines and skills, added to every check.</p>
                         </header>
                         <PathField field="instructions" />
+                        <PathField field="skills" />
                         <PathField field={Kind.KindClaude} />
                         <PathField field={Kind.KindCodex} />
                         <label className="switch-row">

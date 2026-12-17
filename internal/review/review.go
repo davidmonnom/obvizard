@@ -45,7 +45,9 @@ type Request struct {
 	// person reviewing decided about them.
 	Earlier      []Earlier
 	Instructions Instructions
-	Effort       Effort
+	// Skills are the operator's own guides, or empty without any.
+	Skills Skills
+	Effort Effort
 	// Timeout bounds the assistant's work once the code is ready, so that
 	// cloning a large repository for the first time doesn't count. Zero
 	// leaves only ctx to bound it.
@@ -148,9 +150,12 @@ type prepared struct {
 // run holds the state of one check.
 type run struct {
 	Reviewer
-	dir            string
-	observe        Observer
-	instructions   Instructions
+	dir          string
+	observe      Observer
+	instructions Instructions
+	// skills are the operator's guides, and skillsDir their folder once written.
+	skills         Skills
+	skillsDir      string
 	effort         Effort
 	sources        []Source
 	commitMessages map[string]string
@@ -198,7 +203,7 @@ func (rv Reviewer) Run(ctx context.Context, req Request, observe Observer) (Resu
 		return Result{}, err
 	}
 	r := &run{
-		Reviewer: rv, dir: dir, observe: observe, instructions: req.Instructions, effort: req.Effort,
+		Reviewer: rv, dir: dir, observe: observe, instructions: req.Instructions, skills: req.Skills, effort: req.Effort,
 		commitMessages: make(map[string]string, len(pulls)), diffs: make(map[string]diff, len(pulls)),
 		keep: req.Dir != "", guidance: rv.Addons.Instructions(req.Pulls),
 	}
@@ -248,6 +253,9 @@ func (r *run) check(ctx context.Context, req Request, pulls []prepared) (Result,
 		}
 	}
 	r.addExtras(ctx, req, pulls)
+	if err := r.addSkills(); err != nil {
+		return Result{}, err
+	}
 	analysis := ctx
 	if req.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -409,7 +417,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	if err != nil {
 		return Report{}, "", err
 	}
-	promptPath, err := writePrompt(r.dir, reviewPromptName, withGuidance(reviewRules, r.guidance), r.instructions, outputLanguage)
+	promptPath, err := writePrompt(r.dir, reviewPromptName, withGuidance(reviewRules, r.guidance), r.instructions, r.skills.section(r.skillsDir)+outputLanguage)
 	if err != nil {
 		return Report{}, "", err
 	}
@@ -421,6 +429,10 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	offered := r.offerTools()
 	r.observe.Progress(StageAssistant, fmt.Sprintf("Starting %s in read-only mode · Effort %s", r.Agent.Name(), r.effort))
 	r.observe.Progress(StageAssistant, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
+	skills := r.skills.Source()
+	if skills != nil {
+		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, countSkills(skills.Count), shortSHA, skills.SHA256))
+	}
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewMaxTurns,
 		Input:   folderList(r.sources) + historyNote(r.dir, r.sources) + readingNote(offered) + r.extrasNote() + " Review this manifest:\n" + string(manifest),
@@ -437,7 +449,7 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	}
 	report := Report{
 		Language: reportLanguage, Agent: r.Agent.Name(), Summary: parsed.Summary, Complete: *parsed.Complete,
-		Sources: r.sources, Findings: []Finding{}, Instructions: &instructions, Raw: rawResult(result),
+		Sources: r.sources, Findings: []Finding{}, Instructions: &instructions, Skills: skills, Raw: rawResult(result),
 	}
 	for _, gap := range parsed.CoverageGaps {
 		if gap = strings.TrimSpace(gap); gap != "" {

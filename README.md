@@ -4,8 +4,6 @@
 
 # Obvizard
 
-**Catch the obvious before code review.**
-
 Obvizard asks Claude Code or Codex to read your GitHub pull requests and point out the small mistakes,<br>
 a typo, a forgotten rename, a missing test, so your team can spend review time on design and behavior.
 
@@ -22,14 +20,6 @@ a typo, a forgotten rename, a missing test, so your team can spend review time o
 <sub><a href="https://github.com/davidmonnom/obvizard/releases">All releases</a> · <a href="https://github.com/davidmonnom/obvizard/releases/latest/download/SHA256SUMS">Checksums</a></sub>
 
 <br>
-
-<img src="docs/images/screenshots.png" alt="Obvizard side by side. Left, light theme: a finished check, where a zero shipping quote triggers the standard fee on line 42 of shipping.ts. Right, dark theme: a check in progress, step 4 of 5, with Claude Code reading the code in read-only mode.">
-
-</div>
-
-## Why Obvizard
-
-Human review time is precious. Obvizard does the first, tedious pass: it reads the diff with the code around it, cites the exact line for every finding and tells you what is worth fixing before anyone else looks. Run it again after the last edits for a final check before merging.
 
 ## Built-in MCP tools
 
@@ -80,7 +70,7 @@ Eight layers in all, so no single one has to be perfect. Read the full list in t
 > You need [Claude Code](https://docs.claude.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex) installed and signed in on your computer. For private repositories, sign in with the [GitHub CLI](https://cli.github.com) (`gh auth login`) or set `GH_TOKEN`.
 
 1. **Install** Obvizard for [macOS](#macos--apple-silicon) or [Linux](#linux--amd64).
-2. **Choose your guidelines.** In Settings, pick a Markdown file with your review rules.
+2. **Choose your guidelines.** In Settings, pick a Markdown file with your review rules, and optionally a folder of skills: each folder with a `SKILL.md` is a guide the assistant reads when it fits the check. Only documents are copied; scripts are never copied or run.
 3. **Start a check.** Press <kbd>⌘</kbd> <kbd>N</kbd> (<kbd>Ctrl</kbd> <kbd>N</kbd> on Linux), paste a PR link and approve what will be shared.
 4. **Go through the findings** with <kbd>A</kbd> and <kbd>Z</kbd>, copy one as a PR comment with <kbd>C</kbd>, mark it handled with <kbd>H</kbd>.
 
