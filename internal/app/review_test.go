@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -528,5 +529,23 @@ func TestSettingsListEveryToolOnce(t *testing.T) {
 		if !seen[tool.Name] {
 			t.Errorf("%s is offered to checks but not listed", tool.Name)
 		}
+	}
+}
+
+func TestSkillsAreOptionalInSettings(t *testing.T) {
+	if got := checkSkills(""); !got.OK || got.Message != "" {
+		t.Fatalf("no folder: %+v", got)
+	}
+	dir := t.TempDir()
+	if got := checkSkills(dir); got.OK || !strings.Contains(got.Message, "No SKILL.md") {
+		t.Fatalf("folder without skill: %+v", got)
+	}
+	for name, content := range map[string]string{"SKILL.md": "---\nname: one\n---\n", "run.sh": "exit 0\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := checkSkills(dir); !got.OK || got.Message != "Ready. The assistant can read 1 skill. Documents copied: 1. Left on this computer, such as scripts: 1." {
+		t.Fatalf("skills folder: %+v", got)
 	}
 }

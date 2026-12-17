@@ -24,7 +24,7 @@ export function assistantShortName(assistant: Assistant): string {
 
 /** The one-line notice under the choice of assistant in Settings: what is sent, and to whom. */
 export function sharingReminder(agent: Assistant): string {
-    return `Your guidelines, PR details and code excerpts go to ${names[agent].provider}. Only check code you're allowed to share.`;
+    return `Your guidelines, skills, PR details and code excerpts go to ${names[agent].provider}. Only check code you're allowed to share.`;
 }
 
 /** The short name for a program name saved with a report, such as "Claude Code". */

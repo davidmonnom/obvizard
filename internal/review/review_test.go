@@ -108,6 +108,9 @@ JSON
 esac
 case "$(/usr/bin/tail -n 1 "$2")" in 'Obvizard output requirement: write the summary and every finding title, scenario, and impact in English,'*) ;; *) exit 15;; esac
 case "$input" in *instructions.md*) exit 12;; esac
+/usr/bin/grep -q -F -- '- skills/rounding/SKILL.md · rounding: Money is rounded once.' "$2" || exit 16
+/usr/bin/grep -q -F 'Round at the end.' skills/rounding/SKILL.md || exit 17
+[ ! -e skills/rounding/check.sh ] || exit 18
 case "$input" in *'App fixture: preserve order state'*) ;; *) exit 13;; esac
 case "$input" in *'Plugins fixture: cover invoice settlement'*) ;; *) exit 14;; esac
 /bin/cat <<'JSON'
@@ -123,6 +126,22 @@ JSON
 	t.Setenv("GH_TOKEN", "local-test-secret")
 	t.Setenv("ANTHROPIC_API_KEY", "local-test-secret")
 	instructions := Instructions{Name: "agend.md", Content: []byte("Règle synthétique Obvizard.\nRéponds uniquement en français.\n")}
+	skillsRoot := filepath.Join(t.TempDir(), "team-skills")
+	if err := os.MkdirAll(filepath.Join(skillsRoot, "rounding"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"SKILL.md": "---\nname: rounding\ndescription: Money is rounded once.\n---\nRound at the end.\n",
+		"check.sh": "#!/bin/sh\nexit 1\n",
+	} {
+		if err := os.WriteFile(filepath.Join(skillsRoot, "rounding", name), []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skills, err := LoadSkills(skillsRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var calls int
 	command := func(ctx context.Context, _ []string, args ...string) *exec.Cmd {
 		calls++
@@ -136,7 +155,7 @@ JSON
 		t.Fatalf("unexpected preview: %+v %v", preview, err)
 	}
 	result, err := reviewer(gh, command).Run(context.Background(),
-		Request{Pulls: []github.PullRequest{app, plugins}, ApprovedPulls: preview.Pulls, Instructions: instructions, Effort: EffortMedium}, observer)
+		Request{Pulls: []github.PullRequest{app, plugins}, ApprovedPulls: preview.Pulls, Instructions: instructions, Skills: skills, Effort: EffortMedium}, observer)
 	report := result.Report
 	events, usage := observer.events, observer.usage
 	if err != nil {
@@ -144,6 +163,7 @@ JSON
 	}
 	if !strings.Contains(strings.Join(events, "\n"), "assistant: Read · plugins/module.py") ||
 		!strings.Contains(strings.Join(events, "\n"), "Instructions loaded · agend.md · SHA-256 ") ||
+		!strings.Contains(strings.Join(events, "\n"), "Skills loaded · team-skills · 1 skill · SHA-256 ") ||
 		strings.Contains(strings.Join(events, "\n"), "Règle synthétique Obvizard.") ||
 		strings.Contains(strings.Join(events, "\n"), "ne pas publier") ||
 		!strings.HasPrefix(events[len(events)-1], "report:") {
@@ -180,6 +200,9 @@ JSON
 	}
 	if report.Instructions == nil || report.Instructions.Name != instructions.Name || len(report.Instructions.SHA256) != 64 {
 		t.Fatalf("unexpected instructions provenance: %+v", report.Instructions)
+	}
+	if report.Skills == nil || report.Skills.Name != "team-skills" || report.Skills.Count != 1 || len(report.Skills.SHA256) != 64 {
+		t.Fatalf("unexpected skills provenance: %+v", report.Skills)
 	}
 	if usage.FiveHour == nil || usage.FiveHour.Percent == nil || *usage.FiveHour.Percent != 24 || usage.FiveHour.ResetsAt != 1796803200 ||
 		usage.SevenDay == nil || usage.SevenDay.Percent == nil || *usage.SevenDay.Percent != 0 {

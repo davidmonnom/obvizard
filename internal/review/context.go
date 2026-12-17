@@ -293,3 +293,16 @@ func formatEarlier(findings []Earlier) string {
 	}
 	return b.String()
 }
+
+// addSkills copies the operator's skills next to the code. They are small
+// and stay with a kept conversation, which goes on reading them.
+func (r *run) addSkills() error {
+	if len(r.skills.Entries) == 0 {
+		return nil
+	}
+	r.skillsDir = skillsFolderName(r.sources)
+	if err := r.skills.write(filepath.Join(r.dir, r.skillsDir)); err != nil {
+		return fmt.Errorf("Could not copy the skills: %w", err)
+	}
+	return nil
+}

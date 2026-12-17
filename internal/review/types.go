@@ -66,6 +66,8 @@ type Report struct {
 	CoverageGaps []string           `json:"coverageGaps,omitempty"`
 	Omissions    []Omission         `json:"omissions,omitempty"`
 	Instructions *InstructionSource `json:"instructions,omitempty"`
+	// Skills identifies the operator's skills the check could read, if any.
+	Skills *SkillsSource `json:"skills,omitempty"`
 	// Conversation names the conversation that wrote the report, to continue
 	// it. Reports saved before conversations were kept have none.
 	Conversation string `json:"conversation,omitempty"`
@@ -143,6 +145,14 @@ type Omission struct {
 	Path       string `json:"path,omitempty"`
 	Line       int    `json:"line,omitempty"`
 	Reason     string `json:"reason"`
+}
+
+// SkillsSource identifies the skills folder a check could read.
+type SkillsSource struct {
+	Name string `json:"name"`
+	// Count is how many skills it held.
+	Count  int    `json:"count"`
+	SHA256 string `json:"sha256"`
 }
 
 // InstructionSource identifies the guidelines file used for a check.

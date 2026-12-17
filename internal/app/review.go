@@ -275,6 +275,10 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	if err != nil {
 		return review.Report{}, err
 	}
+	skills, err := review.LoadSkills(request.Workspace.Skills)
+	if err != nil {
+		return review.Report{}, err
+	}
 	if err := assistant.CheckLogin(ctx); err != nil {
 		return review.Report{}, err
 	}
@@ -284,7 +288,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
 		IncludeDiscussion: request.Approval.IncludeDiscussion, IncludeCI: request.Approval.IncludeCI,
-		Instructions: instructions, Effort: effort, Timeout: reviewTimeout,
+		Instructions: instructions, Skills: skills, Effort: effort, Timeout: reviewTimeout,
 	}
 	// What the check before found and what was decided about it stays on
 	// this computer until now: it goes with the code, to the same assistant.

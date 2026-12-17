@@ -17,6 +17,8 @@ import (
 type WorkspaceConfig struct {
 	// Instructions is the path to the check guidelines.
 	Instructions string `json:"instructions"`
+	// Skills is the path to a folder of skills, or "" without any.
+	Skills string `json:"skills,omitempty"`
 	// Agent is the assistant that reads the code: claude (the default) or codex.
 	Agent agent.Kind `json:"agent,omitempty"`
 	// Claude is the path to Claude Code, or "" to find it.
@@ -39,6 +41,7 @@ type CheckResult struct {
 // WorkspaceReport checks each setting.
 type WorkspaceReport struct {
 	Instructions CheckResult `json:"instructions"`
+	Skills       CheckResult `json:"skills"`
 	Claude       CheckResult `json:"claude"`
 	Codex        CheckResult `json:"codex"`
 }
@@ -88,6 +91,7 @@ func (*WorkspaceService) ChoosePath(directory bool) (string, error) {
 func (*WorkspaceService) CheckWorkspace(ctx context.Context, config WorkspaceConfig) WorkspaceReport {
 	return WorkspaceReport{
 		Instructions: checkInstructions(config.Instructions),
+		Skills:       checkSkills(config.Skills),
 		Claude:       checkClaude(ctx, config.Claude),
 		Codex:        checkCodex(ctx, config.Codex),
 	}
@@ -99,6 +103,22 @@ func checkInstructions(path string) CheckResult {
 		return CheckResult{Message: err.Error()}
 	}
 	return CheckResult{OK: true, Message: fmt.Sprintf("Ready. The assistant will follow %s.", instructions.Name)}
+}
+
+// checkSkills accepts no folder at all: skills are optional.
+func checkSkills(path string) CheckResult {
+	skills, err := review.LoadSkills(path)
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	if len(skills.Entries) == 0 {
+		return CheckResult{OK: true}
+	}
+	message := fmt.Sprintf("Ready. The assistant can read %s. Documents copied: %d.", skills.Summary(), len(skills.Files))
+	if skills.Skipped > 0 {
+		message += fmt.Sprintf(" Left on this computer, such as scripts: %d.", skills.Skipped)
+	}
+	return CheckResult{OK: true, Message: message}
 }
 
 func checkClaude(ctx context.Context, path string) CheckResult {
