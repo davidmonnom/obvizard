@@ -124,36 +124,6 @@ sudo apt install ./obvizard-linux-amd64.deb
 
 Obvizard updates itself from the sidebar: it downloads the new package, checks it and asks for your password to install it.
 
-<details>
-<summary><b>Without root: the archive</b></summary>
-
-Install GTK 4 and WebKitGTK 6.0, then unpack the [Linux archive](https://github.com/davidmonnom/obvizard/releases/latest/download/obvizard-linux-amd64.tar.gz) from the folder containing it. Updates then need no password.
-
-```sh
-sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
-mkdir -p "$HOME/.local/bin"
-tar -xzf obvizard-linux-amd64.tar.gz -C "$HOME/.local/bin" obvizard
-"$HOME/.local/bin/obvizard"
-```
-
-On Ubuntu 23.10 and later, AppArmor stops WebKit, which draws the window, from starting its sandbox, and Obvizard says so instead of opening. Allow it with an AppArmor profile, once. The profile follows the path above, so updates keep working; change the path if you installed Obvizard elsewhere.
-
-```sh
-sudo tee /etc/apparmor.d/obvizard > /dev/null <<'EOF'
-abi <abi/4.0>,
-include <tunables/global>
-
-profile obvizard @{HOME}/.local/bin/obvizard flags=(unconfined) {
-  userns,
-
-  include if exists <local/obvizard>
-}
-EOF
-sudo apparmor_parser -r /etc/apparmor.d/obvizard
-```
-
-</details>
-
 ## How it works
 
 Obvizard keeps a Git clone of each repository you check, prepares the pull request's code in a worktree with the assistants' own configuration files removed, and serves the assistant its read-only MCP tools to explore it. [Read the details](docs/how-it-works.md).

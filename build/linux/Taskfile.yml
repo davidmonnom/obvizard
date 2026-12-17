@@ -85,14 +85,15 @@ tasks:
         sh: 'wails3 tool docker-mounts'
 
   package:
-    summary: Packages the Linux executable as the archive and the Debian package releases publish
+    summary: Packages the Linux executable as the Debian package releases publish
     deps:
       - task: build
-    cmds:
-      - tar -C {{.BIN_DIR}} -czf {{.BIN_DIR}}/{{.APP_NAME}}-linux-amd64.tar.gz {{.APP_NAME}}
+    preconditions:
       # dpkg-deb only exists on Debian and Ubuntu; elsewhere the Linux workflow builds the package.
-      - cmd: 'if command -v dpkg-deb >/dev/null; then sh build/linux/package/build.sh {{.BIN_DIR}}/{{.APP_NAME}} {{.BIN_DIR}}/{{.APP_NAME}}-linux-amd64.deb; fi'
-        platforms: [linux]
+      - sh: command -v dpkg-deb >/dev/null 2>&1
+        msg: "dpkg-deb is required to build the Debian package. Run this on Debian or Ubuntu."
+    cmds:
+      - sh build/linux/package/build.sh {{.BIN_DIR}}/{{.APP_NAME}} {{.BIN_DIR}}/{{.APP_NAME}}-linux-amd64.deb
 
   run:
     cmds:

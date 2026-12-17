@@ -16,8 +16,8 @@ const (
 	restrictionSetting = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns"
 	// sandboxDisabled is the variable with which WebKit runs without its sandbox.
 	sandboxDisabled = "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS"
-	// instructions is the README section that installs the AppArmor profile.
-	instructions = "https://github.com/davidmonnom/obvizard#linux--amd64"
+	// instructions tell how to allow a build no package installed.
+	instructions = "https://github.com/davidmonnom/obvizard/blob/main/CONTRIBUTING.md#run-it"
 	probeTimeout = 10 * time.Second
 )
 
@@ -53,5 +53,5 @@ func checkWith(setting, bwrap string) error {
 	}
 	return fmt.Errorf(`Obvizard can't open its window: AppArmor stops WebKit, which draws it, from starting its sandbox.
 %s
-Allow Obvizard with an AppArmor profile, as described in %s`, strings.TrimSpace(output.String()), instructions)
+The Debian package allows it. For a build of your own, see %s`, strings.TrimSpace(output.String()), instructions)
 }

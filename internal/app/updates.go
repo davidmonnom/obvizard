@@ -20,28 +20,18 @@ import (
 
 const releaseRepo = "davidmonnom/obvizard"
 
-// archiveName is the release asset Wails swaps the app with.
-func archiveName(platform, arch string) string {
-	switch platform + "/" + arch {
-	case "darwin/arm64":
+// assetName is the release asset this installation updates from: the app
+// bundle on macOS and the Debian package on Linux. A Linux executable that
+// no package installed, such as a local build, has none.
+func assetName(platform, arch string, packaged bool) string {
+	switch {
+	case platform+"/"+arch == "darwin/arm64" && !packaged:
 		return "obvizard-darwin-arm64.zip"
-	case "linux/amd64":
-		return "obvizard-linux-amd64.tar.gz"
+	case platform+"/"+arch == "linux/amd64" && packaged:
+		return packageAsset
 	default:
 		return ""
 	}
-}
-
-// assetName is the release asset this installation updates from: the
-// package when Obvizard was installed from one, the archive otherwise.
-func assetName(platform, arch string, packaged bool) string {
-	if packaged {
-		if platform+"/"+arch == "linux/amd64" {
-			return packageAsset
-		}
-		return ""
-	}
-	return archiveName(platform, arch)
 }
 
 func matchAsset(packaged bool) func(updater.CheckRequest, []releases.ReleaseAsset) int {
@@ -129,7 +119,8 @@ func newUpdateService(version string, gate *activity) *UpdateService {
 
 func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptions) error {
 	app := application.Get()
-	if !application.System.IsDesktop() || app.Env.Info().Debug || archiveName(runtime.GOOS, runtime.GOARCH) == "" {
+	packaged := runtime.GOOS == "linux" && installedByPackage()
+	if !application.System.IsDesktop() || app.Env.Info().Debug || assetName(runtime.GOOS, runtime.GOARCH, packaged) == "" {
 		return nil
 	}
 	// The macOS payload replaces a whole bundle, never a standalone executable.
@@ -139,7 +130,6 @@ func (s *UpdateService) ServiceStartup(context.Context, application.ServiceOptio
 			return nil
 		}
 	}
-	packaged := runtime.GOOS == "linux" && installedByPackage()
 	provider, err := releaseProvider(http.DefaultTransport, packaged)
 	if err != nil {
 		return err

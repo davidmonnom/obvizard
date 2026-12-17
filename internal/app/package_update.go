@@ -18,8 +18,8 @@ import (
 
 const (
 	// packagePath is where the Debian package installs Obvizard. Only root
-	// writes there, so Wails can't swap the executable as it does for the
-	// archive: the new package is installed instead.
+	// writes there, so Wails can't swap the executable as it swaps the macOS
+	// bundle: the new package is installed instead.
 	packagePath = "/usr/bin/obvizard"
 	// packageAsset is the release asset an installed package updates from.
 	packageAsset = "obvizard-linux-amd64.deb"
@@ -40,7 +40,7 @@ const (
 )
 
 // UpdateProgress tells the page how far the update of an installed package
-// is. The archive's update reports through Wails' own events.
+// is. The macOS update reports through Wails' own events.
 type UpdateProgress struct {
 	Stage UpdateStage `json:"stage"`
 	// Percent is how much is downloaded, or 0 when the size is unknown.

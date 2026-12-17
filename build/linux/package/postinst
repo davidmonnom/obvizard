@@ -10,7 +10,7 @@ if [ "$1" = configure ]; then
         install -m 0644 /usr/share/obvizard/apparmor "$profile"
         if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
             apparmor_parser -r "$profile" ||
-                echo "obvizard: could not load $profile. If the window does not open, see https://github.com/davidmonnom/obvizard#linux--amd64" >&2
+                echo "obvizard: could not load $profile. If the window does not open, run: sudo apparmor_parser -r $profile" >&2
         fi
     fi
 fi

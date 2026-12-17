@@ -20,4 +20,4 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-[Desktop release](.github/workflows/release.yml) automatically publishes the macOS ARM64 and Linux AMD64 archives, the Linux Debian package and `SHA256SUMS` to [GitHub Releases](https://github.com/davidmonnom/obvizard/releases) after both builds pass.
+[Desktop release](.github/workflows/release.yml) automatically publishes the macOS ARM64 archive, the Linux AMD64 Debian package and `SHA256SUMS` to [GitHub Releases](https://github.com/davidmonnom/obvizard/releases) after both builds pass.

@@ -1,9 +1,7 @@
 package app
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -62,10 +60,10 @@ const assetBase = "https://api.github.com/repos/davidmonnom/obvizard/releases/as
 const assets = `[
 	{"name":"obvizard-linux-arm64.tar.gz"},
 	{"name":"obvizard-darwin-amd64.zip"},
-	{"name":"obvizard-linux-amd64.tar.gz","url":"` + assetBase + `1"},
+	{"name":"obvizard-linux-amd64.tar.gz"},
+	{"name":"obvizard-linux-amd64.deb","url":"` + assetBase + `1"},
 	{"name":"obvizard-darwin-arm64.zip","url":"` + assetBase + `2"},
-	{"name":"SHA256SUMS","url":"` + assetBase + `3"},
-	{"name":"obvizard-linux-amd64.deb","url":"` + assetBase + `4"}
+	{"name":"SHA256SUMS","url":"` + assetBase + `3"}
 ]`
 
 func response(body string) *http.Response {
@@ -73,14 +71,20 @@ func response(body string) *http.Response {
 }
 
 func TestReleaseSelection(t *testing.T) {
-	for _, tc := range []struct{ platform, arch, filename string }{
-		{"darwin", "arm64", "obvizard-darwin-arm64.zip"},
-		{"linux", "amd64", "obvizard-linux-amd64.tar.gz"},
-		{"darwin", "amd64", ""},
-		{"linux", "arm64", ""},
+	for _, tc := range []struct {
+		platform, arch string
+		packaged       bool
+		filename       string
+	}{
+		{"darwin", "arm64", false, "obvizard-darwin-arm64.zip"},
+		{"linux", "amd64", true, "obvizard-linux-amd64.deb"},
+		// A Linux executable no package installed has nothing to update from.
+		{"linux", "amd64", false, ""},
+		{"darwin", "amd64", false, ""},
+		{"linux", "arm64", true, ""},
 	} {
-		t.Run(tc.platform+"-"+tc.arch, func(t *testing.T) {
-			engine := testUpdater(t, tc.platform, tc.arch, func(req *http.Request) (*http.Response, error) {
+		t.Run(fmt.Sprintf("%s-%s-packaged=%t", tc.platform, tc.arch, tc.packaged), func(t *testing.T) {
+			engine, _ := testUpdaterFor(t, tc.platform, tc.arch, tc.packaged, func(req *http.Request) (*http.Response, error) {
 				if req.URL.Path == latestPath {
 					return response(`{"tag_name":"v1.10.0","assets":` + assets + `}`), nil
 				}
@@ -99,23 +103,10 @@ func TestReleaseSelection(t *testing.T) {
 }
 
 func TestPrivateUpdateDownload(t *testing.T) {
-	var archive bytes.Buffer
-	compressed := gzip.NewWriter(&archive)
-	files := tar.NewWriter(compressed)
-	const binary = "test executable"
-	if err := files.WriteHeader(&tar.Header{Name: "obvizard", Mode: 0755, Size: int64(len(binary))}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := io.WriteString(files, binary); err != nil {
-		t.Fatal(err)
-	}
-	if err := errors.Join(files.Close(), compressed.Close()); err != nil {
-		t.Fatal(err)
-	}
-
+	const pkg = "test package"
 	for _, corrupt := range []bool{false, true} {
 		t.Run(fmt.Sprintf("corrupt=%t", corrupt), func(t *testing.T) {
-			engine := testUpdater(t, "linux", "amd64", func(req *http.Request) (*http.Response, error) {
+			checker, provider := testUpdaterFor(t, "linux", "amd64", true, func(req *http.Request) (*http.Response, error) {
 				if req.URL.Host == "api.github.com" && req.Header.Get("Authorization") != "Bearer test-token" {
 					t.Fatal("missing private release credentials")
 				}
@@ -123,11 +114,11 @@ func TestPrivateUpdateDownload(t *testing.T) {
 				case "https://api.github.com" + latestPath:
 					return response(`{"tag_name":"v1.10.0","assets":` + assets + `}`), nil
 				case assetBase + "3":
-					digest := sha256.Sum256(archive.Bytes())
+					digest := sha256.Sum256([]byte(pkg))
 					if corrupt {
 						digest[0] ^= 1
 					}
-					return response(fmt.Sprintf("%x  obvizard-linux-amd64.tar.gz\n", digest)), nil
+					return response(fmt.Sprintf("%x  %s\n", digest, packageAsset)), nil
 				case assetBase + "1":
 					redirect := response("")
 					redirect.StatusCode = http.StatusFound
@@ -137,36 +128,33 @@ func TestPrivateUpdateDownload(t *testing.T) {
 					if req.Header.Get("Authorization") != "" {
 						t.Fatal("token sent to asset host")
 					}
-					return response(archive.String()), nil
+					return response(pkg), nil
 				default:
 					t.Fatalf("unexpected URL %s", req.URL)
 					return nil, nil
 				}
 			})
+			engine := newPackageEngine(checker.Check, provider, nil, nil)
+			installed := ""
+			engine.install = func(_ context.Context, path string) error {
+				data, err := os.ReadFile(path)
+				installed = string(data)
+				return err
+			}
 			service := &UpdateService{engine: engine}
 			if version, err := service.CheckForUpdates(t.Context()); err != nil || version != "1.10.0" {
 				t.Fatalf("check = %q, %v", version, err)
 			}
 			err := engine.DownloadAndInstall(t.Context())
 			if corrupt {
-				if err == nil || !strings.Contains(err.Error(), "digest mismatch") {
-					t.Fatalf("corrupt archive: %v", err)
+				// Wails or the engine, whichever compares the checksum first.
+				if err == nil || installed != "" {
+					t.Fatalf("corrupt package: %v, installed %q", err, installed)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			path := engine.DownloadedPath()
-			if filepath.Base(path) != "obvizard" || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "wails-update-") {
-				t.Fatalf("unexpected staging path: %q", path)
-			}
-			defer os.RemoveAll(filepath.Dir(path))
-			if data, err := os.ReadFile(path); err != nil || string(data) != binary {
-				t.Fatalf("staged executable: %q, %v", data, err)
-			}
-			if info, err := os.Stat(path); err != nil || info.Mode()&0111 == 0 {
-				t.Fatalf("missing executable bit: %v, %v", info, err)
+			if err != nil || installed != pkg {
+				t.Fatalf("installed %q, %v", installed, err)
 			}
 		})
 	}
@@ -271,14 +259,15 @@ func TestInstallRequiresIdleQueueAndConfirmedVersion(t *testing.T) {
 	}
 }
 
-// Both packaging jobs exercise the exact release archive through Wails before
-// uploading it. Stop at staging so the test never replaces its own executable.
+// The macOS packaging job exercises the exact release archive through Wails
+// before uploading it. Stop at staging so the test never replaces its own
+// executable. TestPackageRelease does the same for the Linux package.
 func TestPackagedUpdate(t *testing.T) {
 	path := os.Getenv("OBVIZARD_UPDATE_ARCHIVE")
 	if path == "" {
 		t.Skip("run after packaging a release")
 	}
-	name := archiveName(runtime.GOOS, runtime.GOARCH)
+	name := assetName(runtime.GOOS, runtime.GOARCH, false)
 	if name == "" || filepath.Base(path) != name {
 		t.Fatalf("unexpected archive for this platform: %s", path)
 	}
@@ -329,7 +318,7 @@ func TestAssetFollowsTheInstallation(t *testing.T) {
 		packaged       bool
 		want           string
 	}{
-		{"linux", "amd64", false, "obvizard-linux-amd64.tar.gz"},
+		{"linux", "amd64", false, ""},
 		{"linux", "amd64", true, "obvizard-linux-amd64.deb"},
 		{"darwin", "arm64", false, "obvizard-darwin-arm64.zip"},
 		{"darwin", "arm64", true, ""},
@@ -346,6 +335,9 @@ func TestAssetFollowsTheInstallation(t *testing.T) {
 	}
 	if got := match(updater.CheckRequest{Platform: "linux", Arch: "amd64"}, listed[:1]); got != -1 {
 		t.Fatalf("archive offered to an installed package: %d", got)
+	}
+	if got := matchAsset(false)(updater.CheckRequest{Platform: "linux", Arch: "amd64"}, listed); got != -1 {
+		t.Fatalf("update offered to a Linux executable no package installed: %d", got)
 	}
 }
 
