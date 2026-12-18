@@ -259,6 +259,8 @@ func (k *conversationKeeper) sweep(ctx context.Context) error {
 		}
 		errs = append(errs, k.discard(ctx, conversation))
 	}
+	// The skill documents the removed conversations alone linked to go too.
+	errs = append(errs, review.PruneSkillStore(k.root))
 	return errors.Join(errs...)
 }
 

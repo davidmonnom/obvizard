@@ -14,6 +14,7 @@ import type { Draft } from "../lib/drafts";
 import { plural } from "../lib/format";
 import { draftUrls, openGitHub, prLabel, sourceFor } from "../lib/pulls";
 import type { ReviewRun } from "../lib/reviews";
+import { chosenSkillNames } from "../lib/skills";
 import { Icon } from "../ui/icon";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -110,8 +111,9 @@ export function Facts({ draft, run }: { draft: Draft; run?: ReviewRun }) {
                             </code>
                         </Fact>
                         {skills && (
-                            <Fact label="Skills available">
-                                {`${skills.name} · ${skills.count} ${skills.count === 1 ? "skill" : "skills"} · `}
+                            <Fact label={skills.skills?.length ? "Skills chosen" : "Skills"}>
+                                {/* A check that read every skill of the folder doesn't name them. */}
+                                {`${skills.skills?.length ? chosenSkillNames(skills.skills) : "All " + plural(skills.count, "skill", "skills")} · ${skills.name} · `}
                                 <code title={"SHA-256 " + skills.sha256}>
                                     {skills.sha256.slice(0, 12)}
                                 </code>

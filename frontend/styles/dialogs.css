@@ -253,3 +253,163 @@ dialog .setting-row {
 .share-toggle:has(input:focus-visible) {
   box-shadow: var(--ring);
 }
+
+/* The skills of this check: a card with a filter, the count and All/None on top, then a list
+   that shows two skills and scrolls for the rest, so it takes little of the dialog. */
+.skill-picker {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.skill-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-filter {
+  position: relative;
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.skill-filter .icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.skill-filter input {
+  height: 28px;
+  padding: 0 10px 0 28px;
+  font-size: 13px;
+}
+
+.skill-count {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.skill-bulk {
+  display: flex;
+}
+
+.skill-bulk .text-button {
+  height: 28px;
+  font-size: 13px;
+}
+
+.skill-list {
+  display: grid;
+  /* Two skills: each takes 62px with two lines of description, plus the list's padding. */
+  max-height: 128px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+
+.skill-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 28px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.skill-option:hover {
+  background: var(--surface-soft);
+}
+
+/* The checkbox stays native for the keyboard, drawn as a small box with the pixel check. */
+.skill-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.skill-box {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: transparent;
+}
+
+.skill-option:has(input:checked) .skill-box {
+  border-color: var(--primary-ink);
+  background: var(--tint-bg);
+  color: var(--primary-ink);
+}
+
+/* Shared because a ticked skill points to it: the check shows, fainter, until it is ticked too. */
+.skill-option.pointed .skill-box {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.skill-pointed {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.skill-option:has(input:focus-visible) .skill-box {
+  box-shadow: var(--ring);
+}
+
+.skill-text {
+  display: grid;
+  min-width: 0;
+}
+
+.skill-name {
+  overflow: hidden;
+  color: var(--ink);
+  font: 500 13px/18px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.skill-empty {
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* The Skills label lines up with the head of its card. */
+.scope-settings .setting-row:has(.skill-picker) {
+  align-items: start;
+}
+
+.scope-settings .setting-row:has(.skill-picker) > .setting-label {
+  line-height: 42px;
+}

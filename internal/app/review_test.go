@@ -545,7 +545,7 @@ func TestSkillsAreOptionalInSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := checkSkills(dir); !got.OK || got.Message != "Ready. The assistant can read 1 skill. Documents copied: 1. Left on this computer, such as scripts: 1." {
+	if got := checkSkills(dir); !got.OK || got.Message != "Ready. 1 skill to choose from for each check. Documents: 1. Left on this computer, such as scripts: 1." {
 		t.Fatalf("skills folder: %+v", got)
 	}
 }

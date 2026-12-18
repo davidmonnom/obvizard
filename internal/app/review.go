@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +47,13 @@ type ReviewApproval struct {
 	// the CI results of its head commit.
 	IncludeDiscussion bool `json:"includeDiscussion"`
 	IncludeCI         bool `json:"includeCI"`
+	// Skills are the skills of the skills folder chosen for this check, by
+	// the path of their SKILL.md: all of them when empty.
+	Skills []string `json:"skills"`
+	// PointedSkills are the skills the dialog showed as going with them,
+	// because a chosen one points to them. A check that would share another,
+	// as a guide changed while it waited, is refused.
+	PointedSkills []string `json:"pointedSkills"`
 }
 
 // ReviewRequest starts a check from the frontend.
@@ -275,7 +284,7 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	if err != nil {
 		return review.Report{}, err
 	}
-	skills, err := review.LoadSkills(request.Workspace.Skills)
+	skills, err := chosenSkills(request.Workspace.Skills, request.Approval.Skills, request.Approval.PointedSkills)
 	if err != nil {
 		return review.Report{}, err
 	}
@@ -312,6 +321,26 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 		return review.Report{}, err
 	}
 	return s.keepConversation(conversation.ID, result), nil
+}
+
+// chosenSkills reads the skills folder again and keeps the skills approved
+// for the check, so it shares what is there now: all of them when none was
+// ticked. The skills they point to must still be among those approved.
+func chosenSkills(folder string, approved, pointed []string) (review.Skills, error) {
+	skills, err := review.LoadSkills(folder)
+	if err != nil {
+		return review.Skills{}, err
+	}
+	chosen, err := skills.Choose(approved)
+	if err != nil {
+		return review.Skills{}, err
+	}
+	for _, needed := range chosen.Needed {
+		if !slices.Contains(pointed, needed) {
+			return review.Skills{}, fmt.Errorf("A chosen skill now points to %s, which was not approved. Start the check again to choose its skills.", needed)
+		}
+	}
+	return chosen, nil
 }
 
 // keepConversation records the conversation of a check that ended well, and

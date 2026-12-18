@@ -105,6 +105,16 @@ func checkInstructions(path string) CheckResult {
 	return CheckResult{OK: true, Message: fmt.Sprintf("Ready. The assistant will follow %s.", instructions.Name)}
 }
 
+// Skills lists the skills of a folder, for the person to choose those a
+// check reads. No folder means no skills.
+func (*WorkspaceService) Skills(folder string) ([]review.SkillOption, error) {
+	skills, err := review.LoadSkills(folder)
+	if err != nil {
+		return nil, err
+	}
+	return skills.Options(), nil
+}
+
 // checkSkills accepts no folder at all: skills are optional.
 func checkSkills(path string) CheckResult {
 	skills, err := review.LoadSkills(path)
@@ -114,7 +124,7 @@ func checkSkills(path string) CheckResult {
 	if len(skills.Entries) == 0 {
 		return CheckResult{OK: true}
 	}
-	message := fmt.Sprintf("Ready. The assistant can read %s. Documents copied: %d.", skills.Summary(), len(skills.Files))
+	message := fmt.Sprintf("Ready. %s to choose from for each check. Documents: %d.", skills.Summary(), len(skills.Files))
 	if skills.Skipped > 0 {
 		message += fmt.Sprintf(" Left on this computer, such as scripts: %d.", skills.Skipped)
 	}

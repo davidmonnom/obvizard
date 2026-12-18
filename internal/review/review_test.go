@@ -163,7 +163,7 @@ JSON
 	}
 	if !strings.Contains(strings.Join(events, "\n"), "assistant: Read · plugins/module.py") ||
 		!strings.Contains(strings.Join(events, "\n"), "Instructions loaded · agend.md · SHA-256 ") ||
-		!strings.Contains(strings.Join(events, "\n"), "Skills loaded · team-skills · 1 skill · SHA-256 ") ||
+		!strings.Contains(strings.Join(events, "\n"), "Skills loaded · team-skills · all 1 skill · SHA-256 ") ||
 		strings.Contains(strings.Join(events, "\n"), "Règle synthétique Obvizard.") ||
 		strings.Contains(strings.Join(events, "\n"), "ne pas publier") ||
 		!strings.HasPrefix(events[len(events)-1], "report:") {
