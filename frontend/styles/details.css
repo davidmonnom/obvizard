@@ -1,83 +1,83 @@
 /* ---------- Details tab ---------- */
 .facts {
-  min-width: 0;
-  overflow-wrap: anywhere;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .facts dl {
-  margin: 0;
+    margin: 0;
 }
 
 .facts-section {
-  padding: 20px 32px;
+    padding: 20px 32px;
 }
 
-.facts-section+.facts-section {
-  border-top: 1px solid var(--border);
+.facts-section + .facts-section {
+    border-top: 1px solid var(--border);
 }
 
 .facts-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  flex-wrap: wrap;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    flex-wrap: wrap;
 }
 
 .facts h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 600 16px/24px var(--font-sans);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 16px/24px var(--font-sans);
 }
 
 .facts h3 svg {
-  flex: none;
-  color: var(--text-muted);
+    flex: none;
+    color: var(--text-muted);
 }
 
 .facts-header .text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: -10px;
-  white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: -10px;
+    white-space: nowrap;
 }
 
-.facts-section>dl {
-  margin-top: 12px;
+.facts-section > dl {
+    margin-top: 12px;
 }
 
 .fact {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 16px;
-  padding: 6px 0;
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 16px;
+    padding: 6px 0;
 }
 
 .fact dt {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .fact dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--ink);
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ink);
 }
 
 .fact .addition {
-  color: var(--clear);
+    color: var(--clear);
 }
 
 .fact .deletion {
-  color: var(--fix);
+    color: var(--fix);
 }
 
 .facts-note {
-  padding: 14px 32px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-soft);
-  color: var(--text-muted);
-  border-radius: 0 0 var(--radius) var(--radius);
+    padding: 14px 32px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-muted);
+    border-radius: 0 0 var(--radius) var(--radius);
 }

@@ -6,7 +6,7 @@
     "coverageGaps":{"type":"array","maxItems":10,"items":{"type":"string"},"description":"Material checks you could not complete, with the PR, file or behavior and the reason, in English. Empty if none."},
     "findings":{"type":"array","maxItems":20,"items":{
       "type":"object","additionalProperties":false,
-      "required":["pullRequest","repository","kind","severity","path","line","evidence","title","scenario","impact"],
+      "required":["pullRequest","repository","kind","severity","path","line","evidence","title","scenario","impact","suggestedComment"],
       "properties":{
         "pullRequest":{"type":"string"},"repository":{"type":"string"},
         "kind":{"type":"string","enum":["regression","test","preexisting","observation"]},"severity":{"type":"string","enum":["high","medium","low"]},
@@ -14,7 +14,8 @@
         "evidence":{"type":"string","description":"Exact code copied from the cited source line, without the tool's line number"},
         "title":{"type":"string","description":"Finding title in English, as a plain sentence without emoji or severity prefix"},
         "scenario":{"type":"string","description":"Trigger scenario in English"},
-        "impact":{"type":"string","description":"Observable impact in English"}
+        "impact":{"type":"string","description":"Observable impact in English"},
+        "suggestedComment":{"type":"string","description":"Review comment to post on the cited line of the pull request, addressed to its author, in GitHub Markdown and ready to paste, at most 4000 characters"}
       }
     }}
   }

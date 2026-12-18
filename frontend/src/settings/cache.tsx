@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CodeCacheService } from "../../bindings/obvizard/internal/app";
 import type { Source, Summary } from "../../bindings/obvizard/internal/archivecache";
@@ -286,7 +286,8 @@ function Archives({
     );
 }
 
-export function Cache() {
+/** The code checks download, and children: the settings about where it comes from. */
+export function Cache({ children }: { children?: ReactNode }) {
     const { settings } = useShell();
     const feedback = useFeedback();
     // What the person removed, hidden while the undo is offered.
@@ -369,6 +370,7 @@ export function Cache() {
                     </span>
                 )}
             </div>
+            {children}
             <Clones
                 clones={clones}
                 busy={isPending}

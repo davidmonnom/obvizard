@@ -43,19 +43,23 @@ type Repository struct {
 
 // Revision is the base or head of a pull request.
 type Revision struct {
-	SHA  string     `json:"sha"`
-	Ref  string     `json:"ref"`
-	Repo Repository `json:"repo"`
+	SHA string `json:"sha"`
+	Ref string `json:"ref"`
+	// Label is "owner:ref", the owner being the fork's for a pull request's head.
+	Label string     `json:"label"`
+	Repo  Repository `json:"repo"`
 }
 
 // PullMetadata is the part of a pull request that a check uses.
 type PullMetadata struct {
-	Base         Revision `json:"base"`
-	Head         Revision `json:"head"`
-	Title        string   `json:"title"`
-	ChangedFiles int      `json:"changed_files"`
-	Additions    int      `json:"additions"`
-	Deletions    int      `json:"deletions"`
+	Base  Revision `json:"base"`
+	Head  Revision `json:"head"`
+	Title string   `json:"title"`
+	// Body is the description, as its author wrote it.
+	Body         string `json:"body"`
+	ChangedFiles int    `json:"changed_files"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
 }
 
 // Client reads from the GitHub REST API.

@@ -53,6 +53,7 @@ func (contextAddon) CheckPulls([]addons.Pull) error           { return nil }
 func (contextAddon) Tools([]github.PullRequest) []tools.Tool  { return nil }
 func (contextAddon) Instructions([]github.PullRequest) string { return "" }
 func (contextAddon) Ignored(github.PullRequest, string) bool  { return false }
+func (contextAddon) Links(addons.PullDetails) []addons.Link   { return nil }
 
 var testAddons = addons.Set{contextAddon{}}
 
@@ -171,5 +172,53 @@ func TestScopeKeepsTheTitleToNameTheCheck(t *testing.T) {
 	}
 	if scope := scopeOf(pr, github.PullMetadata{Title: "Use live shipping rates"}); scope.Title != "Use live shipping rates" {
 		t.Errorf("scope = %+v", scope)
+	}
+}
+
+// linkingAddon records what it is given to link a pull request.
+type linkingAddon struct {
+	contextAddon
+	got *addons.PullDetails
+}
+
+func (a linkingAddon) Links(pull addons.PullDetails) []addons.Link {
+	*a.got = pull
+	return []addons.Link{{Label: "Build", URL: "https://ci.example.com/" + pull.HeadBranch}}
+}
+
+func TestPullLinksNeedNoCheck(t *testing.T) {
+	sha := strings.Repeat("c", 40)
+	var read []string
+	gh := github.NewClient("", fixture.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		read = append(read, req.URL.Path)
+		switch req.URL.Path {
+		case "/repos/acme/app/pulls/42":
+			data := fmt.Sprintf(`{"body":"Fixes it.","base":{"sha":"%s","ref":"main","repo":{"full_name":"acme/app"}},"head":{"sha":"%s","ref":"main-fix-x","label":"acme:main-fix-x","repo":{"full_name":"acme/app"}}}`, sha, sha)
+			return fixture.Response(200, strings.NewReader(data)), nil
+		case "/repos/acme/app/git/commits/" + sha:
+			return fixture.Response(200, strings.NewReader(fmt.Sprintf(`{"sha":"%s","message":"[FIX] app: x\n\ntask-1234567"}`, sha))), nil
+		}
+		t.Fatalf("read %s", req.URL.Path)
+		return nil, nil
+	}))
+	var got addons.PullDetails
+	links, err := PullLinks(t.Context(), gh, addons.Set{linkingAddon{got: &got}}, "https://github.com/acme/app/pull/42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || links[0].URL != "https://ci.example.com/main-fix-x" {
+		t.Fatalf("links = %+v", links)
+	}
+	if got.PR.Number != "42" || got.HeadBranch != "main-fix-x" || got.HeadLabel != "acme:main-fix-x" || got.Description != "Fixes it." || !strings.Contains(got.CommitMessage, "task-1234567") {
+		t.Fatalf("the addon was given %+v", got)
+	}
+	if len(read) != 2 {
+		t.Fatalf("read %v, want the pull request and its head commit only", read)
+	}
+	if links, err := PullLinks(t.Context(), gh, testAddons, "https://github.com/acme/app/pull/42"); err != nil || links == nil || len(links) != 0 {
+		t.Fatalf("without links: %v, %v; want an empty list", links, err)
+	}
+	if _, err := PullLinks(t.Context(), gh, testAddons, "not a pull request"); err == nil {
+		t.Fatal("a bad link should fail")
 	}
 }

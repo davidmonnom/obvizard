@@ -374,6 +374,12 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 		Repository: pr.Repo, SHA: head.SHA, PullURL: pr.URL(), BaseSHA: base.SHA,
 		Branch: base.Ref, HeadBranch: head.Ref, Title: pull.metadata.Title, Files: pull.metadata.ChangedFiles,
 		Additions: pull.metadata.Additions, Deletions: pull.metadata.Deletions,
+		// The description is read for its references only: it isn't shared
+		// unless the discussion is.
+		Links: r.Addons.Links(addons.PullDetails{
+			PR: pr, HeadBranch: head.Ref, HeadLabel: head.Label, Description: pull.metadata.Body,
+			CommitMessage: r.commitMessages[pr.URL()],
+		}),
 	})
 	report("Sources and diff are ready")
 	return nil
@@ -402,12 +408,19 @@ func (r *run) addContextRepository(ctx context.Context, fullName, branch string)
 // commitMessage reads the head commit message, which says what the change
 // claims to fix. It is optional: "" when GitHub can't serve it in time.
 func (r *run) commitMessage(ctx context.Context, pull prepared) string {
+	return headCommitMessage(ctx, r.GitHub, pull.metadata)
+}
+
+// headCommitMessage reads the message of a pull request's head commit, from
+// the base repository or else from the fork. It is "" when GitHub can't serve
+// it in time.
+func headCommitMessage(ctx context.Context, gh *github.Client, metadata github.PullMetadata) string {
 	ctx, cancel := context.WithTimeout(ctx, commitMessageWait)
 	defer cancel()
-	base, head := pull.metadata.Base.Repo.FullName, pull.metadata.Head
-	message, err := r.GitHub.CommitMessage(ctx, base, head.SHA)
+	base, head := metadata.Base.Repo.FullName, metadata.Head
+	message, err := gh.CommitMessage(ctx, base, head.SHA)
 	if err != nil && head.Repo.FullName != "" && !strings.EqualFold(head.Repo.FullName, base) {
-		message, err = r.GitHub.CommitMessage(ctx, head.Repo.FullName, head.SHA)
+		message, err = gh.CommitMessage(ctx, head.Repo.FullName, head.SHA)
 	}
 	if err != nil {
 		return ""
@@ -416,6 +429,29 @@ func (r *run) commitMessage(ctx context.Context, pull prepared) string {
 		return string(runes[:commitMessageLimit]) + "\n[Commit message truncated by Obvizard.]"
 	}
 	return message
+}
+
+// PullLinks reads on GitHub what the addons need to link a pull request
+// outside GitHub, such as to its builds and its task: its branch, its
+// description and its head commit's message. It needs no check, so the links
+// show as soon as the pull request is open.
+func PullLinks(ctx context.Context, gh *github.Client, known addons.Set, link string) ([]addons.Link, error) {
+	pr, err := github.ParsePullRequest(link)
+	if err != nil {
+		return nil, err
+	}
+	metadata, err := gh.PullMetadata(ctx, pr)
+	if err != nil {
+		return nil, err
+	}
+	links := known.Links(addons.PullDetails{
+		PR: pr, HeadBranch: metadata.Head.Ref, HeadLabel: metadata.Head.Label, Description: metadata.Body,
+		CommitMessage: headCommitMessage(ctx, gh, metadata),
+	})
+	if links == nil {
+		links = []addons.Link{}
+	}
+	return links, nil
 }
 
 // stageObserver forwards the assistant's activity as progress of one stage.
@@ -460,7 +496,15 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageAssistant, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	skills := r.skills.Source()
 	if skills != nil {
-		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, countSkills(skills.Count), shortSHA, skills.SHA256))
+		read := "all " + r.skills.Summary()
+		if r.skills.Chosen {
+			names := make([]string, len(r.skills.Entries))
+			for i, skill := range r.skills.Entries {
+				names[i] = skill.Name
+			}
+			read = strings.Join(names, ", ")
+		}
+		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, read, shortSHA, skills.SHA256))
 	}
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewTurns(r.effort, r.addedLines()),
@@ -516,7 +560,7 @@ func rawResult(result agent.Result) string {
 // that fail, and returns findings in their original order. Unverified
 // findings are left zero and described as omissions.
 func (r *run) verify(ctx context.Context, candidates []candidate) ([]Finding, []Omission) {
-	check := citation{dir: r.dir, diffs: r.diffs}
+	check := citation{dir: r.dir, diffs: r.diffs, folders: r.folders}
 	verified := make([]Finding, len(candidates))
 	var rejected []rejection
 	relocated := 0

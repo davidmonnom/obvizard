@@ -1,119 +1,119 @@
 /* ---------- Empty and welcome ---------- */
 .empty-state {
-  flex: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 48px;
-  text-align: center;
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    padding: 48px;
+    text-align: center;
 }
 
 .empty-state h2 {
-  font: 600 20px/24px var(--font-sans);
+    font: 600 20px/24px var(--font-sans);
 }
 
 .empty-state p {
-  max-width: 340px;
-  color: var(--text-muted);
+    max-width: 340px;
+    color: var(--text-muted);
 }
 
 .empty-state .button {
-  margin-top: 8px;
+    margin-top: 8px;
 }
 
 .welcome {
-  width: min(720px, 100%);
-  margin: 0 auto;
-  padding: 64px 48px;
-  display: grid;
-  gap: 24px;
-  overflow: auto;
+    width: min(720px, 100%);
+    margin: 0 auto;
+    padding: 64px 48px;
+    display: grid;
+    gap: 24px;
+    overflow: auto;
 }
 
 .welcome h1 {
-  font: 700 28px/34px var(--font-display);
-  letter-spacing: -.01em;
+    font: 700 28px/34px var(--font-display);
+    letter-spacing: -0.01em;
 }
 
 .welcome-intro {
-  color: var(--text);
-  font-size: 16px;
-  line-height: 24px;
+    color: var(--text);
+    font-size: 16px;
+    line-height: 24px;
 }
 
 .welcome-note {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .brand-hero {
-  display: grid;
-  justify-items: start;
+    display: grid;
+    justify-items: start;
 }
 
 .brand-hero span {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .setup-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
 }
 
 .setup-step {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
 }
 
 .setup-step:last-child {
-  border-bottom: 0;
+    border-bottom: 0;
 }
 
 .setup-step[data-state="current"] {
-  background: var(--surface-soft);
+    background: var(--surface-soft);
 }
 
 .step-num {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-  color: var(--text-muted);
-  font-weight: 700;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--track);
+    color: var(--text-muted);
+    font-weight: 700;
 }
 
 .setup-step[data-state="ok"] .step-num {
-  background: var(--clear-bg);
-  color: var(--clear);
+    background: var(--clear-bg);
+    color: var(--clear);
 }
 
 .setup-step[data-state="current"] .step-num {
-  background: var(--primary);
-  color: var(--on-primary);
+    background: var(--primary);
+    color: var(--on-primary);
 }
 
 .setup-step strong {
-  display: block;
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 24px;
-  color: var(--ink);
+    display: block;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--ink);
 }
 
 .setup-step p {
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
 }
 
 .setup-step p.setup-error {
-  margin-top: 4px;
-  color: var(--fix);
+    margin-top: 4px;
+    color: var(--fix);
 }

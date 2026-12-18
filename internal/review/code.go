@@ -47,10 +47,15 @@ type Repositories struct {
 	Store *gitrepo.Store
 	// Token reads private repositories, or is "" for public ones.
 	Token string
+	// Local are the person's own clones, to copy the history of a
+	// repository from on its first check.
+	Local gitrepo.LocalClones
 }
 
 func (r Repositories) Write(ctx context.Context, s CodeFolder, destination string, progress func(string)) error {
-	return r.Store.Worktree(ctx, r.Token, checkoutOf(s), destination, destination+restoringSuffix, progress)
+	c := checkoutOf(s)
+	c.Local = r.Local.For(s.Repository)
+	return r.Store.Worktree(ctx, r.Token, c, destination, destination+restoringSuffix, progress)
 }
 
 // checkoutOf says what to fetch for a code folder: its commit and the base of

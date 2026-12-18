@@ -11,7 +11,7 @@ import { initialEffort, type Level } from "../lib/effort";
 import { type Accent, accentFrom, isMode, type Mode, rememberEarly } from "../lib/palettes";
 import { parseStored, Preference, savePreference } from "../lib/storage";
 
-export type Field = "instructions" | "skills" | Assistant;
+export type Field = "instructions" | "skills" | "localClones" | Assistant;
 type Config = WorkspaceConfig & { agent: Assistant };
 function restore(saved?: string): Config {
     const value = parseStored<Partial<WorkspaceConfig> | null>(saved, null);
@@ -20,6 +20,7 @@ function restore(saved?: string): Config {
         agent: isAssistant(value?.agent) ? value.agent : Kind.KindClaude,
         instructions: path("instructions"),
         skills: path("skills"),
+        localClones: path("localClones"),
         claude: path(Kind.KindClaude),
         codex: path(Kind.KindCodex),
         preselectContext: value?.preselectContext === true,
@@ -62,8 +63,10 @@ export function usePreferencesState(
     }
     const choose = useMutation({
         mutationFn: async (field: Field) => {
-            // The skills are a folder; the guidelines and the programs are files.
-            const path = await WorkspaceService.ChoosePath(field === "skills");
+            // The skills and the local clones are folders; the guidelines and the programs are files.
+            const path = await WorkspaceService.ChoosePath(
+                field === "skills" || field === "localClones"
+            );
             if (path) {
                 update({ [field]: path }, field);
             }

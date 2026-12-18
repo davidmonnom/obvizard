@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import type { Finding } from "../../bindings/obvizard/internal/review";
 import { useFeedback, useShell } from "../app";
 import { highlight } from "../lib/highlight";
-import { openGitHub } from "../lib/pulls";
+import { findingLink, openFinding } from "../lib/pulls";
+import { Markdown } from "./markdown";
 import { reviewComment } from "../lib/report";
 import { kindLabels, severityLabels, severityOf, severityTones } from "../lib/status";
 import { findingId, type Triage, triageLabels } from "../lib/triage";
@@ -68,6 +69,8 @@ interface CardProps {
     fresh: boolean;
     onToggle: () => void;
     onCopy: () => void;
+    /** Copies the suggested comment alone. */
+    onCopyComment: () => void;
     onSelect: () => void;
     onTriage: (choice: Triage | undefined) => void;
 }
@@ -124,6 +127,7 @@ function FindingCard({
     fresh,
     onToggle,
     onCopy,
+    onCopyComment,
     onSelect,
     onTriage,
 }: CardProps) {
@@ -142,7 +146,7 @@ function FindingCard({
     const level = severityOf(finding);
     const kind = finding.kind && kindLabels[finding.kind];
     const location = [finding.repository, finding.path].filter(Boolean).join("/");
-    const inDiff = finding.inDiff || !finding.kind;
+    const link = findingLink(finding);
     const file = (
         <code className="finding-file" title={location + ":" + finding.line}>
             {finding.path.split("/").at(-1)}:{finding.line}
@@ -242,6 +246,24 @@ function FindingCard({
                     </div>
                 </div>
                 <Excerpt finding={finding} />
+                {finding.suggestedComment && (
+                    <section className="finding-comment" aria-labelledby={id + "-comment"}>
+                        <div className="finding-comment-head">
+                            <h4 id={id + "-comment"}>Suggested comment</h4>
+                            <button
+                                className="text-button finding-comment-copy"
+                                title="Copy only this comment, to post it on the pull request"
+                                onClick={onCopyComment}
+                            >
+                                <Icon name="copy" size={14} />
+                                Copy comment
+                            </button>
+                        </div>
+                        <div className="finding-comment-text">
+                            <Markdown text={finding.suggestedComment} />
+                        </div>
+                    </section>
+                )}
                 {/* One filled violet button per screen, "Check again": these are outlined. */}
                 {/* One labelled action per finding, dealing with it; copying and opening are tools. */}
                 <div className="finding-actions">
@@ -249,8 +271,8 @@ function FindingCard({
                     <span className="finding-tools">
                         <button
                             className="icon-button"
-                            aria-label="Copy as PR comment"
-                            title="Copy as PR comment (C)"
+                            aria-label="Copy the whole finding"
+                            title="Copy the whole finding (C)"
                             aria-keyshortcuts="C"
                             onClick={onCopy}
                         >
@@ -258,9 +280,10 @@ function FindingCard({
                         </button>
                         <button
                             className="icon-button"
-                            aria-label={inDiff ? "Open on GitHub" : "Open the pull request"}
-                            title={inDiff ? "Open on GitHub" : "Open the pull request"}
-                            onClick={() => openGitHub(finding.pullRequest, inDiff)}
+                            aria-label={link.label}
+                            title={link.label}
+                            disabled={!link.url}
+                            onClick={() => openFinding(finding)}
                         >
                             <Icon name="external" />
                         </button>
@@ -375,7 +398,7 @@ export function Findings({
                     <kbd className="kbd">Z</kbd>
                     <span>previous / next</span>
                     <kbd className="kbd">C</kbd>
-                    <span>copy as comment</span>
+                    <span>copy finding</span>
                     <kbd className="kbd">H</kbd>
                     <span>handled</span>
                     <kbd className="kbd">R</kbd>
@@ -395,6 +418,7 @@ export function Findings({
                         onToggle={() => setOpenIndex(openIndex === index ? null : index)}
                         onSelect={() => setSelected(index)}
                         onCopy={() => copy(reviewComment(finding, multiple))}
+                        onCopyComment={() => copy(finding.suggestedComment ?? "")}
                         onTriage={(choice) => decide(index, choice)}
                     />
                 ))}

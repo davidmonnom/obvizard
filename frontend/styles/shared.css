@@ -1,6 +1,6 @@
 /* Keep the keyboard focus ring above the card shadow. */
 :where(.card, .settings-card, .verdict, .finding-card[data-open="true"]) {
-  box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card);
 }
 
 /* Selection markers use the existing gutters, so text never shifts on selection. */
@@ -9,39 +9,49 @@
    and to its right, like the keys. The first shadows paint on top. */
 .queue-row[aria-current="true"]::before,
 .finding-card[aria-current="true"] .finding-number::before {
-  --marker: var(--primary-ink);
-  --marker-lit: color-mix(in srgb, var(--primary-ink) 60%, #FFFFFF);
-  --marker-side: color-mix(in srgb, var(--primary-ink) 55%, #171325);
-  content: "";
-  position: absolute;
-  top: calc(50% - 5px);
-  width: 2px;
-  height: 2px;
-  background: var(--marker-lit);
-  box-shadow:
-    0px 2px 0 var(--marker-lit),
-    2px 2px 0 var(--marker),
-    0px 4px 0 var(--marker-lit),
-    2px 4px 0 var(--marker),
-    4px 4px 0 var(--marker),
-    0px 6px 0 var(--marker-lit),
-    2px 6px 0 var(--marker),
-    0px 8px 0 var(--marker-lit),
-    1px 1px 0 var(--marker-side),
-    1px 3px 0 var(--marker-side),
-    3px 3px 0 var(--marker-side),
-    1px 5px 0 var(--marker-side),
-    3px 5px 0 var(--marker-side),
-    5px 5px 0 var(--marker-side),
-    1px 7px 0 var(--marker-side),
-    3px 7px 0 var(--marker-side),
-    1px 9px 0 var(--marker-side);
+    --marker: var(--primary-ink);
+    --marker-lit: color-mix(in srgb, var(--primary-ink) 60%, #ffffff);
+    --marker-side: color-mix(in srgb, var(--primary-ink) 55%, #171325);
+    content: "";
+    position: absolute;
+    top: calc(50% - 5px);
+    width: 2px;
+    height: 2px;
+    background: var(--marker-lit);
+    box-shadow:
+        0px 2px 0 var(--marker-lit),
+        2px 2px 0 var(--marker),
+        0px 4px 0 var(--marker-lit),
+        2px 4px 0 var(--marker),
+        4px 4px 0 var(--marker),
+        0px 6px 0 var(--marker-lit),
+        2px 6px 0 var(--marker),
+        0px 8px 0 var(--marker-lit),
+        1px 1px 0 var(--marker-side),
+        1px 3px 0 var(--marker-side),
+        3px 3px 0 var(--marker-side),
+        1px 5px 0 var(--marker-side),
+        3px 5px 0 var(--marker-side),
+        5px 5px 0 var(--marker-side),
+        1px 7px 0 var(--marker-side),
+        3px 7px 0 var(--marker-side),
+        1px 9px 0 var(--marker-side);
 }
 
 /* Figures that update or line up use equal-width digits, so nothing shifts as they change. */
-:where(.pill, .queue-status, .queue-group-title, .section-count, .provenance,
-  .stepper-note, .timeline-time, .usage-head, .verdict-counts, .report-footer) {
-  font-variant-numeric: tabular-nums;
+:where(
+    .pill,
+    .queue-status,
+    .queue-group-title,
+    .section-count,
+    .provenance,
+    .stepper-note,
+    .timeline-time,
+    .usage-head,
+    .verdict-counts,
+    .report-footer
+) {
+    font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Mana ---------- */
@@ -49,254 +59,256 @@
    bar of the colour with a dark edge, a lit top, a darker lip and 2px of side below it, all mixed
    from --mana-color so a warning or a reached limit keeps the relief. */
 .mana-bar {
-  --mana-color: var(--primary);
-  display: block;
-  height: 8px;
-  border-radius: 3px;
-  background: var(--track);
-  box-shadow: inset 0 1px 0 rgb(0 0 0 / 14%);
+    --mana-color: var(--primary);
+    display: block;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--track);
+    box-shadow: inset 0 1px 0 rgb(0 0 0 / 14%);
 }
 
 .mana-fill {
-  position: relative;
-  display: block;
-  height: 100%;
-  overflow: hidden;
-  border-radius: inherit;
-  background: var(--mana-color);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -2px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
-    0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
-    0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
-  transition: width var(--slow) ease-out;
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--mana-color);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 45%),
+        inset 0 -2px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
+        0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
+        0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
+    transition: width var(--slow) ease-out;
 }
 
 /* ---------- Keys, errors, toasts, skeletons ---------- */
 .kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-kbd);
-  background: var(--surface);
-  font: 500 11px/1 var(--font-sans);
-  color: var(--text-muted);
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-kbd);
+    background: var(--surface);
+    font: 500 11px/1 var(--font-sans);
+    color: var(--text-muted);
 }
 
 /* A shortcut written inside a button, in the button's own colour. */
 .kbd-hint {
-  font: 500 12px/1 var(--font-sans);
-  opacity: .8;
+    font: 500 12px/1 var(--font-sans);
+    opacity: 0.8;
 }
 
 .error-card {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
 }
 
 .error-tile {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  color: var(--primary-ink);
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    color: var(--primary-ink);
 }
 
 .error-card[data-kind="blocking"] {
-  border-color: var(--error-line);
+    border-color: var(--error-line);
 }
 
 .error-card[data-kind="blocking"] .error-tile {
-  background: var(--error-bg);
-  color: var(--error-icon);
+    background: var(--error-bg);
+    color: var(--error-icon);
 }
 
 .error-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .error-text strong {
-  font-weight: 600;
-  color: var(--ink);
+    font-weight: 600;
+    color: var(--ink);
 }
 
 .error-text p {
-  color: var(--text);
+    color: var(--text);
 }
 
 .error-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .toasts {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 50;
-  display: grid;
-  gap: 8px;
-  pointer-events: none;
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 50;
+    display: grid;
+    gap: 8px;
+    pointer-events: none;
 }
 
 .toast {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 280px;
-  max-width: 420px;
-  min-height: 48px;
-  padding: 8px 20px;
-  border-radius: var(--radius);
-  background: var(--toast-bg);
-  color: var(--toast-text);
-  box-shadow: var(--shadow-float);
-  animation: toast-in var(--slow) ease-out;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 280px;
+    max-width: 420px;
+    min-height: 48px;
+    padding: 8px 20px;
+    border-radius: var(--radius);
+    background: var(--toast-bg);
+    color: var(--toast-text);
+    box-shadow: var(--shadow-float);
+    animation: toast-in var(--slow) ease-out;
 }
 
 .toast:has(.toast-action) {
-  padding-right: 8px;
+    padding-right: 8px;
 }
 
 .toast-text {
-  flex: 1;
+    flex: 1;
 }
 
 .toast-icon {
-  flex: none;
-  color: var(--toast-done);
+    flex: none;
+    color: var(--toast-done);
 }
 
 .toast-action {
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--toast-action-bg);
-  color: var(--toast-action);
-  font: 600 14px/1 var(--font-sans);
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--toast-action-bg);
+    color: var(--toast-action);
+    font: 600 14px/1 var(--font-sans);
 }
 
 .toast-action:focus-visible {
-  box-shadow: 0 0 0 2px var(--toast-bg), 0 0 0 4px var(--toast-action);
+    box-shadow:
+        0 0 0 2px var(--toast-bg),
+        0 0 0 4px var(--toast-action);
 }
 
 @keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
 }
 
 /* Loading: the shape of a check, without a spinner. */
 .skeleton-page {
-  padding-block: 40px;
-  display: grid;
-  gap: 20px;
-  align-content: start;
+    padding-block: 40px;
+    display: grid;
+    gap: 20px;
+    align-content: start;
 }
 
 .skeleton {
-  display: block;
-  border-radius: var(--radius);
-  background: var(--skeleton);
-  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+    display: block;
+    border-radius: var(--radius);
+    background: var(--skeleton);
+    animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
 }
 
 .skeleton-title {
-  width: 60%;
-  height: 34px;
+    width: 60%;
+    height: 34px;
 }
 
 /* The same 34 + 12 + 20px as the loaded title and facts, so nothing moves when they arrive. */
-.skeleton-title+.skeleton-row {
-  height: 20px;
-  margin-top: -8px;
+.skeleton-title + .skeleton-row {
+    height: 20px;
+    margin-top: -8px;
 }
 
 .skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .skeleton-chip {
-  width: 112px;
-  height: 20px;
-  border-radius: var(--radius-pill);
+    width: 112px;
+    height: 20px;
+    border-radius: var(--radius-pill);
 }
 
 .skeleton-chip.short {
-  width: 72px;
+    width: 72px;
 }
 
 .skeleton-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-pill);
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-pill);
 }
 
 .skeleton-card {
-  display: grid;
-  gap: 14px;
-  padding: 24px 32px;
-  border-radius: var(--radius);
-  background: var(--surface);
+    display: grid;
+    gap: 14px;
+    padding: 24px 32px;
+    border-radius: var(--radius);
+    background: var(--surface);
 }
 
 .skeleton-verdict {
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 24px;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 24px;
 }
 
 .skeleton-tile {
-  width: 72px;
-  height: 72px;
+    width: 72px;
+    height: 72px;
 }
 
 .skeleton-lines {
-  display: grid;
-  gap: 12px;
-  align-content: center;
+    display: grid;
+    gap: 12px;
+    align-content: center;
 }
 
 .skeleton-line {
-  height: 14px;
-  width: 100%;
+    height: 14px;
+    width: 100%;
 }
 
 .skeleton-line.wide {
-  width: 70%;
-  height: 20px;
+    width: 70%;
+    height: 20px;
 }
 
 .skeleton-line.soft {
-  background: var(--skeleton-soft);
+    background: var(--skeleton-soft);
 }
 
 .skeleton-line.short {
-  width: 45%;
+    width: 45%;
 }
 
 @keyframes skeleton-pulse {
-  to {
-    opacity: .6;
-  }
+    to {
+        opacity: 0.6;
+    }
 }

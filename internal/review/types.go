@@ -4,7 +4,10 @@
 // keeps only the findings it can verify in the code.
 package review
 
-import "obvizard/internal/agent"
+import (
+	"obvizard/internal/addons"
+	"obvizard/internal/agent"
+)
 
 // Effort is how thorough the assistant is asked to be.
 type Effort string
@@ -113,6 +116,13 @@ type Finding struct {
 	Scenario    string     `json:"scenario"`
 	Impact      string     `json:"impact"`
 	Excerpt     []CodeLine `json:"excerpt,omitempty"`
+	// SuggestedComment is what a reviewer could post on the pull request
+	// about it, as the assistant wrote it. Older reports have none.
+	SuggestedComment string `json:"suggestedComment,omitempty"`
+	// URL opens the cited line on GitHub: among the pull request's changes
+	// when it adds the line, otherwise in the file at the commit checked.
+	// Obvizard sets it once the citation is verified; older reports have none.
+	URL string `json:"url,omitempty"`
 }
 
 // CodeLine is one line of a finding's excerpt.
@@ -137,6 +147,9 @@ type Source struct {
 	Files      int    `json:"files,omitempty"`
 	Additions  int    `json:"additions,omitempty"`
 	Deletions  int    `json:"deletions,omitempty"`
+	// Links are pages about the pull request outside GitHub, from an addon,
+	// such as its builds or its task. Older reports have none.
+	Links []addons.Link `json:"links,omitempty"`
 }
 
 // Omission is a finding left out because its citation couldn't be verified.
@@ -147,12 +160,23 @@ type Omission struct {
 	Reason     string `json:"reason"`
 }
 
-// SkillsSource identifies the skills folder a check could read.
+// SkillsSource identifies the skills a check could read.
 type SkillsSource struct {
+	// Name is the skills folder's.
 	Name string `json:"name"`
-	// Count is how many skills it held.
+	// Count is how many skills the check could read.
 	Count  int    `json:"count"`
 	SHA256 string `json:"sha256"`
+	// Skills are the ones chosen for the check, when some of the folder's
+	// were: none when it could read them all.
+	Skills []SkillRef `json:"skills,omitempty"`
+}
+
+// SkillRef names a skill a check could read.
+type SkillRef struct {
+	// Path is its SKILL.md, from the skills folder.
+	Path string `json:"path"`
+	Name string `json:"name"`
 }
 
 // InstructionSource identifies the guidelines file used for a check.

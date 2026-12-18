@@ -53,7 +53,7 @@ func NewServices(config Config) *Services {
 	code := codeSource{archives: config.Archives, repositories: config.Repositories}
 	launcher := newLauncher(config.Repositories)
 	return &Services{
-		Workspace: &WorkspaceService{},
+		Workspace: &WorkspaceService{repositories: config.Repositories},
 		// A queue that changes can leave a conversation without its report.
 		Storage:   newStorageService(store, config.Version, conversations.sweepSoon),
 		CodeCache: newCodeCacheService(config.Archives, config.Repositories),

@@ -10,6 +10,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	addon "obvizard/internal/addons"
 	"obvizard/internal/addons/all"
 	"obvizard/internal/agent"
 	"obvizard/internal/archive"
@@ -21,6 +22,7 @@ import (
 	"obvizard/internal/review"
 	"obvizard/internal/storage"
 	"obvizard/internal/tools"
+	"obvizard/internal/userpath"
 )
 
 // reviewTimeout bounds the assistant's work on a check. checkTimeout bounds
@@ -45,6 +47,9 @@ type ReviewApproval struct {
 	// the CI results of its head commit.
 	IncludeDiscussion bool `json:"includeDiscussion"`
 	IncludeCI         bool `json:"includeCI"`
+	// Skills are the skills of the skills folder chosen for this check, by
+	// the path of their SKILL.md: all of them when empty.
+	Skills []string `json:"skills"`
 }
 
 // ReviewRequest starts a check from the frontend.
@@ -115,6 +120,14 @@ func (s *ReviewService) PullTitle(ctx context.Context, link string) (string, err
 		return "", err
 	}
 	return strings.TrimSpace(metadata.Title), nil
+}
+
+// PullLinks returns the pages about a pull request outside GitHub, such as
+// its builds and its task, from what its author wrote on GitHub.
+func (s *ReviewService) PullLinks(ctx context.Context, link string) ([]addon.Link, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return review.PullLinks(ctx, github.NewClient(github.Token(ctx), nil), addons, link)
 }
 
 // StartReview queues a check of one or two pull requests and returns at once.
@@ -275,16 +288,17 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 	if err != nil {
 		return review.Report{}, err
 	}
-	skills, err := review.LoadSkills(request.Workspace.Skills)
+	skills, err := chosenSkills(request.Workspace.Skills, request.Approval.Skills)
 	if err != nil {
 		return review.Report{}, err
 	}
+	local := s.localClones(ctx, request.Workspace.LocalClones, observe)
 	if err := assistant.CheckLogin(ctx); err != nil {
 		return review.Report{}, err
 	}
 	token := github.Token(ctx)
 	gh := github.NewClient(token, nil)
-	reviewer := review.Reviewer{GitHub: gh, Code: s.code.reader(gh, token), Agent: assistant, Addons: addons, Tools: s.tools}
+	reviewer := review.Reviewer{GitHub: gh, Code: s.code.reader(gh, token, local), Agent: assistant, Addons: addons, Tools: s.tools}
 	reviewRequest := review.Request{
 		Pulls: pulls, ApprovedPulls: request.Approval.Pulls, IncludeContext: request.Approval.IncludeContext,
 		IncludeDiscussion: request.Approval.IncludeDiscussion, IncludeCI: request.Approval.IncludeCI,
@@ -312,6 +326,33 @@ func (s *ReviewService) run(ctx context.Context, request ReviewRequest, pulls []
 		return review.Report{}, err
 	}
 	return s.keepConversation(conversation.ID, result), nil
+}
+
+// chosenSkills reads the skills folder again and keeps the skills approved
+// for the check, so it shares what is there now: all of them when none was
+// ticked.
+func chosenSkills(folder string, approved []string) (review.Skills, error) {
+	skills, err := review.LoadSkills(folder)
+	if err != nil {
+		return review.Skills{}, err
+	}
+	return skills.Choose(approved)
+}
+
+// localClones finds the person's own clones in the folder chosen in Settings.
+// They only make the first check of a repository faster: a folder that can't
+// be read is reported, and the check downloads the history instead.
+func (s *ReviewService) localClones(ctx context.Context, folder string, observe review.Observer) gitrepo.LocalClones {
+	folder = userpath.Expand(folder)
+	if folder == "" || s.code.repositories == nil {
+		return nil
+	}
+	found, err := s.code.repositories.FindLocalClones(ctx, folder)
+	if err != nil {
+		observe.Progress(review.StageSetup, "Local clones not used: "+err.Error())
+		return nil
+	}
+	return found
 }
 
 // keepConversation records the conversation of a check that ended well, and
@@ -420,11 +461,12 @@ type codeSource struct {
 	repositories *gitrepo.Store
 }
 
-// reader reads the code with one GitHub client and its token.
-func (c codeSource) reader(gh *github.Client, token string) review.Code {
+// reader reads the code with one GitHub client and its token. local are the
+// person's own clones, which the Git clones copy their history from.
+func (c codeSource) reader(gh *github.Client, token string, local gitrepo.LocalClones) review.Code {
 	archives := review.Archives{Writer: archive.Writer{Source: gh, Cache: c.archives}}
 	if c.repositories == nil {
 		return archives
 	}
-	return review.Fallback{Primary: review.Repositories{Store: c.repositories, Token: token}, Secondary: archives}
+	return review.Fallback{Primary: review.Repositories{Store: c.repositories, Token: token, Local: local}, Secondary: archives}
 }

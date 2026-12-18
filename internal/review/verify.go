@@ -3,9 +3,12 @@ package review
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +30,9 @@ type candidate struct {
 type citation struct {
 	dir   string
 	diffs map[string]diff
+	// folders say which repository and commit each code folder holds, to
+	// link a finding to GitHub.
+	folders []CodeFolder
 }
 
 // verify checks that a finding cites a line that exists and matches its
@@ -34,7 +40,7 @@ type citation struct {
 // or the reason it was rejected.
 func (c citation) verify(ctx context.Context, cand candidate) (Finding, string) {
 	finding := cand.Finding
-	finding.Excerpt = nil
+	finding.Excerpt, finding.URL = nil, ""
 	d, known := c.diffs[finding.PullRequest]
 	if !known {
 		return finding, "The finding did not cite one of the pull requests in this review."
@@ -51,8 +57,34 @@ func (c citation) verify(ctx context.Context, cand candidate) (Finding, string) 
 			finding.Excerpt = lines
 		}
 	}
+	finding.URL = c.link(pr, finding)
 	return finding, ""
 }
+
+// link is where GitHub shows a verified finding's line: in the pull
+// request's changed files when the pull request adds it, where a review
+// comment can be left on it; otherwise in the file, at the commit checked.
+// GitHub names a file of a pull request's changes after the SHA-256 of its
+// path, and its new lines with R. "" when the folder is unknown.
+func (c citation) link(pr github.PullRequest, finding Finding) string {
+	if finding.InDiff {
+		return fmt.Sprintf("%s/files#diff-%xR%d", pr.URL(), sha256.Sum256([]byte(finding.Path)), finding.Line)
+	}
+	for _, folder := range c.folders {
+		if strings.EqualFold(folder.Folder, finding.Repository) && folder.Repository != "" && github.IsCommitSHA(folder.SHA) {
+			segments := strings.Split(finding.Path, "/")
+			for i, segment := range segments {
+				segments[i] = url.PathEscape(segment)
+			}
+			return fmt.Sprintf("https://github.com/%s/blob/%s/%s#L%d", folder.Repository, folder.SHA, strings.Join(segments, "/"), finding.Line)
+		}
+	}
+	return ""
+}
+
+// suggestedCommentLimit bounds a suggested review comment, in characters, as
+// the schema tells the assistant.
+const suggestedCommentLimit = 4000
 
 func validateFields(finding *Finding) string {
 	switch finding.Kind {
@@ -66,6 +98,12 @@ func validateFields(finding *Finding) string {
 		return "The severity level was invalid."
 	}
 	finding.Title = cleanTitle(finding.Title)
+	// A comment cut short is not ready to paste: one too long is left out,
+	// and the finding kept.
+	finding.SuggestedComment = strings.TrimSpace(finding.SuggestedComment)
+	if utf8.RuneCountInString(finding.SuggestedComment) > suggestedCommentLimit {
+		finding.SuggestedComment = ""
+	}
 	if strings.TrimSpace(finding.Title) == "" || strings.TrimSpace(finding.Scenario) == "" ||
 		strings.TrimSpace(finding.Impact) == "" {
 		return "The finding was missing a title, scenario, or impact."

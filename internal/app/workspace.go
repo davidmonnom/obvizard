@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -10,7 +13,9 @@ import (
 	"obvizard/internal/agent"
 	"obvizard/internal/claude"
 	"obvizard/internal/codex"
+	"obvizard/internal/gitrepo"
 	"obvizard/internal/review"
+	"obvizard/internal/userpath"
 )
 
 // WorkspaceConfig is what the user chose in Settings.
@@ -19,6 +24,10 @@ type WorkspaceConfig struct {
 	Instructions string `json:"instructions"`
 	// Skills is the path to a folder of skills, or "" without any.
 	Skills string `json:"skills,omitempty"`
+	// LocalClones is a folder holding the person's own clones of GitHub
+	// repositories, such as their workspace, or "" without any. The first
+	// check of one of these repositories copies its history from there.
+	LocalClones string `json:"localClones,omitempty"`
 	// Agent is the assistant that reads the code: claude (the default) or codex.
 	Agent agent.Kind `json:"agent,omitempty"`
 	// Claude is the path to Claude Code, or "" to find it.
@@ -42,12 +51,16 @@ type CheckResult struct {
 type WorkspaceReport struct {
 	Instructions CheckResult `json:"instructions"`
 	Skills       CheckResult `json:"skills"`
+	LocalClones  CheckResult `json:"localClones"`
 	Claude       CheckResult `json:"claude"`
 	Codex        CheckResult `json:"codex"`
 }
 
 // WorkspaceService checks the settings and opens file pickers.
-type WorkspaceService struct{}
+type WorkspaceService struct {
+	// repositories are the Git clones checks read, or nil without Git.
+	repositories *gitrepo.Store
+}
 
 // CodexUsage is the last rate limits Codex recorded on this computer.
 type CodexUsage struct {
@@ -88,10 +101,11 @@ func (*WorkspaceService) ChoosePath(directory bool) (string, error) {
 }
 
 // CheckWorkspace checks that the guidelines and both assistants can be used.
-func (*WorkspaceService) CheckWorkspace(ctx context.Context, config WorkspaceConfig) WorkspaceReport {
+func (s *WorkspaceService) CheckWorkspace(ctx context.Context, config WorkspaceConfig) WorkspaceReport {
 	return WorkspaceReport{
 		Instructions: checkInstructions(config.Instructions),
 		Skills:       checkSkills(config.Skills),
+		LocalClones:  checkLocalClones(ctx, s.repositories, config.LocalClones),
 		Claude:       checkClaude(ctx, config.Claude),
 		Codex:        checkCodex(ctx, config.Codex),
 	}
@@ -105,6 +119,19 @@ func checkInstructions(path string) CheckResult {
 	return CheckResult{OK: true, Message: fmt.Sprintf("Ready. The assistant will follow %s.", instructions.Name)}
 }
 
+// Skills lists the skills of a folder, for the person to choose those a
+// check reads. No folder means no skills.
+func (*WorkspaceService) Skills(folder string) ([]review.Skill, error) {
+	skills, err := review.LoadSkills(folder)
+	if err != nil {
+		return nil, err
+	}
+	if skills.Entries == nil {
+		return []review.Skill{}, nil
+	}
+	return skills.Entries, nil
+}
+
 // checkSkills accepts no folder at all: skills are optional.
 func checkSkills(path string) CheckResult {
 	skills, err := review.LoadSkills(path)
@@ -114,11 +141,36 @@ func checkSkills(path string) CheckResult {
 	if len(skills.Entries) == 0 {
 		return CheckResult{OK: true}
 	}
-	message := fmt.Sprintf("Ready. The assistant can read %s. Documents copied: %d.", skills.Summary(), len(skills.Files))
+	message := fmt.Sprintf("Ready. %s to choose from for each check. Documents: %d.", skills.Summary(), len(skills.Files))
 	if skills.Skipped > 0 {
 		message += fmt.Sprintf(" Left on this computer, such as scripts: %d.", skills.Skipped)
 	}
 	return CheckResult{OK: true, Message: message}
+}
+
+// checkLocalClones lists the repositories found in the local clones folder,
+// which is optional.
+func checkLocalClones(ctx context.Context, repositories *gitrepo.Store, folder string) CheckResult {
+	folder = userpath.Expand(folder)
+	if folder == "" {
+		return CheckResult{OK: true}
+	}
+	if repositories == nil {
+		return CheckResult{Message: "Git 2.32 or newer wasn't found, so local clones can't be used."}
+	}
+	found, err := repositories.FindLocalClones(ctx, folder)
+	if err != nil {
+		return CheckResult{Message: err.Error()}
+	}
+	if len(found) == 0 {
+		return CheckResult{Message: "No clone of a GitHub repository with fetched branches was found in this folder or the folders directly in it."}
+	}
+	names := make([]string, 0, len(found))
+	for repository, clone := range found {
+		names = append(names, fmt.Sprintf("%s in %s", repository, filepath.Base(clone.Path)))
+	}
+	slices.Sort(names)
+	return CheckResult{OK: true, Message: "Ready. Found " + strings.Join(names, ", ") + "."}
 }
 
 func checkClaude(ctx context.Context, path string) CheckResult {
