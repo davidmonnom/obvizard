@@ -1,83 +1,95 @@
 /* ---------- Motion ---------- */
 /* Keep existing control transitions, including the sliding theme thumb. */
 :where(.theme-changing, .theme-changing *) {
-  transition: background-color var(--slow), border-color var(--slow), color var(--slow), box-shadow var(--slow);
+    transition:
+        background-color var(--slow),
+        border-color var(--slow),
+        color var(--slow),
+        box-shadow var(--slow);
 }
 
 /* The shine only exists while it moves: still, it would read as a stray highlight. */
 .mana-shine {
-  display: none;
+    display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Only a check that is running shimmers: the usage gauge is information, not activity. */
-  .queue-row .mana-shine {
-    display: block;
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(ellipse 4px 2px at 53% 35%, white, transparent),
-      radial-gradient(circle 1px at 42% 70%, white, transparent),
-      linear-gradient(110deg, transparent 26%, rgb(255 255 255 / 12%) 40%, rgb(255 255 255 / 56%) 52%, transparent 68%);
-    /* The shine moves through its background, not with transform: WebKit runs a transform on the
+    /* Only a check that is running shimmers: the usage gauge is information, not activity. */
+    .queue-row .mana-shine {
+        display: block;
+        position: absolute;
+        inset: 0;
+        background:
+            radial-gradient(ellipse 4px 2px at 53% 35%, white, transparent),
+            radial-gradient(circle 1px at 42% 70%, white, transparent),
+            linear-gradient(
+                110deg,
+                transparent 26%,
+                rgb(255 255 255 / 12%) 40%,
+                rgb(255 255 255 / 56%) 52%,
+                transparent 68%
+            );
+        /* The shine moves through its background, not with transform: WebKit runs a transform on the
        compositor with the width it had at the start, so when the fill grew a step the shine froze. */
-    background-size: 250% 100%;
-    background-repeat: no-repeat;
-    animation: mana-shimmer 5s ease-in-out infinite;
-  }
+        background-size: 250% 100%;
+        background-repeat: no-repeat;
+        animation: mana-shimmer 5s ease-in-out infinite;
+    }
 
-  .queue-row .mana-shine {
-    animation-delay: -2.5s;
-    animation-duration: 3.5s;
-  }
+    .queue-row .mana-shine {
+        animation-delay: -2.5s;
+        animation-duration: 3.5s;
+    }
 
-  .sparkle:not(.sparkle-dot) {
-    animation: twinkle 7s steps(2) infinite;
-  }
+    .sparkle:not(.sparkle-dot) {
+        animation: twinkle 7s steps(2) infinite;
+    }
 
-  .content-sparkles .sparkle:first-child {
-    animation-delay: -2s;
-  }
+    .content-sparkles .sparkle:first-child {
+        animation-delay: -2s;
+    }
 
-  .content-sparkles .sparkle:nth-child(2) {
-    animation-delay: -5.5s;
-  }
+    .content-sparkles .sparkle:nth-child(2) {
+        animation-delay: -5.5s;
+    }
 
-  .content-sparkles .sparkle:nth-child(4) {
-    animation-delay: -4s;
-  }
+    .content-sparkles .sparkle:nth-child(4) {
+        animation-delay: -4s;
+    }
 }
 
 /* With a background 2.5 times as wide as the fill, 170% puts it just past the left edge and -70%
    just past the right. */
 @keyframes mana-shimmer {
-  from {
-    background-position: 170% 0;
-  }
+    from {
+        background-position: 170% 0;
+    }
 
-  42%, 100% {
-    background-position: -70% 0;
-  }
+    42%,
+    100% {
+        background-position: -70% 0;
+    }
 }
 
 @keyframes twinkle {
-  0%, 88%, 100% {
-    opacity: var(--sparkle-opacity);
-    transform: scale(1);
-  }
+    0%,
+    88%,
+    100% {
+        opacity: var(--sparkle-opacity);
+        transform: scale(1);
+    }
 
-  94% {
-    opacity: .24;
-    transform: scale(.55);
-  }
+    94% {
+        opacity: 0.24;
+        transform: scale(0.55);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0ms !important;
-    animation: none !important;
-  }
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0ms !important;
+        animation: none !important;
+    }
 }

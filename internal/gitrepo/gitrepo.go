@@ -10,7 +10,8 @@
 // and checks symbolic links out as plain files holding their target.
 //
 // Clones are complete: the first check of a repository downloads its whole
-// history, and later ones only what changed since.
+// history, or copies it from the person's own clone when they have one, and
+// later checks only download what changed since.
 package gitrepo
 
 import (
@@ -103,6 +104,9 @@ type Checkout struct {
 	// Refs are references to fetch when GitHub refuses the commits by SHA,
 	// such as "refs/pull/12/head" or "refs/heads/main".
 	Refs []string
+	// Local is the person's own clone of the repository, if any: an empty
+	// clone copies its history from there before fetching from GitHub.
+	Local LocalClone
 }
 
 // Worktree checks c out in destination, which must not exist. The worktree
@@ -158,6 +162,9 @@ func (c Checkout) validate() error {
 		if !ValidRef(ref) {
 			return fmt.Errorf("invalid reference %q", ref)
 		}
+	}
+	if !c.Local.valid() {
+		return fmt.Errorf("invalid local clone %q", c.Local.Path)
 	}
 	return nil
 }
@@ -269,8 +276,24 @@ func (s *Store) repository(ctx context.Context, repository string) (string, erro
 func (s *Store) fetch(ctx context.Context, token string, repo string, c Checkout, progress func(string)) error {
 	wanted := append([]string{c.SHA}, c.Also...)
 	missing := s.missing(ctx, repo, wanted)
+	empty := len(missing) > 0 && s.empty(ctx, repo)
+	// The commits still come from GitHub: the local clone only saves
+	// downloading the history they share with it.
+	if branch := branchOf(c); empty && c.Local.Path != "" && branch != "" {
+		switch err := s.copyLocal(ctx, repo, c.Local, branch, progress); {
+		case errors.Is(err, errNoLocalBranch):
+			progress(fmt.Sprintf("Your local clone has no %s/%s branch, so the whole history is downloaded from GitHub", c.Local.Remote, branch))
+		case err != nil && ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil:
+			slog.Warn("could not copy the history of a local clone", "repository", c.Repository, "clone", c.Local.Path, "error", err)
+			progress("Your local clone couldn't be read, so the whole history is downloaded from GitHub")
+		}
+		missing = s.missing(ctx, repo, wanted)
+		empty = len(missing) > 0 && s.empty(ctx, repo)
+	}
 	if len(missing) > 0 {
-		if s.empty(ctx, repo) {
+		if empty {
 			progress("Cloning the repository: the first time takes a while, later checks only download what changed")
 		} else {
 			progress("Fetching new commits from GitHub")
@@ -474,6 +497,10 @@ func (s *Store) run(ctx context.Context, dir, token string, progress *progressWr
 }
 
 func gitError(args []string, err error, stderr []byte) error {
+	// The command is named after the settings given for it alone.
+	for len(args) > 2 && args[0] == "-c" {
+		args = args[2:]
+	}
 	detail := strings.TrimSpace(string(stderr))
 	if lines := strings.Split(detail, "\n"); len(lines) > 3 {
 		detail = strings.Join(lines[len(lines)-3:], "\n")
@@ -529,6 +556,9 @@ func environment(token string, extra [][2]string) []string {
 	env = append(env,
 		"LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull,
 		"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=", "GIT_OPTIONAL_LOCKS=0",
+		// Obvizard's clones are complete: no object is ever fetched on demand,
+		// in them or in a local clone they copy from.
+		"GIT_NO_LAZY_FETCH=1",
 		fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(settings)),
 	)
 	for i, setting := range settings {

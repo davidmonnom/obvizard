@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 
 	"obvizard/internal/agent"
 	"obvizard/internal/github"
+	"obvizard/internal/gitrepo"
 	"obvizard/internal/review"
 	"obvizard/internal/storage"
 )
@@ -545,7 +547,67 @@ func TestSkillsAreOptionalInSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := checkSkills(dir); !got.OK || got.Message != "Ready. The assistant can read 1 skill. Documents copied: 1. Left on this computer, such as scripts: 1." {
+	if got := checkSkills(dir); !got.OK || got.Message != "Ready. 1 skill to choose from for each check. Documents: 1. Left on this computer, such as scripts: 1." {
 		t.Fatalf("skills folder: %+v", got)
+	}
+}
+
+func TestChecksReadOnlyTheSkillsApproved(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{"one/SKILL.md": "---\nname: one\n---\n", "two/SKILL.md": "---\nname: two\n---\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// None ticked, the check reads them all.
+	if skills, err := chosenSkills(dir, nil); err != nil || len(skills.Entries) != 2 || skills.Chosen {
+		t.Fatalf("no skill ticked: %+v, %v", skills, err)
+	}
+	if skills, err := chosenSkills("", nil); err != nil || len(skills.Entries) != 0 {
+		t.Fatalf("no skills folder: %+v, %v", skills, err)
+	}
+	skills, err := chosenSkills(dir, []string{"two/SKILL.md"})
+	if err != nil || len(skills.Entries) != 1 || skills.Entries[0].Name != "two" || len(skills.Files) != 1 || !skills.Chosen {
+		t.Fatalf("one skill approved: %+v, %v", skills, err)
+	}
+	listed, err := (&WorkspaceService{}).Skills(dir)
+	if err != nil || len(listed) != 2 || listed[0].Path != "one/SKILL.md" {
+		t.Fatalf("listed: %+v, %v", listed, err)
+	}
+	if listed, err := (&WorkspaceService{}).Skills(""); err != nil || listed == nil || len(listed) != 0 {
+		t.Fatalf("no folder: %+v, %v", listed, err)
+	}
+}
+
+func TestLocalClonesAreOptionalInSettings(t *testing.T) {
+	if got := checkLocalClones(t.Context(), nil, ""); !got.OK || got.Message != "" {
+		t.Fatalf("no folder: %+v", got)
+	}
+	if got := checkLocalClones(t.Context(), nil, t.TempDir()); got.OK || !strings.Contains(got.Message, "Git 2.32") {
+		t.Fatalf("no Git: %+v", got)
+	}
+	store := gitrepo.New(t.TempDir(), "git")
+	workspace := t.TempDir()
+	if got := checkLocalClones(t.Context(), store, workspace); got.OK || !strings.Contains(got.Message, "No clone of a GitHub repository") {
+		t.Fatalf("no clone: %+v", got)
+	}
+	clone := filepath.Join(workspace, "enterprise")
+	for _, args := range [][]string{
+		{"init", "--quiet", clone},
+		{"-C", clone, "remote", "add", "ent", "git@github.com:odoo/enterprise.git"},
+		{"-C", clone, "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "Base"},
+		{"-C", clone, "update-ref", "refs/remotes/ent/master", "HEAD"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Env = gitrepo.Environment("")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	if got := checkLocalClones(t.Context(), store, workspace); !got.OK || got.Message != "Ready. Found odoo/enterprise in enterprise." {
+		t.Fatalf("clone found: %+v", got)
 	}
 }

@@ -1,326 +1,333 @@
 /* ---------- Check in progress ---------- */
 .activity-body {
-  display: grid;
-  gap: 32px;
+    display: grid;
+    gap: 32px;
 }
 
 .status-card {
-  display: grid;
-  gap: 28px;
-  padding: 28px 32px;
+    display: grid;
+    gap: 28px;
+    padding: 28px 32px;
 }
 
 .status-head {
-  display: flex;
-  align-items: center;
-  gap: 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
 }
 
 .status-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+    display: grid;
+    gap: 4px;
+    min-width: 0;
 }
 
 .status-eyebrow {
-  font-weight: 600;
-  color: var(--primary-ink);
+    font-weight: 600;
+    color: var(--primary-ink);
 }
 
 .status-title {
-  font: 600 20px/24px var(--font-sans);
+    font: 600 20px/24px var(--font-sans);
 }
 
 .status-live,
 .status-timing {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .status-live:empty {
-  display: none;
+    display: none;
 }
 
 .stepper {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .stepper-step {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  text-align: center;
-  color: var(--text);
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+    color: var(--text);
 }
 
 /* Connect each step to the previous one. */
-.stepper-step+.stepper-step::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  right: 50%;
-  width: 100%;
-  height: 4px;
-  background: var(--track);
-  /* A groove still to fill, like the gauges' track. */
-  box-shadow: inset 0 1px 0 rgb(0 0 0 / 14%);
-  z-index: 0;
+.stepper-step + .stepper-step::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: 50%;
+    width: 100%;
+    height: 4px;
+    background: var(--track);
+    /* A groove still to fill, like the gauges' track. */
+    box-shadow: inset 0 1px 0 rgb(0 0 0 / 14%);
+    z-index: 0;
 }
 
 /* Filled, it is a bar with a lit top and 1px of side, like the gauges' fill. */
-.stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])+.stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])::before {
-  background: var(--primary);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%), 0 1px 0 var(--action-edge);
+.stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])
+    + .stepper-step:is([data-step="done"], [data-step="active"], [data-step="error"])::before {
+    background: var(--primary);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 40%),
+        0 1px 0 var(--action-edge);
 }
 
 .stepper-dot {
-  position: relative;
-  z-index: 1;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-kbd);
-  /* Steps are small keys: a step to come is a neutral one, with an edge and 2px of side. */
-  background: var(--surface);
-  box-shadow:
-    inset 0 -2px 0 rgb(22 23 29 / 6%),
-    0 0 0 1px var(--border-strong),
-    0 2px 0 var(--border-strong);
-  color: var(--text-muted);
-  font: 600 12px/1 var(--font-sans);
+    position: relative;
+    z-index: 1;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-kbd);
+    /* Steps are small keys: a step to come is a neutral one, with an edge and 2px of side. */
+    background: var(--surface);
+    box-shadow:
+        inset 0 -2px 0 rgb(22 23 29 / 6%),
+        0 0 0 1px var(--border-strong),
+        0 2px 0 var(--border-strong);
+    color: var(--text-muted);
+    font: 600 12px/1 var(--font-sans);
 }
 
 /* A finished step is a primary key: lit top, darker lip, dark edge and side. */
 .stepper-step[data-step="done"] .stepper-dot {
-  background: var(--primary);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -2px 0 var(--action-lip),
-    0 0 0 1px var(--action-edge),
-    0 2px 0 var(--action-edge);
-  color: var(--on-primary);
+    background: var(--primary);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 45%),
+        inset 0 -2px 0 var(--action-lip),
+        0 0 0 1px var(--action-edge),
+        0 2px 0 var(--action-edge);
+    color: var(--on-primary);
 }
 
 /* The step in progress takes the accent's tint, so it matches the palette instead of staying gold. */
 /* The step in progress is a key held down: 2px lower, with a shadow under its top edge. */
 .stepper-step[data-step="active"] .stepper-dot {
-  background: var(--tint-bg);
-  box-shadow: inset 0 2px 0 rgb(0 0 0 / 10%), 0 0 0 2px var(--primary-ink);
-  color: var(--tint-ink);
-  transform: translateY(2px);
+    background: var(--tint-bg);
+    box-shadow:
+        inset 0 2px 0 rgb(0 0 0 / 10%),
+        0 0 0 2px var(--primary-ink);
+    color: var(--tint-ink);
+    transform: translateY(2px);
 }
 
 .stepper-step[data-step="error"] .stepper-dot {
-  background: var(--fix-bg);
-  box-shadow: inset 0 2px 0 rgb(0 0 0 / 10%), 0 0 0 2px var(--fix);
-  color: var(--fix);
-  transform: translateY(2px);
+    background: var(--fix-bg);
+    box-shadow:
+        inset 0 2px 0 rgb(0 0 0 / 10%),
+        0 0 0 2px var(--fix);
+    color: var(--fix);
+    transform: translateY(2px);
 }
 
 .stepper-label {
-  font-size: 14px;
-  line-height: 20px;
+    font-size: 14px;
+    line-height: 20px;
 }
 
 .stepper-step[data-step="active"] .stepper-label {
-  font-weight: 700;
-  color: var(--ink);
+    font-weight: 700;
+    color: var(--ink);
 }
 
 .stepper-note {
-  min-height: 20px;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--text-muted);
+    min-height: 20px;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--text-muted);
 }
 
 .stepper-step[data-step="active"] .stepper-note {
-  font-weight: 600;
-  color: var(--primary-ink);
+    font-weight: 600;
+    color: var(--primary-ink);
 }
 
 .stepper-step[data-step="error"] .stepper-note {
-  color: var(--fix);
+    color: var(--fix);
 }
 
 .step-away {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
 }
 
 .step-away svg {
-  flex: none;
-  color: var(--primary-ink);
+    flex: none;
+    color: var(--primary-ink);
 }
 
 .activity {
-  display: grid;
-  gap: 16px;
+    display: grid;
+    gap: 16px;
 }
 
 .activity-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
 }
 
 .activity-empty {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .timeline {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  background: var(--surface);
-  border-radius: var(--radius);
-  overflow: hidden;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
 }
 
 .timeline-row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 140px;
-  gap: 16px;
-  align-items: baseline;
-  padding: 12px 24px;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) 140px;
+    gap: 16px;
+    align-items: baseline;
+    padding: 12px 24px;
 }
 
 .timeline-row:not(:last-child) {
-  border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
 }
 
 .timeline-row[aria-current="step"] {
-  background: var(--surface-soft);
+    background: var(--surface-soft);
 }
 
 .timeline-time {
-  font: 400 13px/20px var(--font-chip);
-  color: var(--text-muted);
+    font: 400 13px/20px var(--font-chip);
+    color: var(--text-muted);
 }
 
 .timeline-row[aria-current="step"] .timeline-time {
-  font-weight: 700;
-  color: var(--primary-ink);
+    font-weight: 700;
+    color: var(--primary-ink);
 }
 
 .timeline-text {
-  color: var(--ink);
-  overflow-wrap: anywhere;
+    color: var(--ink);
+    overflow-wrap: anywhere;
 }
 
 .timeline-row[aria-current="step"] .timeline-text {
-  font-weight: 500;
+    font-weight: 500;
 }
 
 .timeline-stage {
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--text-muted);
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--text-muted);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .technical-log {
-  display: grid;
+    display: grid;
 }
 
 .log-list {
-  list-style: none;
-  display: grid;
-  overflow: hidden;
-  margin: 0;
-  padding: 8px 0;
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  font-size: 13px;
-  line-height: 20px;
+    list-style: none;
+    display: grid;
+    overflow: hidden;
+    margin: 0;
+    padding: 8px 0;
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    font-size: 13px;
+    line-height: 20px;
 }
 
 .log-line,
-.log-group>summary {
-  display: grid;
-  grid-template-columns: 72px 16px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 16px;
+.log-group > summary {
+    display: grid;
+    grid-template-columns: 72px 16px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 16px;
 }
 
 .log-line time,
 .log-group time {
-  font: 400 12px/20px var(--font-mono);
-  color: var(--text-muted);
+    font: 400 12px/20px var(--font-mono);
+    color: var(--text-muted);
 }
 
 .log-icon {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .log-text {
-  overflow-wrap: anywhere;
-  color: var(--text);
+    overflow-wrap: anywhere;
+    color: var(--text);
 }
 
 .log-text code {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .log-duration {
-  font-size: 12px;
-  color: var(--text-muted);
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
-.log-group>summary {
-  list-style: none;
-  cursor: pointer;
+.log-group > summary {
+    list-style: none;
+    cursor: pointer;
 }
 
-.log-group>summary::-webkit-details-marker {
-  display: none;
+.log-group > summary::-webkit-details-marker {
+    display: none;
 }
 
-.log-group>summary:hover {
-  background: var(--surface-soft);
+.log-group > summary:hover {
+    background: var(--surface-soft);
 }
 
 .log-group .log-icon {
-  transition: transform var(--fast);
+    transition: transform var(--fast);
 }
 
-.log-group[open]>summary .log-icon {
-  transform: rotate(90deg);
+.log-group[open] > summary .log-icon {
+    transform: rotate(90deg);
 }
 
 .log-children {
-  list-style: none;
-  margin: 0 0 4px 104px;
-  padding: 0;
-  border-left: 1px solid var(--border-strong);
+    list-style: none;
+    margin: 0 0 4px 104px;
+    padding: 0;
+    border-left: 1px solid var(--border-strong);
 }
 
 .log-children .log-line {
-  grid-template-columns: 72px minmax(0, 1fr);
-  padding-left: 12px;
-  color: var(--text-muted);
+    grid-template-columns: 72px minmax(0, 1fr);
+    padding-left: 12px;
+    color: var(--text-muted);
 }
 
-.archive details>summary {
-  cursor: pointer;
-  color: var(--link);
-  font-weight: 600;
-  padding: 6px 0;
+.archive details > summary {
+    cursor: pointer;
+    color: var(--link);
+    font-weight: 600;
+    padding: 6px 0;
 }

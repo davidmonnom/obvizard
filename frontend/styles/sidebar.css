@@ -1,302 +1,302 @@
 /* ---------- Sidebar ---------- */
 .sidebar {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  min-height: 0;
-  padding: 0 16px 16px;
-  overflow: hidden;
-  background: var(--sidebar);
-  user-select: none;
-  /* A size container, so its footer adapts while it is being dragged. */
-  container: sidebar / inline-size;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 16px 16px;
+    overflow: hidden;
+    background: var(--sidebar);
+    user-select: none;
+    /* A size container, so its footer adapts while it is being dragged. */
+    container: sidebar / inline-size;
 }
 
 /* Soften the desktop colours without hiding the native blur. */
 :root[data-platform="mac"] .sidebar {
-  --text-muted: color-mix(in srgb, var(--text) 92%, var(--sidebar));
-  background-color: color-mix(in srgb, var(--sidebar), transparent var(--edge-transparency));
-  box-shadow: inset -1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+    --text-muted: color-mix(in srgb, var(--text) 92%, var(--sidebar));
+    background-color: color-mix(in srgb, var(--sidebar), transparent var(--edge-transparency));
+    box-shadow: inset -1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 :root[data-platform="mac"][data-fullscreen] .sidebar {
-  background-color: color-mix(in srgb, var(--sidebar) 38%, transparent);
-  background-image: linear-gradient(rgb(255 255 255 / 6%), transparent 120px);
+    background-color: color-mix(in srgb, var(--sidebar) 38%, transparent);
+    background-image: linear-gradient(rgb(255 255 255 / 6%), transparent 120px);
 }
 
 /* The band under the window buttons: the logo starts 4px below its end (56px from the top). */
 .sidebar-top {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-bottom: -12px;
-  padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: -12px;
+    padding: 0 16px;
 }
 
 /* In full screen, and on Linux where the window keeps its own title bar, there are no window
    buttons over the page: the band folds and the logo moves to the top. */
 :root[data-fullscreen] .sidebar-top,
 :root[data-platform="linux"] .sidebar-top {
-  height: 16px;
-  margin-bottom: 0;
+    height: 16px;
+    margin-bottom: 0;
 }
 
 /* Compact, like a native app's sidebar header: no sparkles, the wizard alone carries the style. */
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin-bottom: 4px;
 }
 
 /* The pixel logo sits on the surface itself, at whole multiples of its 16px grid only. */
 /* The app icon, light in light mode and slate in dark like the two versions of build/appicon. */
 .brand-mark {
-  --tile-top: #FFFFFF;
-  --tile-middle: #F8F7FB;
-  --tile-bottom: #ECEAF2;
-  --tile-edge: rgb(22 23 29 / 10%);
-  flex: none;
-  width: 40px;
-  height: 40px;
-  filter: drop-shadow(0 1px 1.5px rgb(22 23 29 / 18%));
+    --tile-top: #ffffff;
+    --tile-middle: #f8f7fb;
+    --tile-bottom: #eceaf2;
+    --tile-edge: rgb(22 23 29 / 10%);
+    flex: none;
+    width: 40px;
+    height: 40px;
+    filter: drop-shadow(0 1px 1.5px rgb(22 23 29 / 18%));
 }
 
 :root[data-theme="dark"] .brand-mark {
-  --tile-top: #262A3A;
-  --tile-middle: #1C1F2D;
-  --tile-bottom: #121420;
-  --tile-edge: rgb(255 255 255 / 10%);
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 50%));
+    --tile-top: #262a3a;
+    --tile-middle: #1c1f2d;
+    --tile-bottom: #121420;
+    --tile-edge: rgb(255 255 255 / 10%);
+    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 50%));
 }
 
 .brand-text {
-  min-width: 0;
-  display: grid;
+    min-width: 0;
+    display: grid;
 }
 
 .brand-name {
-  overflow: hidden;
-  font: 700 18px/22px var(--font-display);
-  letter-spacing: -.01em;
-  color: var(--ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+    overflow: hidden;
+    font: 700 18px/22px var(--font-display);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .brand-release {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  font: 400 11px/14px var(--font-sans);
-  color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    font: 400 11px/14px var(--font-sans);
+    color: var(--text-muted);
 }
 
 .brand-version {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
 }
 
 .brand-version:has(+ .brand-update)::after {
-  content: "";
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
+    content: "";
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
 }
 
 .brand-update {
-  padding: 4px 0;
-  margin: -4px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  white-space: nowrap;
+    padding: 4px 0;
+    margin: -4px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
 }
 
 .brand-update:hover:enabled {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .brand-update[role="status"],
 .brand-update[data-available="true"] {
-  color: var(--clear);
-  font-weight: 600;
+    color: var(--clear);
+    font-weight: 600;
 }
 
 .brand-update[data-status="failed"] {
-  color: var(--fix);
+    color: var(--fix);
 }
 
 .brand-update[data-available="true"]:hover {
-  color: var(--clear);
+    color: var(--clear);
 }
 
 .queue-tools {
-  display: flex;
-  gap: 8px;
+    display: flex;
+    gap: 8px;
 }
 
 .queue-search {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+    position: relative;
+    flex: 1;
+    min-width: 0;
 }
 
 /* The search, the "+", Settings and the theme toggle share one height: 32px. */
 .queue-search input {
-  height: 32px;
-  padding: 0 44px 0 29px;
-  border-color: var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  font-size: 13px;
+    height: 32px;
+    padding: 0 44px 0 29px;
+    border-color: var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    font-size: 13px;
 }
 
 .queue-search input::placeholder {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 /* "Ctrl+K" is wider than "⌘K". */
 :root[data-platform="linux"] .queue-search input {
-  padding-right: 56px;
+    padding-right: 56px;
 }
 
 .queue-search-icon {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
 }
 
 /* Adding a check: a 32px square, the same shape and height as the search, not a pill. */
 .new-review {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--primary);
-  color: var(--on-primary);
-  transition: background-color var(--fast);
+    flex: none;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--primary);
+    color: var(--on-primary);
+    transition: background-color var(--fast);
 }
 
 .new-review:hover {
-  background: var(--primary-hover);
+    background: var(--primary-hover);
 }
 
 .queue-search .kbd {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
-  height: 18px;
-  min-width: 0;
-  padding: 0 5px;
-  border-width: 1px;
-  background: transparent;
-  font-size: 10px;
-  pointer-events: none;
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    height: 18px;
+    min-width: 0;
+    padding: 0 5px;
+    border-width: 1px;
+    background: transparent;
+    font-size: 10px;
+    pointer-events: none;
 }
 
-.queue-search input:not(:placeholder-shown)+.kbd {
-  display: none;
+.queue-search input:not(:placeholder-shown) + .kbd {
+    display: none;
 }
 
 .queue-search input::-webkit-search-cancel-button {
-  cursor: pointer;
+    cursor: pointer;
 }
 
 /* Empty, the clear button would still keep its room and cut the placeholder at 240px. */
 .queue-search input:placeholder-shown::-webkit-search-cancel-button {
-  display: none;
+    display: none;
 }
 
 .queue {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  margin: 0 -6px;
-  padding: 0 6px;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin: 0 -6px;
+    padding: 0 6px;
 }
 
 .queue-list {
-  display: grid;
-  gap: 4px;
+    display: grid;
+    gap: 4px;
 }
 
 .queue-empty {
-  padding: 32px 12px;
-  color: var(--text-muted);
-  text-align: center;
+    padding: 32px 12px;
+    color: var(--text-muted);
+    text-align: center;
 }
 
 .queue-group {
-  display: grid;
-  gap: 2px;
+    display: grid;
+    gap: 2px;
 }
 
-.queue-group+.queue-group {
-  margin-top: 12px;
+.queue-group + .queue-group {
+    margin-top: 12px;
 }
 
 .queue-group-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 4px 20px;
-  font: 600 12px/20px var(--font-sans);
-  color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 4px 20px;
+    font: 600 12px/20px var(--font-sans);
+    color: var(--text-muted);
 }
 
 .queue-row {
-  position: relative;
-  width: 100%;
-  height: 64px;
-  display: grid;
-  grid-template-rows: 20px 18px;
-  align-content: center;
-  gap: 2px;
-  /* The wider left gutter holds the selection arrow, clear of the rounded corner and the text. */
-  padding: 0 12px 0 20px;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
-  text-align: left;
-  transition: background-color var(--fast);
+    position: relative;
+    width: 100%;
+    height: 64px;
+    display: grid;
+    grid-template-rows: 20px 18px;
+    align-content: center;
+    gap: 2px;
+    /* The wider left gutter holds the selection arrow, clear of the rounded corner and the text. */
+    padding: 0 12px 0 20px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    transition: background-color var(--fast);
 }
 
 /* Level with the title line: 12px above the 40px text block, then half the 20px title line.
    Scoped to the list so it wins over the shared marker rule, which loads later. */
 .queue .queue-row[aria-current="true"]::before {
-  top: 17px;
-  left: 8px;
+    top: 17px;
+    left: 8px;
 }
 
 /* The card stays lit while the pointer is on its remove cross too. */
 .queue-row:hover,
 :where(.queue-item:hover) > .queue-row {
-  background: var(--surface-soft);
+    background: var(--surface-soft);
 }
 
 :root[data-platform="mac"] .queue-row:hover,
 :root[data-platform="mac"] :where(.queue-item:hover) > .queue-row {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 /* The selected card is a raised neutral key, like the secondary buttons: a white face, an edge
@@ -304,206 +304,206 @@
    one, so hovering it keeps the key. */
 .queue-row[aria-current="true"],
 :root[data-platform] .queue-row[aria-current="true"] {
-  background: var(--surface);
-  box-shadow:
-    inset 0 1px 0 var(--key-lit),
-    inset 0 -2px 0 var(--key-lip),
-    0 0 0 1px var(--border-strong),
-    0 2px 0 var(--key-side);
+    background: var(--surface);
+    box-shadow:
+        inset 0 1px 0 var(--key-lit),
+        inset 0 -2px 0 var(--key-lip),
+        0 0 0 1px var(--border-strong),
+        0 2px 0 var(--key-side);
 }
 
 .queue-row[aria-current="true"]:focus-visible,
 :root[data-platform] .queue-row[aria-current="true"]:focus-visible {
-  box-shadow: var(--ring);
+    box-shadow: var(--ring);
 }
 
 .queue-line {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .queue-title {
-  flex: 1;
-  min-width: 0;
-  font: 500 14px/20px var(--font-sans);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+    font: 500 14px/20px var(--font-sans);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .queue-title-skeleton {
-  width: 72%;
-  height: 12px;
+    width: 72%;
+    height: 12px;
 }
 
 /* On a selected or hovered card the skeleton would match the card itself in dark: one step lighter. */
 :root[data-theme="dark"] .queue-row:hover .queue-title-skeleton,
 :root[data-theme="dark"] .queue-row[aria-current="true"] .queue-title-skeleton {
-  background: var(--skeleton-soft);
+    background: var(--skeleton-soft);
 }
 
 .queue-sub {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--text-muted);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text-muted);
 }
 
 .queue-meta {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Lighter than the text: worth knowing, not worth looking at first. */
 .queue-partial {
-  flex: none;
-  display: inline-flex;
-  color: var(--placeholder);
+    flex: none;
+    display: inline-flex;
+    color: var(--placeholder);
 }
 
 .queue-status {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--text-muted);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--text-muted);
 }
 
 .queue-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
 }
 
 .queue-status[data-tone="high"] {
-  color: var(--status-fix);
+    color: var(--status-fix);
 }
 
 .queue-status[data-tone="med"] {
-  color: var(--status-look);
+    color: var(--status-look);
 }
 
 /* Only what needs doing keeps a colour: nothing blocking or all handled stays quiet. */
 .queue-status[data-tone="ok"] {
-  color: var(--text-muted);
-  font-weight: 400;
+    color: var(--text-muted);
+    font-weight: 400;
 }
 
 .queue-step {
-  flex: none;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--primary-ink);
+    flex: none;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--primary-ink);
 }
 
 /* The remove cross sits level with the title line. It shows on hover, and on keyboard focus
    anywhere in the card so it can still be reached; the title takes its room back otherwise. */
 .queue-item {
-  position: relative;
+    position: relative;
 }
 
 .queue-item[data-removable]:is(:hover, :has(:focus-visible)) .queue-line:first-child {
-  padding-right: 24px;
+    padding-right: 24px;
 }
 
 .queue-remove {
-  position: absolute;
-  top: 8px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
-  /* Shown at once, not faded: WebKit draws the icon heavier while an opacity transition runs. */
-  opacity: 0;
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    /* Shown at once, not faded: WebKit draws the icon heavier while an opacity transition runs. */
+    opacity: 0;
 }
 
 .queue-item:is(:hover, :has(:focus-visible)) .queue-remove {
-  opacity: 1;
+    opacity: 1;
 }
 
 /* No hover state of its own: showing up is the feedback. */
 .queue-remove:hover:not(:disabled) {
-  background: none;
-  color: var(--text-muted);
+    background: none;
+    color: var(--text-muted);
 }
 
 /* Progress sits in the card's bottom edge, so a running card keeps the same 64px. */
 /* A running card lifts its text 6px so the bar, with its hard shadow, gets room at the bottom. */
 .queue-row:has(.mana-bar) {
-  align-content: start;
-  padding-top: 6px;
+    align-content: start;
+    padding-top: 6px;
 }
 
 .queue .queue-row[aria-current="true"]:has(.mana-bar)::before {
-  top: 11px;
+    top: 11px;
 }
 
 .queue-row .mana-bar {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 8px;
-  height: 6px;
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    height: 6px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 /* At 6px the lip is 1px, so the face keeps most of the height. */
 .queue-row .mana-fill {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -1px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
-    0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
-    0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 45%),
+        inset 0 -1px 0 color-mix(in srgb, var(--mana-color) 72%, #171325),
+        0 0 0 1px color-mix(in srgb, var(--mana-color) 55%, #171325),
+        0 2px 0 color-mix(in srgb, var(--mana-color) 55%, #171325);
 }
 
 /* The edge of the sidebar: an 8px grip over the whole height, with a small bar in the middle. */
 .sidebar-handle {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--drag-width, var(--sidebar-width, 288px)) - 4px);
-  width: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: col-resize;
-  outline: none;
-  --wails-draggable: no-drag;
-  transition: left 180ms ease;
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--drag-width, var(--sidebar-width, 288px)) - 4px);
+    width: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: col-resize;
+    outline: none;
+    --wails-draggable: no-drag;
+    transition: left 180ms ease;
 }
 
 .sidebar-handle::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 2px;
-  width: 4px;
-  height: 36px;
-  margin-top: -18px;
-  border-radius: var(--radius-pill);
-  background: var(--handle);
-  transition: background-color var(--fast);
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 4px;
+    height: 36px;
+    margin-top: -18px;
+    border-radius: var(--radius-pill);
+    background: var(--handle);
+    transition: background-color var(--fast);
 }
 
 .sidebar-handle:hover::after,
 :root[data-resizing] .sidebar-handle::after {
-  background: var(--primary-ink);
+    background: var(--primary-ink);
 }
 
 /* The ring goes on the small bar only, not on the whole height of the grip. */
 .sidebar-handle:focus-visible {
-  box-shadow: none;
+    box-shadow: none;
 }
 
 .sidebar-handle:focus-visible::after {
-  background: var(--primary-ink);
-  box-shadow: var(--ring);
+    background: var(--primary-ink);
+    box-shadow: var(--ring);
 }

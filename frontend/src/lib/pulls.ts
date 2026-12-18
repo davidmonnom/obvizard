@@ -1,5 +1,6 @@
 import { Browser } from "@wailsio/runtime";
-import type { Source } from "../../bindings/obvizard/internal/review";
+import type { Link } from "../../bindings/obvizard/internal/addons";
+import type { Finding, Source } from "../../bindings/obvizard/internal/review";
 import { parseTitle, repositoryName } from "../addons";
 import type { ParsedTitle } from "../addons";
 import { normalizePR, relatedUrls } from "./drafts";
@@ -118,6 +119,55 @@ export function readableLinks(text: string): string {
     return text.replace(/(?<!\]\()https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g, (url) =>
         prLabel(url)
     );
+}
+
+/**
+ * The pages an addon links the pull requests of a check to, such as their builds and their task,
+ * each once, by address and by label: two "Runbot" would look the same. Those read from GitHub, by
+ * pull request, replace the ones its report holds for it, also while they are on their way (an
+ * empty list): the report's stand in only for a pull request GitHub couldn't answer for.
+ */
+export function pullLinks(
+    run: ReviewRun | undefined,
+    fetched: Readonly<Record<string, Link[]>> = {}
+): Link[] {
+    const links: Link[] = [];
+    const reported = (run?.report?.sources ?? [])
+        .filter((source) => {
+            const pr = normalizePR(source.pullUrl ?? "");
+            return !pr || !Object.hasOwn(fetched, pr);
+        })
+        .flatMap((source) => source.links ?? []);
+    for (const link of [...Object.values(fetched).flat(), ...reported]) {
+        const seen = links.some((other) => other.url === link.url || other.label === link.label);
+        if (link.url.startsWith("https://") && !seen) {
+            links.push(link);
+        }
+    }
+    return links;
+}
+
+/** Where a finding opens on GitHub: its own line, when Go linked it, else its pull request. */
+export function findingLink(finding: Finding): { url: string; label: string } {
+    const inDiff = finding.inDiff || !finding.kind;
+    // Go builds the link; only a GitHub page is ever opened from a report.
+    if (finding.url?.startsWith("https://github.com/")) {
+        return {
+            url: finding.url,
+            label: inDiff ? "Open this line on GitHub" : "Open this file on GitHub",
+        };
+    }
+    const pr = normalizePR(finding.pullRequest) ?? "";
+    return inDiff
+        ? { url: pr && `${pr}/files`, label: "Open on GitHub" }
+        : { url: pr, label: "Open the pull request" };
+}
+
+export function openFinding(finding: Finding) {
+    const { url } = findingLink(finding);
+    if (url) {
+        void Browser.OpenURL(url);
+    }
 }
 
 export function openGitHub(url: string, files = false) {

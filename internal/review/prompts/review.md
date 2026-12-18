@@ -19,6 +19,11 @@ Use the repository field for the snapshot containing the cited file. No findings
 comments and unsupported speculation. Write all user-facing report text in English.
 Keep the summary to two to four plain sentences: the overall assessment and what the changes do. Do not list
 or repeat the findings in it; they are shown separately. Wrap code identifiers in backticks.
+For each finding, write suggestedComment: the comment a reviewer would post on the cited line, addressed to
+the pull request's author, in GitHub Markdown and ready to paste as it is. Say what to change and why in a few
+sentences, concretely enough to act on. Add a ```suggestion block only when replacing the cited line fixes it.
+Follow the comment style of the operator's instructions or skills when they define one; otherwise be direct and
+courteous. Leave out severity labels, finding numbers and any mention of Obvizard or of an automated review.
 Read the cited line before returning a finding. Provide its one-based snapshot line number and copy an exact
 snippet from that single line into evidence. Prefer distinctive code and omit tool line-number prefixes.
 

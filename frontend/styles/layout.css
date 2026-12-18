@@ -1,157 +1,158 @@
 /* ---------- Pixel sparkles in the margins ---------- */
 .sparkles {
-  pointer-events: none;
+    pointer-events: none;
 }
 
 .sparkle {
-  position: absolute;
-  height: auto;
-  shape-rendering: crispEdges;
-  fill: var(--gold);
-  opacity: var(--sparkle-opacity);
+    position: absolute;
+    height: auto;
+    shape-rendering: crispEdges;
+    fill: var(--gold);
+    opacity: var(--sparkle-opacity);
 }
 
 .sparkle[data-tone="violet"] {
-  fill: var(--violet-light);
+    fill: var(--violet-light);
 }
 
 .sparkle[data-tone="coral"] {
-  fill: var(--coral);
+    fill: var(--coral);
 }
 
 .content-sparkles {
-  position: absolute;
-  inset: 60px 0 0;
-  z-index: 0;
-  overflow: hidden;
+    position: absolute;
+    inset: 60px 0 0;
+    z-index: 0;
+    overflow: hidden;
 }
 
 /* Only where the margins are wide enough to keep them off the content. */
 @media (max-width: 1320px) {
-  .content-sparkles {
-    display: none;
-  }
+    .content-sparkles {
+        display: none;
+    }
 }
 
 /* ---------- Shell ---------- */
 /* --sidebar-width is the kept width (240 to 400px); --drag-width exists only while the edge is dragged. */
 .shell {
-  position: relative;
-  height: 100vh;
-  display: grid;
-  grid-template-columns: var(--drag-width, var(--sidebar-width, 288px)) minmax(0, 1fr);
-  transition: grid-template-columns 180ms ease;
+    position: relative;
+    height: 100vh;
+    display: grid;
+    grid-template-columns: var(--drag-width, var(--sidebar-width, 288px)) minmax(0, 1fr);
+    transition: grid-template-columns 180ms ease;
 }
 
 /* On macOS, theme the controls without painting over the native glass. */
 :root[data-platform="mac"] {
-  color-scheme: normal;
-  background: transparent;
+    color-scheme: normal;
+    background: transparent;
 }
 
 :root[data-platform="mac"] body {
-  color-scheme: light;
+    color-scheme: light;
 }
 
 :root[data-platform="mac"][data-theme="dark"] body {
-  color-scheme: dark;
+    color-scheme: dark;
 }
 
 /* Fade only within the outer 20% of the window. The centre stays opaque,
    with no extra fade at the sidebar divider. */
 :root[data-platform="mac"]:not([data-fullscreen]) .shell {
-  --edge-transparency: 13%;
-  isolation: isolate;
+    --edge-transparency: 13%;
+    isolation: isolate;
 }
 
 :root[data-platform="mac"]:not([data-fullscreen]) .shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-color: var(--bg);
-  --fade: transparent, black 20%, black 80%, transparent;
-  -webkit-mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
-  mask-composite: intersect;
-  transition: background-color var(--slow);
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--bg);
+    --fade: transparent, black 20%, black 80%, transparent;
+    -webkit-mask-image:
+        linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade));
+    mask-composite: intersect;
+    transition: background-color var(--slow);
 }
 
 /* Keep a softer hint of the native glass in full screen. */
 :root[data-platform="mac"][data-fullscreen] .shell {
-  background-color: color-mix(in srgb, var(--bg) 60%, transparent);
+    background-color: color-mix(in srgb, var(--bg) 60%, transparent);
 }
 
 /* When Obvizard and macOS use opposite themes, tint the glass for contrast. */
 @media (prefers-color-scheme: dark) {
-  :root[data-platform="mac"][data-theme="light"] #root {
-    background: rgb(255 255 255 / 64%);
-  }
+    :root[data-platform="mac"][data-theme="light"] #root {
+        background: rgb(255 255 255 / 64%);
+    }
 }
 
 @media (prefers-color-scheme: light) {
-  :root[data-platform="mac"][data-theme="dark"] #root {
-    background: rgb(0 0 0 / 70%);
-  }
+    :root[data-platform="mac"][data-theme="dark"] #root {
+        background: rgb(0 0 0 / 70%);
+    }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root[data-platform="mac"][data-theme] #root {
-    background: var(--bg);
-  }
+    :root[data-platform="mac"][data-theme] #root {
+        background: var(--bg);
+    }
 }
 
 :root[data-resizing],
 :root[data-resizing] * {
-  user-select: none !important;
-  cursor: col-resize !important;
+    user-select: none !important;
+    cursor: col-resize !important;
 }
 
 :root[data-resizing] .shell,
 :root[data-resizing] .sidebar-handle {
-  transition: none;
+    transition: none;
 }
 
 /* Center every page on the main panel, even when a scrollbar narrows the tab body. */
 .content {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  container-type: inline-size;
-  --page-gutter: 48px;
-  --panel-width: 100%;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+    --page-gutter: 48px;
+    --panel-width: 100%;
 }
 
 :root[data-platform="mac"]:not([data-fullscreen]) .content {
-  background-color: color-mix(in srgb, var(--bg), transparent var(--edge-transparency));
+    background-color: color-mix(in srgb, var(--bg), transparent var(--edge-transparency));
 }
 
 /* In full screen the toolbar fades into the reading surface. */
 :root[data-platform="mac"][data-fullscreen] .content {
-  isolation: isolate;
+    isolation: isolate;
 }
 
 :root[data-platform="mac"][data-fullscreen] .content::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-color: var(--bg);
-  --fade: linear-gradient(to bottom, rgb(0 0 0 / 52%), rgb(0 0 0 / 92%) 160px);
-  -webkit-mask-image: var(--fade);
-  mask-image: var(--fade);
-  transition: background-color var(--slow);
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--bg);
+    --fade: linear-gradient(to bottom, rgb(0 0 0 / 52%), rgb(0 0 0 / 92%) 160px);
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+    transition: background-color var(--slow);
 }
 
 @supports (width: 1cqw) {
-  .content {
-    --panel-width: 100cqw;
-  }
+    .content {
+        --panel-width: 100cqw;
+    }
 }
 
 .toolbar-inner,
@@ -160,41 +161,41 @@
 .detail-body,
 .settings-page,
 .skeleton-page {
-  --page-width: min(880px, var(--panel-width) - 2 * var(--page-gutter));
-  width: var(--page-width);
-  margin-inline-start: calc((var(--panel-width) - var(--page-width)) / 2);
+    --page-width: min(880px, var(--panel-width) - 2 * var(--page-gutter));
+    width: var(--page-width);
+    margin-inline-start: calc((var(--panel-width) - var(--page-width)) / 2);
 }
 
 /* The bands at the top (52px in the sidebar, 60px over the content) move the window; what is
    clickable in them stays clickable. */
 .titlebar-space {
-  flex: none;
-  height: 52px;
-  margin: 0 -16px -16px;
-  --wails-draggable: drag;
+    flex: none;
+    height: 52px;
+    margin: 0 -16px -16px;
+    --wails-draggable: drag;
 }
 
 .toolbar button,
 .toolbar a {
-  --wails-draggable: no-drag;
+    --wails-draggable: no-drag;
 }
 
 .banner {
-  position: relative;
-  z-index: 1;
-  margin: 16px 48px 0;
-  padding: 10px 16px;
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  color: var(--ink);
-  font-size: 14px;
+    position: relative;
+    z-index: 1;
+    margin: 16px 48px 0;
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-size: 14px;
 }
 
 .banner[data-kind="error"] {
-  background: var(--fix-bg);
-  color: var(--fix);
+    background: var(--fix-bg);
+    color: var(--fix);
 }
 
 .banner button {
-  margin-left: 8px;
+    margin-left: 8px;
 }

@@ -1,5 +1,6 @@
 import {
     type CSSProperties,
+    type FocusEvent,
     Fragment,
     type KeyboardEvent,
     useEffect,
@@ -8,6 +9,8 @@ import {
     useRef,
     useState,
 } from "react";
+import { Browser } from "@wailsio/runtime";
+import type { Link } from "../../bindings/obvizard/internal/addons";
 import { useShellActions } from "../app";
 import { maxPulls, type Draft } from "../lib/drafts";
 import {
@@ -19,6 +22,7 @@ import {
     sourceFor,
 } from "../lib/pulls";
 import type { ReviewRun } from "../lib/reviews";
+import { usePullLinks } from "../lib/use_pull_links";
 import { Icon } from "../ui/icon";
 
 /** "enterprise" when every pull request comes from the same organisation, "odoo/enterprise" otherwise. */
@@ -49,18 +53,11 @@ function PullChip({ url, name, measure }: { url: string; name: string; measure?:
     );
 }
 
-/** The menu that lists every pull request of the check, opened from the "+N" chip. */
-function LinkedMenu({
-    draft,
-    run,
-    hidden,
-}: {
-    draft: Draft;
-    run: ReviewRun | undefined;
-    hidden: number;
-}) {
-    const { compose } = useShellActions();
-    const urls = draftUrls(draft);
+/**
+ * A menu opened from a button in the toolbar: it takes the focus when it opens, closes on Escape,
+ * on a click outside or when the focus leaves it, and the arrow keys move between its items.
+ */
+function useMenu() {
     const [open, setOpen] = useState(false);
     const wrapper = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
@@ -105,17 +102,111 @@ function LinkedMenu({
         }
     }
 
+    function onBlur(event: FocusEvent) {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) {
+            setOpen(false);
+        }
+    }
+
+    return { open, setOpen, wrapper, toggle, id, close, onKeyDown, onBlur };
+}
+
+/**
+ * Pages about the pull requests outside GitHub, from an addon, such as their builds and their
+ * task: after the pull requests, each opening in the browser. On a narrow toolbar a label's
+ * detail, such as a task's number, gives way first; narrower still they move into a "Links" menu.
+ */
+function PullLinks({ links }: { links: Link[] }) {
+    const { open, setOpen, wrapper, toggle, id, close, onKeyDown, onBlur } = useMenu();
+    const openLink = (link: Link) => void Browser.OpenURL(link.url);
     return (
-        <div
-            className="menu linked-menu"
-            ref={wrapper}
-            onKeyDown={onKeyDown}
-            onBlur={(event) => {
-                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
-                    setOpen(false);
-                }
-            }}
-        >
+        <span className="pull-links">
+            <span className="pull-links-inline">
+                {links.map((link) => {
+                    const [name = link.label, ...detail] = link.label.split(" ");
+                    return (
+                        <a
+                            key={link.url}
+                            className="pr-chip pull-link"
+                            href={link.url}
+                            title={`Open ${link.label}: ${link.url}`}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                openLink(link);
+                            }}
+                        >
+                            <span className="pull-link-label">
+                                {name}
+                                {detail.length > 0 && (
+                                    <span className="pull-link-detail"> {detail.join(" ")}</span>
+                                )}
+                            </span>
+                            <Icon name="external" size={12} />
+                        </a>
+                    );
+                })}
+            </span>
+            <div
+                className="menu linked-menu pull-links-menu"
+                ref={wrapper}
+                onKeyDown={onKeyDown}
+                onBlur={onBlur}
+            >
+                <button
+                    ref={toggle}
+                    className="pr-chip pull-link"
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    aria-controls={id}
+                    onClick={() => setOpen(!open)}
+                >
+                    <span className="pull-link-label">Links</span>
+                    <Icon name="chevronDown" size={12} />
+                </button>
+                {open && (
+                    <div className="linked-list" id={id} role="menu" aria-label="Links">
+                        {links.map((link) => (
+                            <a
+                                key={link.url}
+                                className="linked-row"
+                                role="menuitem"
+                                href={link.url}
+                                title={link.url}
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    openLink(link);
+                                    close();
+                                }}
+                            >
+                                <span className="linked-line">
+                                    <span>{link.label}</span>
+                                    <Icon name="external" size={12} className="linked-arrow" />
+                                </span>
+                            </a>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </span>
+    );
+}
+
+/** The menu that lists every pull request of the check, opened from the "+N" chip. */
+function LinkedMenu({
+    draft,
+    run,
+    hidden,
+}: {
+    draft: Draft;
+    run: ReviewRun | undefined;
+    hidden: number;
+}) {
+    const { compose } = useShellActions();
+    const urls = draftUrls(draft);
+    const { open, setOpen, wrapper, toggle, id, close, onKeyDown, onBlur } = useMenu();
+
+    return (
+        <div className="menu linked-menu" ref={wrapper} onKeyDown={onKeyDown} onBlur={onBlur}>
             <button
                 ref={toggle}
                 className="pr-chip pr-chip-more"
@@ -190,6 +281,7 @@ function LinkedMenu({
 export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | undefined }) {
     const urls = draftUrls(draft);
     const name = shortNames(urls);
+    const links = usePullLinks(draft, run);
     const box = useRef<HTMLDivElement>(null);
     const probe = useRef<HTMLDivElement>(null);
     const [fitting, setFitting] = useState(urls.length);
@@ -202,10 +294,12 @@ export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | und
             if (!box.current || !probe.current) {
                 return;
             }
-            const available = box.current.clientWidth;
+            // The links to builds and tasks stay: the pull requests share what is left.
+            const extras = box.current.querySelector<HTMLElement>(".pull-links");
+            const gap = parseFloat(getComputedStyle(probe.current).columnGap) || 0;
+            const available = box.current.clientWidth - (extras ? extras.offsetWidth + gap : 0);
             const links = probe.current.querySelectorAll<HTMLElement>("a.pr-chip");
             const more = probe.current.querySelector<HTMLElement>(".pr-chip-more");
-            const gap = parseFloat(getComputedStyle(probe.current).columnGap) || 0;
             // The main pull request always shows; each next one only if "+N" still fits after it.
             let count = 1;
             for (let shown = links.length; shown > 1; shown--) {
@@ -223,7 +317,7 @@ export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | und
         observer.observe(box.current!);
         observer.observe(probe.current!);
         return () => observer.disconnect();
-    }, [urls.length, draft.primary, draft.companion]);
+    }, [urls.length, draft.primary, draft.companion, links.length]);
 
     const shown = urls.slice(0, Math.max(1, Math.min(fitting, urls.length)));
     const hidden = urls.length - shown.length;
@@ -240,6 +334,7 @@ export function LinkedPulls({ draft, run }: { draft: Draft; run: ReviewRun | und
                 </Fragment>
             ))}
             {hidden > 0 && <LinkedMenu draft={draft} run={run} hidden={hidden} />}
+            {links.length > 0 && <PullLinks links={links} />}
             {/* Every link at full size and a "+N", out of sight: they decide how many fit. */}
             {urls.length > 1 && (
                 <div className="linked-probe" ref={probe} aria-hidden="true" inert>

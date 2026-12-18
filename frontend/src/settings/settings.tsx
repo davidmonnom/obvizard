@@ -46,25 +46,61 @@ function SettingRow({
     );
 }
 
+/** What each path setting is called, holds and says, so one field draws them all. */
+const pathFields: Record<
+    Field,
+    { label: string; placeholder: string; folder?: boolean; choose?: string; hint?: string }
+> = {
+    instructions: {
+        label: "Guidelines file",
+        placeholder: "A Markdown file",
+        choose: "the guidelines file",
+    },
+    skills: {
+        label: "Skills folder",
+        placeholder: "Optional",
+        folder: true,
+        choose: "the skills folder",
+        hint:
+            "Each folder with a SKILL.md is a skill, linked folders included. A check reads them all, " +
+            "unless you tick some when you start it. Only documents and data, such as .jsonl, are " +
+            "copied for it: the assistant searches the data instead of running a skill's scripts, " +
+            "which are never copied or run.",
+    },
+    localClones: {
+        label: "Local clones folder",
+        placeholder: "Optional, such as ~/workspace",
+        folder: true,
+        choose: "the local clones folder",
+        hint:
+            "A folder with your own clones, such as community and enterprise. The first check of one " +
+            "of their repositories copies its history from there instead of downloading it: only " +
+            "newer commits come from GitHub. Your branches are never copied, and your clones are " +
+            "never changed.",
+    },
+    [Kind.KindClaude]: {
+        label: assistantName(Kind.KindClaude) + " program",
+        placeholder: "Found automatically",
+    },
+    [Kind.KindCodex]: {
+        label: assistantName(Kind.KindCodex) + " program",
+        placeholder: "Found automatically",
+    },
+};
+
 function PathField({ field }: { field: Field }) {
     const preferences = usePreferences();
     const { config, report, choose, update, check, showResult, rechecking } = preferences;
     const [editing, setEditing] = useState(false);
-    const instructions = field === "instructions";
-    const skills = field === "skills";
-    const program = !instructions && !skills;
-    const label = instructions
-        ? "Guidelines file"
-        : skills
-          ? "Skills folder"
-          : assistantName(field) + " program";
+    const { label, placeholder, folder, hint } = pathFields[field];
+    const program = field === Kind.KindClaude || field === Kind.KindCodex;
     const waiting = rechecking(field) || (check.isFetching && !report);
     const result = !editing && showResult(field) && !waiting ? report?.[field] : undefined;
     const choosing = choose.variables === field;
     const pending = !editing && waiting && showResult(field);
     const error =
         choosing && choose.isError
-            ? skills
+            ? folder
                 ? "Obvizard could not open the folder picker."
                 : "Obvizard could not open the file picker."
             : check.isError
@@ -88,15 +124,9 @@ function PathField({ field }: { field: Field }) {
                         key={config[field]}
                         defaultValue={config[field]}
                         spellCheck={false}
-                        aria-describedby={skills ? "skills-hint" : undefined}
+                        aria-describedby={hint ? field + "-hint" : undefined}
                         aria-invalid={result ? !result.ok : undefined}
-                        placeholder={
-                            instructions
-                                ? "A Markdown file"
-                                : skills
-                                  ? "Optional"
-                                  : "Found automatically"
-                        }
+                        placeholder={placeholder}
                         onChange={() => setEditing(true)}
                         onBlur={(event) => {
                             if (editing) {
@@ -110,16 +140,10 @@ function PathField({ field }: { field: Field }) {
                         className="button secondary"
                         data-field={field}
                         disabled={choose.isPending}
-                        aria-label={
-                            instructions
-                                ? "Choose the guidelines file"
-                                : skills
-                                  ? "Choose the skills folder"
-                                  : "Choose the " + label
-                        }
+                        aria-label={"Choose " + (pathFields[field].choose ?? "the " + label)}
                         onClick={() => choose.mutate(field)}
                     >
-                        {instructions ? "Choose file…" : skills ? "Choose folder…" : "Choose…"}
+                        {folder ? "Choose folder…" : program ? "Choose…" : "Choose file…"}
                     </button>
                 </div>
                 <p
@@ -130,11 +154,9 @@ function PathField({ field }: { field: Field }) {
                 >
                     {error || (pending ? "Checking…" : result?.message)}
                 </p>
-                {skills && (
-                    <p className="field-hint" id="skills-hint">
-                        Each folder with a SKILL.md is a skill. The assistant reads the ones that
-                        fit a check. Only documents are copied for it: scripts are never copied or
-                        run.
+                {hint && (
+                    <p className="field-hint" id={field + "-hint"}>
+                        {hint}
                     </p>
                 )}
             </div>
@@ -216,7 +238,10 @@ export function Settings() {
                     <section className="settings-card" aria-labelledby="guidelines-title">
                         <header>
                             <h2 id="guidelines-title">What to look out for</h2>
-                            <p>Your review guidelines and skills, added to every check.</p>
+                            <p>
+                                Your review guidelines, added to every check, and the skills you
+                                choose from.
+                            </p>
                         </header>
                         <PathField field="instructions" />
                         <PathField field="skills" />
@@ -272,7 +297,9 @@ export function Settings() {
                             </span>
                         </label>
                     </section>
-                    <Cache />
+                    <Cache>
+                        <PathField field="localClones" />
+                    </Cache>
                     <About />
                     <p
                         id="workspace-status"

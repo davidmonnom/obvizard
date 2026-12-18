@@ -3,6 +3,7 @@ package review
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -117,7 +118,7 @@ case "$input" in *'Plugins fixture: cover invoice settlement'*) ;; *) exit 14;; 
 {"type":"system","subtype":"init"}
 {"type":"rate_limit_event","rate_limit_info":{"rateLimitType":"five_hour","status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.24,"resetsAt":1796803200,"status":"allowed"},"seven_day":{"utilization":0,"resetsAt":1797110000,"status":"allowed"}}}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"ne pas publier ce texte"},{"type":"tool_use","name":"Read","input":{"file_path":"plugins/module.py"}}]}}
-{"type":"result","structured_output":{"summary":"Pair reviewed.","complete":false,"coverageGaps":["Could not confirm the Plugins fixture setup."],"findings":[{"pullRequest":"%s","repository":"plugins","kind":"regression","severity":"high","path":"module.py","line":779,"evidence":"%s","title":"Error","scenario":"Call","impact":"Failure"},{"pullRequest":"%s","repository":"app","kind":"test","severity":"medium","path":"module.py","line":2,"evidence":"unchanged context","title":"Outside diff","scenario":"Call","impact":"Coverage lost"},{"pullRequest":"%s","repository":"app","kind":"observation","severity":"low","path":"module.py","line":3,"evidence":"wrong evidence","title":"Corrected on retry","scenario":"Call","impact":"Failure"},{"pullRequest":"%s","repository":"app","kind":"observation","severity":"low","path":"module.py","line":4,"evidence":"no such line","title":"Unverified","scenario":"Call","impact":"Failure"}]}}
+{"type":"result","structured_output":{"summary":"Pair reviewed.","complete":false,"coverageGaps":["Could not confirm the Plugins fixture setup."],"findings":[{"pullRequest":"%s","repository":"plugins","kind":"regression","severity":"high","path":"module.py","line":779,"evidence":"%s","title":"Error","scenario":"Call","impact":"Failure","suggestedComment":"Keep the old value here."},{"pullRequest":"%s","repository":"app","kind":"test","severity":"medium","path":"module.py","line":2,"evidence":"unchanged context","title":"Outside diff","scenario":"Call","impact":"Coverage lost"},{"pullRequest":"%s","repository":"app","kind":"observation","severity":"low","path":"module.py","line":3,"evidence":"wrong evidence","title":"Corrected on retry","scenario":"Call","impact":"Failure"},{"pullRequest":"%s","repository":"app","kind":"observation","severity":"low","path":"module.py","line":4,"evidence":"no such line","title":"Unverified","scenario":"Call","impact":"Failure"}]}}
 JSON
 `, appSHA, pluginsSHA, app.URL(), appSHA, plugins.URL(), pluginsSHA, plugins.URL(), app.URL(), app.URL())
 	if err := os.WriteFile(fakeClaude, []byte(script), 0700); err != nil {
@@ -163,7 +164,7 @@ JSON
 	}
 	if !strings.Contains(strings.Join(events, "\n"), "assistant: Read · plugins/module.py") ||
 		!strings.Contains(strings.Join(events, "\n"), "Instructions loaded · agend.md · SHA-256 ") ||
-		!strings.Contains(strings.Join(events, "\n"), "Skills loaded · team-skills · 1 skill · SHA-256 ") ||
+		!strings.Contains(strings.Join(events, "\n"), "Skills loaded · team-skills · all 1 skill · SHA-256 ") ||
 		strings.Contains(strings.Join(events, "\n"), "Règle synthétique Obvizard.") ||
 		strings.Contains(strings.Join(events, "\n"), "ne pas publier") ||
 		!strings.HasPrefix(events[len(events)-1], "report:") {
@@ -177,6 +178,17 @@ JSON
 		report.Findings[1].Repository != "app" || report.Findings[1].Kind != "test" ||
 		report.Findings[2].Title != "Corrected on retry" || report.Findings[2].Line != 1 {
 		t.Fatalf("unexpected finding references: %+v", report.Findings)
+	}
+	// Each verified finding opens its own line on GitHub: among the changes
+	// when the pull request adds it, otherwise in the file at the commit read.
+	if got, want := report.Findings[0].URL, fmt.Sprintf("%s/files#diff-%xR1", plugins.URL(), sha256.Sum256([]byte("module.py"))); got != want {
+		t.Fatalf("link to a changed line = %q, want %q", got, want)
+	}
+	if got, want := report.Findings[1].URL, "https://github.com/"+app.FullName()+"/blob/"+appSHA+"/module.py#L2"; got != want {
+		t.Fatalf("link to a line outside the diff = %q, want %q", got, want)
+	}
+	if report.Findings[0].SuggestedComment != "Keep the old value here." || report.Findings[1].SuggestedComment != "" {
+		t.Fatalf("suggested comments: %q, %q", report.Findings[0].SuggestedComment, report.Findings[1].SuggestedComment)
 	}
 	if len(report.CoverageGaps) != 1 || report.CoverageGaps[0] != "Could not confirm the Plugins fixture setup." ||
 		len(report.Omissions) != 1 || report.Omissions[0] != (Omission{
@@ -469,5 +481,24 @@ func TestALargeOrThoroughCheckGetsMoreTurns(t *testing.T) {
 	}}
 	if got := r.addedLines(); got != 3 {
 		t.Fatalf("added lines = %d", got)
+	}
+}
+
+func TestSuggestedCommentIsReadyToPasteOrLeftOut(t *testing.T) {
+	base := Finding{Kind: "regression", Severity: "high", Title: "T", Scenario: "S", Impact: "I"}
+	for comment, want := range map[string]string{
+		"  Keep the old value.\n":                    "Keep the old value.",
+		strings.Repeat("é", suggestedCommentLimit):   strings.Repeat("é", suggestedCommentLimit),
+		strings.Repeat("é", suggestedCommentLimit+1): "",
+		"": "",
+	} {
+		finding := base
+		finding.SuggestedComment = comment
+		if reason := validateFields(&finding); reason != "" {
+			t.Fatalf("a long comment should not reject the finding: %s", reason)
+		}
+		if finding.SuggestedComment != want {
+			t.Errorf("comment of %d characters kept as %d", len([]rune(comment)), len([]rune(finding.SuggestedComment)))
+		}
 	}
 }

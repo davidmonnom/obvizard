@@ -7,8 +7,10 @@ import { effortName, type Level, levels } from "../lib/effort";
 import { useChecks, useFeedback, usePreferences, useShellActions } from "../app";
 import { type Draft, draftKey } from "../lib/drafts";
 import { draftUrls, prNumber } from "../lib/pulls";
+import { approvedSkills, loadSkills } from "../lib/skills";
 import { Icon } from "../ui/icon";
 import { Dialog } from "./dialog";
+import { SkillPicker } from "./skill_picker";
 
 export function Approval({ draft }: { draft: Draft }) {
     const checks = useChecks();
@@ -32,10 +34,24 @@ export function Approval({ draft }: { draft: Draft }) {
         gcTime: 0,
         refetchOnReconnect: false,
     });
+    // The skills are read again too. None is ticked at first, which reads them all: ticking some
+    // limits the check to those.
+    const folder = config.skills?.trim() ?? "";
+    const skills = useQuery({
+        queryKey: ["skills", id, folder],
+        queryFn: ({ signal }) => loadSkills(folder, signal),
+        enabled: Boolean(folder),
+        gcTime: 0,
+        retry: false,
+        refetchOnReconnect: false,
+    });
+    const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+    // A check can't read skills it can't list: the folder must be fixed, or cleared, in Settings.
+    const skillsBlocked = Boolean(folder) && (skills.isPending || Boolean(skills.error));
     const cancel = () => setApproval(undefined);
 
     function onStart() {
-        if (!data || checks.saving || !checks.drafts.includes(draft)) {
+        if (!data || skillsBlocked || checks.saving || !checks.drafts.includes(draft)) {
             return;
         }
         cancel();
@@ -47,6 +63,7 @@ export function Approval({ draft }: { draft: Draft }) {
             includeContext: Boolean(data.context && include),
             includeDiscussion: discussion,
             includeCI: ci,
+            skills: approvedSkills(skills.data ?? [], chosen),
         });
     }
 
@@ -146,6 +163,36 @@ export function Approval({ draft }: { draft: Draft }) {
                         </div>
                     </div>
                 </div>
+                {/* The skills of the folder chosen in Settings: only those ticked go to the assistant. */}
+                {folder && (
+                    <div className="setting-row" role="group" aria-labelledby={id + "-skills"}>
+                        <span className="setting-label" id={id + "-skills"}>
+                            Skills
+                        </span>
+                        <div className="setting-control">
+                            {skills.isPending ? (
+                                <span className="field-hint">Reading the skills folder…</span>
+                            ) : skills.error ? (
+                                <span className="field-status" data-kind="error">
+                                    {`${skills.error.message} Fix the skills folder in Settings, or clear it, to start the check.`}
+                                </span>
+                            ) : (
+                                <>
+                                    <SkillPicker
+                                        id={id + "-skill"}
+                                        skills={skills.data}
+                                        chosen={chosen}
+                                        onChange={setChosen}
+                                    />
+                                    <span className="field-hint">
+                                        With none ticked, the check reads them all. Tick some to
+                                        read only those: only their documents are shared.
+                                    </span>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
                 {/* What else goes to the assistant: keys that stay down while on, nothing unless chosen. */}
                 {data && (
                     <div className="setting-row" role="group" aria-labelledby={id + "-share"}>
@@ -193,7 +240,7 @@ export function Approval({ draft }: { draft: Draft }) {
                 </button>
                 <button
                     className="button primary"
-                    disabled={!data || checks.saving}
+                    disabled={!data || skillsBlocked || checks.saving}
                     onClick={onStart}
                 >
                     {`Start with ${assistantName(agent)}`}

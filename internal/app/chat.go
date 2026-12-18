@@ -460,7 +460,7 @@ func (s *ChatService) prepare(ctx context.Context, conversation storage.Conversa
 	token := github.Token(ctx)
 	gh := github.NewClient(token, nil)
 	report := func(message string) { progress("Preparing the code · " + message) }
-	if err := review.Restore(ctx, s.code.reader(gh, token), dir, folders, report); err != nil {
+	if err := review.Restore(ctx, s.code.reader(gh, token, nil), dir, folders, report); err != nil {
 		return nil, "", "", err
 	}
 	prompt, err := review.WriteChatPrompt(dir)
