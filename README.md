@@ -70,7 +70,7 @@ Eight layers in all, so no single one has to be perfect. Read the full list in t
 > You need [Claude Code](https://docs.claude.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex) installed and signed in on your computer. For private repositories, sign in with the [GitHub CLI](https://cli.github.com) (`gh auth login`) or set `GH_TOKEN`.
 
 1. **Install** Obvizard for [macOS](#macos--apple-silicon) or [Linux](#linux--amd64).
-2. **Choose your guidelines.** In Settings, pick a Markdown file with your review rules, and optionally a folder of skills: each folder with a `SKILL.md` is a guide the assistant reads when it fits the check. Only documents are copied; scripts are never copied or run.
+2. **Choose your guidelines.** In Settings, pick a Markdown file with your review rules, and optionally a folder of skills: each folder with a `SKILL.md` is a guide. Linked skill folders count too, but never a link to the skills folder, your home folder, or a folder above them. A check reads all the skills, unless you tick some when you start it, such as only the one about the point of sale. A ticked skill brings the skills it points to, such as `../odoo-guidelines/SKILL.md`. Only documents are copied; scripts are never copied or run.
 3. **Start a check.** Press <kbd>⌘</kbd> <kbd>N</kbd> (<kbd>Ctrl</kbd> <kbd>N</kbd> on Linux), paste a PR link and approve what will be shared.
 4. **Go through the findings** with <kbd>A</kbd> and <kbd>Z</kbd>, copy one as a PR comment with <kbd>C</kbd>, mark it handled with <kbd>H</kbd>.
 

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -460,7 +461,22 @@ func (r *run) analyse(ctx context.Context) (Report, string, error) {
 	r.observe.Progress(StageAssistant, fmt.Sprintf("Instructions loaded · %s · SHA-256 %.*s", instructions.Name, shortSHA, instructions.SHA256))
 	skills := r.skills.Source()
 	if skills != nil {
-		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, countSkills(skills.Count), shortSHA, skills.SHA256))
+		read := "all " + r.skills.Summary()
+		if r.skills.Chosen {
+			var names, needed []string
+			for _, skill := range r.skills.Entries {
+				if slices.Contains(r.skills.Needed, skill.Path) {
+					needed = append(needed, skill.Name)
+				} else {
+					names = append(names, skill.Name)
+				}
+			}
+			read = strings.Join(names, ", ")
+			if len(needed) > 0 {
+				read += ", with " + strings.Join(needed, ", ")
+			}
+		}
+		r.observe.Progress(StageAssistant, fmt.Sprintf("Skills loaded · %s · %s · SHA-256 %.*s", skills.Name, read, shortSHA, skills.SHA256))
 	}
 	result, err := r.Agent.Run(ctx, agent.Task{
 		Dir: r.dir, PromptPath: promptPath, Schema: schema, Effort: string(r.effort), MaxTurns: reviewTurns(r.effort, r.addedLines()),

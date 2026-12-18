@@ -132,9 +132,10 @@ function PathField({ field }: { field: Field }) {
                 </p>
                 {skills && (
                     <p className="field-hint" id="skills-hint">
-                        Each folder with a SKILL.md is a skill. The assistant reads the ones that
-                        fit a check. Only documents are copied for it: scripts are never copied or
-                        run.
+                        Each folder with a SKILL.md is a skill, linked folders included. A check
+                        reads them all, unless you tick some when you start it. Only documents and
+                        data, such as .jsonl, are copied for it: the assistant searches the data
+                        instead of running a skill's scripts, which are never copied or run.
                     </p>
                 )}
             </div>
@@ -216,7 +217,10 @@ export function Settings() {
                     <section className="settings-card" aria-labelledby="guidelines-title">
                         <header>
                             <h2 id="guidelines-title">What to look out for</h2>
-                            <p>Your review guidelines and skills, added to every check.</p>
+                            <p>
+                                Your review guidelines, added to every check, and the skills you
+                                choose from.
+                            </p>
                         </header>
                         <PathField field="instructions" />
                         <PathField field="skills" />

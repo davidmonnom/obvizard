@@ -1,8 +1,10 @@
 package review
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -164,5 +166,193 @@ func TestLoadSkillsRefusesWhatIsNotASkillsFolder(t *testing.T) {
 	}
 	if _, err := LoadSkills(large); err == nil || !strings.Contains(err.Error(), "smaller folder") {
 		t.Fatalf("oversized folder: %v", err)
+	}
+}
+
+// writeSkills writes files, by slash-separated path, under root.
+func writeSkills(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for path, content := range files {
+		target := filepath.Join(root, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// documentPaths lists the paths of the documents, sorted.
+func documentPaths(skills Skills) []string {
+	var paths []string
+	for _, file := range skills.Files {
+		paths = append(paths, file.Path)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func TestChooseSharesTheTickedSkillsAndWhatTheyPointTo(t *testing.T) {
+	root := t.TempDir()
+	writeSkills(t, root, map[string]string{
+		// Up to another skill in a Markdown link, down to a nested one in a
+		// sentence, and to a document outside every skill.
+		"review/SKILL.md":           "---\nname: review\n---\nRead [the rules](../rules/SKILL.md) first. For security, see security/SKILL.md.\nTerms: `../shared/glossary.md`.\n",
+		"review/security/SKILL.md":  "---\nname: security\n---\nSee ./checks.md\n",
+		"review/security/checks.md": "Checks.\n",
+		// What a pointed skill points to goes too, even at the end of a sentence.
+		"rules/SKILL.md":      "---\nname: rules\n---\nAlso ../style/SKILL.md.\n",
+		"style/SKILL.md":      "---\nname: style\n---\n",
+		"other/SKILL.md":      "---\nname: other\n---\n",
+		"other/notes.md":      "Notes.\n",
+		"shared/glossary.md":  "Words.\n",
+		"shared/unrelated.md": "Pointed to by no one.\n",
+		"README.md":           "About.\n",
+		// A nested skill nothing points to.
+		"solo/SKILL.md":       "---\nname: solo\n---\nNothing to follow.\n",
+		"solo/notes.md":       "Solo notes.\n",
+		"solo/inner/SKILL.md": "---\nname: inner\n---\n",
+		"solo/inner/x.md":     "Inner.\n",
+	})
+	skills, err := LoadSkills(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	chosen, err := skills.Choose([]string{"review/SKILL.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	needed := slices.Sorted(slices.Values(chosen.Needed))
+	if want := []string{"review/security/SKILL.md", "rules/SKILL.md", "style/SKILL.md"}; !slices.Equal(needed, want) || !chosen.Chosen {
+		t.Fatalf("needed = %v, chosen %v", needed, chosen.Chosen)
+	}
+	want := []string{"review/SKILL.md", "review/security/SKILL.md", "review/security/checks.md", "rules/SKILL.md", "shared/glossary.md", "style/SKILL.md"}
+	if got := documentPaths(chosen); !slices.Equal(got, want) {
+		t.Fatalf("documents = %v", got)
+	}
+	source := chosen.Source()
+	if len(source.Skills) != 4 || source.Skills[slices.IndexFunc(source.Skills, func(skill SkillRef) bool { return skill.Path == "review/SKILL.md" })].Needed {
+		t.Fatalf("report skills = %+v", source.Skills)
+	}
+
+	// A nested skill is the rest of its folder: it stays unless ticked.
+	solo, err := skills.Choose([]string{"solo/SKILL.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := documentPaths(solo); !slices.Equal(got, []string{"solo/SKILL.md", "solo/notes.md"}) || len(solo.Needed) != 0 {
+		t.Fatalf("solo documents = %v, needed %v", got, solo.Needed)
+	}
+	both, err := skills.Choose([]string{"solo/SKILL.md", "solo/inner/SKILL.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := documentPaths(both); !slices.Equal(got, []string{"solo/SKILL.md", "solo/inner/SKILL.md", "solo/inner/x.md", "solo/notes.md"}) {
+		t.Fatalf("solo and inner documents = %v", got)
+	}
+
+	// None means the folder as it is.
+	all, err := skills.Choose(nil)
+	if err != nil || all.Chosen || len(all.Files) != len(skills.Files) {
+		t.Fatalf("all = %d documents, chosen %v, %v", len(all.Files), all.Chosen, err)
+	}
+	if _, err := skills.Choose([]string{"review/SKILL.md", "gone/SKILL.md"}); err == nil || !strings.Contains(err.Error(), "gone/SKILL.md is no longer in the skills folder") {
+		t.Fatalf("unknown skill: %v", err)
+	}
+}
+
+func TestLoadSkillsFollowsLinksOnlyToOtherSkills(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root := filepath.Join(home, "work", "skills")
+	writeSkills(t, home, map[string]string{
+		"SKILL.md":                 "---\nname: home\n---\n",
+		"secrets.md":               "Home secrets.\n",
+		"work/SKILL.md":            "---\nname: work\n---\n",
+		"work/notes.md":            "Work notes.\n",
+		"work/skills/own/SKILL.md": "---\nname: own\n---\n",
+		"kept/pos/SKILL.md":        "---\nname: pos\n---\n",
+		"kept/pos/lessons.jsonl":   "{}\n",
+		"kept/other/SKILL.md":      "---\nname: other\n---\n",
+		"kept/other/private.md":    "Linked from inside a linked skill.\n",
+	})
+	for link, target := range map[string]string{
+		filepath.Join(root, "pos"):                 filepath.Join(home, "kept", "pos"),
+		filepath.Join(home, "kept", "pos", "more"): filepath.Join(home, "kept", "other"),
+		filepath.Join(root, "home"):                home,
+		filepath.Join(root, "parent"):              filepath.Join(home, "work"),
+		filepath.Join(root, "itself"):              root,
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skills, err := LoadSkills(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := documentPaths(skills); !slices.Equal(got, []string{"own/SKILL.md", "pos/SKILL.md", "pos/lessons.jsonl"}) {
+		t.Fatalf("documents = %v", got)
+	}
+	// The link inside the linked skill and the three refused ones.
+	if skills.Skipped != 4 {
+		t.Fatalf("%d left out", skills.Skipped)
+	}
+}
+
+func TestKeptChecksShareOneCopyOfEachSkillDocument(t *testing.T) {
+	root := t.TempDir()
+	store := filepath.Join(root, skillStoreName)
+	skills := Skills{Files: []SkillDocument{{Path: "pos/SKILL.md", Content: []byte("---\nname: pos\n---\n")}}}
+	for _, check := range []string{"one", "two"} {
+		if err := skills.writeShared(filepath.Join(root, check, "skills"), store); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, err := os.Stat(filepath.Join(root, "one", "skills", "pos", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := os.Stat(filepath.Join(root, "two", "skills", "pos", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(one, two) || one.Mode().Perm() != 0o400 {
+		t.Fatalf("the checks hold separate copies, or a writable one (%v)", one.Mode())
+	}
+	stored := func() int {
+		t.Helper()
+		entries, err := os.ReadDir(store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(entries)
+	}
+
+	// Pruning keeps what a check still links to.
+	if err := PruneSkillStore(root); err != nil || stored() != 1 {
+		t.Fatalf("pruned with both checks: %d stored, %v", stored(), err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := PruneSkillStore(root); err != nil || stored() != 1 {
+		t.Fatalf("pruned with one check: %d stored, %v", stored(), err)
+	}
+	content, err := os.ReadFile(filepath.Join(root, "two", "skills", "pos", "SKILL.md"))
+	if err != nil || !bytes.Equal(content, skills.Files[0].Content) {
+		t.Fatalf("the remaining check reads %q, %v", content, err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "two")); err != nil {
+		t.Fatal(err)
+	}
+	if err := PruneSkillStore(root); err != nil || stored() != 0 {
+		t.Fatalf("pruned with no check: %d stored, %v", stored(), err)
+	}
+	// No store yet is nothing to prune.
+	if err := PruneSkillStore(t.TempDir()); err != nil {
+		t.Fatal(err)
 	}
 }
