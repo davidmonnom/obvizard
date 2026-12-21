@@ -616,3 +616,38 @@
 .hljs-quote {
   color: var(--code-comment);
 }
+
+/* What a reviewer can post as it is: set apart like a quote, its own copy button beside the title. */
+.finding-comment {
+  display: grid;
+  gap: 6px;
+}
+
+.finding-comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finding-comment-head h4 {
+  margin: 0;
+  font: 500 14px/20px var(--font-sans);
+  color: var(--ink);
+}
+
+.finding-comment-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  font-size: 13px;
+}
+
+.finding-comment-text {
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent-line);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}

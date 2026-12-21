@@ -1,5 +1,6 @@
 import { Browser } from "@wailsio/runtime";
-import type { Source } from "../../bindings/obvizard/internal/review";
+import { ReviewService } from "../../bindings/obvizard/internal/app";
+import type { Finding, Source } from "../../bindings/obvizard/internal/review";
 import { parseTitle, repositoryName } from "../addons";
 import type { ParsedTitle } from "../addons";
 import { normalizePR, relatedUrls } from "./drafts";
@@ -118,6 +119,45 @@ export function readableLinks(text: string): string {
     return text.replace(/(?<!\]\()https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g, (url) =>
         prLabel(url)
     );
+}
+
+/** Where a finding opens on GitHub: its own line, when Go linked it, else its pull request. */
+export function findingLink(finding: Finding): { url: string; label: string } {
+    const inDiff = finding.inDiff || !finding.kind;
+    // Go builds the link; only a GitHub page is ever opened from a report.
+    if (finding.url?.startsWith("https://github.com/")) {
+        return {
+            url: finding.url,
+            label: inDiff ? "Open this line on GitHub" : "Open this file on GitHub",
+        };
+    }
+    const pr = normalizePR(finding.pullRequest) ?? "";
+    return inDiff
+        ? { url: pr && `${pr}/files`, label: "Open on GitHub" }
+        : { url: pr, label: "Open the pull request" };
+}
+
+/** The commit a link among a pull request's changes shows them at, as Go builds it. */
+const pinnedChanges = /\/pull\/\d+\/files\/([0-9a-f]{40})#/;
+
+/**
+ * Opens a finding on GitHub. Its line among the pull request's changes is at the commit checked,
+ * which GitHub no longer shows once the branch is force-pushed: unless the pull request is still
+ * at that commit, the line opens in the file at it instead, where its number still holds.
+ */
+export async function openFinding(finding: Finding) {
+    const { url } = findingLink(finding);
+    if (!url) {
+        return;
+    }
+    const checked = pinnedChanges.exec(url)?.[1];
+    const pr = normalizePR(finding.pullRequest);
+    if (!checked || !pr || !finding.fileUrl?.startsWith("https://github.com/")) {
+        void Browser.OpenURL(url);
+        return;
+    }
+    const head = await ReviewService.PullHead(pr).catch(() => "");
+    void Browser.OpenURL(head === checked ? url : finding.fileUrl);
 }
 
 export function openGitHub(url: string, files = false) {

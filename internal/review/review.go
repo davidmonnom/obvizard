@@ -516,7 +516,7 @@ func rawResult(result agent.Result) string {
 // that fail, and returns findings in their original order. Unverified
 // findings are left zero and described as omissions.
 func (r *run) verify(ctx context.Context, candidates []candidate) ([]Finding, []Omission) {
-	check := citation{dir: r.dir, diffs: r.diffs}
+	check := citation{dir: r.dir, diffs: r.diffs, folders: r.folders}
 	verified := make([]Finding, len(candidates))
 	var rejected []rejection
 	relocated := 0
