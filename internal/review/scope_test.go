@@ -53,6 +53,7 @@ func (contextAddon) CheckPulls([]addons.Pull) error           { return nil }
 func (contextAddon) Tools([]github.PullRequest) []tools.Tool  { return nil }
 func (contextAddon) Instructions([]github.PullRequest) string { return "" }
 func (contextAddon) Ignored(github.PullRequest, string) bool  { return false }
+func (contextAddon) Links(addons.PullDetails) []addons.Link   { return nil }
 
 var testAddons = addons.Set{contextAddon{}}
 

@@ -4,7 +4,10 @@
 // keeps only the findings it can verify in the code.
 package review
 
-import "obvizard/internal/agent"
+import (
+	"obvizard/internal/addons"
+	"obvizard/internal/agent"
+)
 
 // Effort is how thorough the assistant is asked to be.
 type Effort string
@@ -137,6 +140,9 @@ type Source struct {
 	Files      int    `json:"files,omitempty"`
 	Additions  int    `json:"additions,omitempty"`
 	Deletions  int    `json:"deletions,omitempty"`
+	// Links are pages about the pull request outside GitHub, from an addon,
+	// such as its builds or its task. Older reports have none.
+	Links []addons.Link `json:"links,omitempty"`
 }
 
 // Omission is a finding left out because its citation couldn't be verified.

@@ -10,11 +10,33 @@
 package addons
 
 import (
+	"slices"
 	"strings"
 
 	"obvizard/internal/github"
 	"obvizard/internal/tools"
 )
+
+// Link is a page about a pull request elsewhere than on GitHub, such as its
+// builds or the task it does, shown with it.
+type Link struct {
+	// Label names the page in a few words, such as "Runbot".
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+// PullDetails is what an addon reads to link a pull request: its branch and
+// what its author wrote. Nothing more is fetched for it.
+type PullDetails struct {
+	PR github.PullRequest
+	// HeadBranch is the pull request's own branch, in a fork maybe, and
+	// HeadLabel names it with its owner: "odoo-dev:master-fix-x".
+	HeadBranch string
+	HeadLabel  string
+	// Description is the pull request's, and CommitMessage its head commit's.
+	Description   string
+	CommitMessage string
+}
 
 // Pull is a pull request with the branch it targets.
 type Pull struct {
@@ -50,6 +72,9 @@ type Addon interface {
 	// review, such as translations or vendored libraries: its diff is left
 	// out of what the assistant reads first.
 	Ignored(pr github.PullRequest, path string) bool
+	// Links returns pages about a pull request outside GitHub, such as its
+	// builds or its task. They are only shown, never fetched.
+	Links(pull PullDetails) []Link
 }
 
 // Set is the addons in use. The first that answers wins.
@@ -94,6 +119,20 @@ func (s Set) Instructions(pulls []github.PullRequest) string {
 		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+// Links gathers the links of every addon, each URL once. Only https pages
+// are kept: the app opens them in the browser.
+func (s Set) Links(pull PullDetails) []Link {
+	var all []Link
+	for _, a := range s {
+		for _, link := range a.Links(pull) {
+			if strings.HasPrefix(link.URL, "https://") && !slices.ContainsFunc(all, func(seen Link) bool { return seen.URL == link.URL }) {
+				all = append(all, link)
+			}
+		}
+	}
+	return all
 }
 
 // Ignored reports whether any addon finds a changed file to be noise.
