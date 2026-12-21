@@ -312,3 +312,41 @@
 .page-alerts:empty {
   display: none;
 }
+
+/* Builds and tasks, after the pull requests: muted like a repository name, set apart by a rule. */
+.pull-links {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.pull-link {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.pull-link:hover .pull-link-label {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pull-link:focus-visible {
+  border-radius: var(--radius-control);
+}
+
+/* The "Links" menu replaces them when they don't fit. It opens leftwards, over the pull requests. */
+.pull-links-menu .linked-list {
+  left: auto;
+  right: 0;
+  width: max-content;
+  min-width: 200px;
+  max-width: 340px;
+}
+
+.pull-links-menu .linked-line {
+  font-weight: 500;
+}

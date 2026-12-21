@@ -334,7 +334,7 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 	pr, head, base := pull.pr, pull.metadata.Head, pull.metadata.Base
 	report := r.progress(StageSources, pr.Repo)
 	report(fmt.Sprintf("reading the message for commit %.*s", shortSHA, head.SHA))
-	r.commitMessages[pr.URL()] = r.commitMessage(ctx, pull)
+	r.commitMessages[pr.URL()] = headCommitMessage(ctx, r.GitHub, pull.metadata)
 	if r.commitMessages[pr.URL()] == "" {
 		report("Commit message unavailable")
 	}
@@ -374,6 +374,9 @@ func (r *run) addPull(ctx context.Context, pull prepared) error {
 		Repository: pr.Repo, SHA: head.SHA, PullURL: pr.URL(), BaseSHA: base.SHA,
 		Branch: base.Ref, HeadBranch: head.Ref, Title: pull.metadata.Title, Files: pull.metadata.ChangedFiles,
 		Additions: pull.metadata.Additions, Deletions: pull.metadata.Deletions,
+		// The description is read for its references only: it isn't shared
+		// unless the discussion is.
+		Links: r.Addons.Links(pullDetails(pr, pull.metadata, r.commitMessages[pr.URL()])),
 	})
 	report("Sources and diff are ready")
 	return nil
@@ -399,15 +402,16 @@ func (r *run) addContextRepository(ctx context.Context, fullName, branch string)
 	return nil
 }
 
-// commitMessage reads the head commit message, which says what the change
-// claims to fix. It is optional: "" when GitHub can't serve it in time.
-func (r *run) commitMessage(ctx context.Context, pull prepared) string {
+// headCommitMessage reads the message of a pull request's head commit, which
+// says what the change claims to fix, from the base repository or else from
+// the fork. It is optional: "" when GitHub can't serve it in time.
+func headCommitMessage(ctx context.Context, gh *github.Client, metadata github.PullMetadata) string {
 	ctx, cancel := context.WithTimeout(ctx, commitMessageWait)
 	defer cancel()
-	base, head := pull.metadata.Base.Repo.FullName, pull.metadata.Head
-	message, err := r.GitHub.CommitMessage(ctx, base, head.SHA)
+	base, head := metadata.Base.Repo.FullName, metadata.Head
+	message, err := gh.CommitMessage(ctx, base, head.SHA)
 	if err != nil && head.Repo.FullName != "" && !strings.EqualFold(head.Repo.FullName, base) {
-		message, err = r.GitHub.CommitMessage(ctx, head.Repo.FullName, head.SHA)
+		message, err = gh.CommitMessage(ctx, head.Repo.FullName, head.SHA)
 	}
 	if err != nil {
 		return ""
@@ -416,6 +420,31 @@ func (r *run) commitMessage(ctx context.Context, pull prepared) string {
 		return string(runes[:commitMessageLimit]) + "\n[Commit message truncated by Obvizard.]"
 	}
 	return message
+}
+
+// PullLinks reads on GitHub what the addons need to link a pull request
+// outside GitHub, such as to its builds and its task: its branch, its
+// description and its head commit's message. It needs no check, so the links
+// show as soon as the pull request is open.
+func PullLinks(ctx context.Context, gh *github.Client, known addons.Set, link string) ([]addons.Link, error) {
+	pr, err := github.ParsePullRequest(link)
+	if err != nil {
+		return nil, err
+	}
+	metadata, err := gh.PullMetadata(ctx, pr)
+	if err != nil {
+		return nil, err
+	}
+	return known.Links(pullDetails(pr, metadata, headCommitMessage(ctx, gh, metadata))), nil
+}
+
+// pullDetails is what the addons read of a pull request to link it, the same
+// for a check and for the toolbar.
+func pullDetails(pr github.PullRequest, metadata github.PullMetadata, commitMessage string) addons.PullDetails {
+	return addons.PullDetails{
+		PR: pr, HeadBranch: metadata.Head.Ref, HeadLabel: metadata.Head.Label,
+		Description: metadata.Body, CommitMessage: commitMessage,
+	}
 }
 
 // stageObserver forwards the assistant's activity as progress of one stage.

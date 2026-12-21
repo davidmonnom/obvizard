@@ -46,6 +46,8 @@ type Revision struct {
 	SHA  string     `json:"sha"`
 	Ref  string     `json:"ref"`
 	Repo Repository `json:"repo"`
+	// Label is "owner:ref", the owner being the fork's for a pull request's head.
+	Label string `json:"label"`
 }
 
 // PullMetadata is the part of a pull request that a check uses.
@@ -56,6 +58,8 @@ type PullMetadata struct {
 	ChangedFiles int      `json:"changed_files"`
 	Additions    int      `json:"additions"`
 	Deletions    int      `json:"deletions"`
+	// Body is the description, as its author wrote it.
+	Body string `json:"body"`
 }
 
 // Client reads from the GitHub REST API.

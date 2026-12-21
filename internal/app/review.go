@@ -10,6 +10,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	addon "obvizard/internal/addons"
 	"obvizard/internal/addons/all"
 	"obvizard/internal/agent"
 	"obvizard/internal/archive"
@@ -115,6 +116,14 @@ func (s *ReviewService) PullTitle(ctx context.Context, link string) (string, err
 		return "", err
 	}
 	return strings.TrimSpace(metadata.Title), nil
+}
+
+// PullLinks returns the pages about a pull request outside GitHub, such as
+// its builds and its task, from what its author wrote on GitHub.
+func (s *ReviewService) PullLinks(ctx context.Context, link string) ([]addon.Link, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return review.PullLinks(ctx, github.NewClient(github.Token(ctx), nil), addons, link)
 }
 
 // StartReview queues a check of one or two pull requests and returns at once.
