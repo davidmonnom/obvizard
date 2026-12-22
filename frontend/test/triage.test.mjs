@@ -208,4 +208,20 @@ test("finished checks are grouped by day, newest result first", () => {
             ["Yesterday", ["3"]],
         ]
     );
+
+    // A pull request just added has no check yet: it waits above everything else.
+    const added = [...drafts, { primary: "https://github.com/acme/app/pull/4" }];
+    runs.set(draftKey(drafts[1]), { status: "running", entries: [] });
+    assert.deepEqual(
+        groupDrafts(added, "", runs, now).map((group) => [
+            group.label,
+            group.items.map((item) => item.primary.at(-1)),
+        ]),
+        [
+            ["Not started", ["4"]],
+            ["In progress", ["2"]],
+            ["Today", ["1"]],
+            ["Yesterday", ["3"]],
+        ]
+    );
 });

@@ -71,6 +71,9 @@ export function groupDrafts(
         .filter((draft) => runOf(draft)?.status === "done")
         .sort((a, b) => (runOf(b)?.ended ?? 0) - (runOf(a)?.ended ?? 0));
     const groups = [
+        // A pull request just added waits here for its check to start: at the top, where the list
+        // opens, so adding one never sends the sidebar to its end.
+        { label: "Not started", items: newest.filter((draft) => !runOf(draft)) },
         { label: "In progress", items: newest.filter((draft) => isActive(runOf(draft))) },
         ...endedGroups.map((label) => ({
             label,
@@ -83,7 +86,6 @@ export function groupDrafts(
                 return status === "error" || status === "cancelled";
             }),
         },
-        { label: "Not started", items: newest.filter((draft) => !runOf(draft)) },
     ];
     return groups.filter((group) => group.items.length);
 }
