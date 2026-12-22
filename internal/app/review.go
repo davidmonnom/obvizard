@@ -117,6 +117,22 @@ func (s *ReviewService) PullTitle(ctx context.Context, link string) (string, err
 	return strings.TrimSpace(metadata.Title), nil
 }
 
+// PullHead reads the latest commit of a pull request on GitHub, for a
+// finding to open among its changes only while they are still those checked.
+func (s *ReviewService) PullHead(ctx context.Context, link string) (string, error) {
+	pr, err := github.ParsePullRequest(link)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	metadata, err := github.NewClient(github.Token(ctx), nil).PullMetadata(ctx, pr)
+	if err != nil {
+		return "", err
+	}
+	return metadata.Head.SHA, nil
+}
+
 // StartReview queues a check of one or two pull requests and returns at once.
 // Its progress and its end arrive as events, tagged with request.JobID.
 func (s *ReviewService) StartReview(request ReviewRequest) error {

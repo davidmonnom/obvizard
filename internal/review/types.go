@@ -113,6 +113,19 @@ type Finding struct {
 	Scenario    string     `json:"scenario"`
 	Impact      string     `json:"impact"`
 	Excerpt     []CodeLine `json:"excerpt,omitempty"`
+	// SuggestedComment is what a reviewer could post on the pull request
+	// about it, as the assistant wrote it. Older reports have none.
+	SuggestedComment string `json:"suggestedComment,omitempty"`
+	// URL opens the cited line on GitHub: among the pull request's changes
+	// at the commit checked when it adds the line, otherwise in the file at
+	// that commit. Obvizard sets it once the citation is verified; older
+	// reports have none.
+	URL string `json:"url,omitempty"`
+	// FileURL opens the line in the file at the commit checked, for when
+	// the pull request has moved on and its changes no longer show that
+	// commit, such as after a force-push. Set only with a URL among the
+	// changes.
+	FileURL string `json:"fileUrl,omitempty"`
 }
 
 // CodeLine is one line of a finding's excerpt.
