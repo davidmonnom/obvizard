@@ -160,12 +160,25 @@ type Omission struct {
 	Reason     string `json:"reason"`
 }
 
-// SkillsSource identifies the skills folder a check could read.
+// SkillsSource identifies the skills a check could read.
 type SkillsSource struct {
+	// Name is the skills folder's.
 	Name string `json:"name"`
-	// Count is how many skills it held.
+	// Count is how many skills the check could read.
 	Count  int    `json:"count"`
 	SHA256 string `json:"sha256"`
+	// Skills are the ones chosen for the check, when some of the folder's
+	// were: none when it could read them all.
+	Skills []SkillRef `json:"skills,omitempty"`
+}
+
+// SkillRef names a skill a check could read.
+type SkillRef struct {
+	// Path is its SKILL.md, from the skills folder.
+	Path string `json:"path"`
+	Name string `json:"name"`
+	// Needed says it was not chosen, but a chosen skill points to it.
+	Needed bool `json:"needed,omitempty"`
 }
 
 // InstructionSource identifies the guidelines file used for a check.

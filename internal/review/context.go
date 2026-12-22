@@ -294,14 +294,20 @@ func formatEarlier(findings []Earlier) string {
 	return b.String()
 }
 
-// addSkills copies the operator's skills next to the code. They are small
-// and stay with a kept conversation, which goes on reading them.
+// addSkills copies the operator's skills next to the code. They stay with a
+// kept conversation, which goes on reading them: its documents are then
+// linked to the copy the kept checks share, so a large skills folder takes
+// its space once, not once for each check.
 func (r *run) addSkills() error {
 	if len(r.skills.Entries) == 0 {
 		return nil
 	}
 	r.skillsDir = skillsFolderName(r.sources)
-	if err := r.skills.write(filepath.Join(r.dir, r.skillsDir)); err != nil {
+	store := ""
+	if r.keep {
+		store = filepath.Join(filepath.Dir(r.dir), skillStoreName)
+	}
+	if err := r.skills.writeShared(filepath.Join(r.dir, r.skillsDir), store); err != nil {
 		return fmt.Errorf("Could not copy the skills: %w", err)
 	}
 	return nil

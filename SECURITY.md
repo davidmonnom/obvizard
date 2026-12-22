@@ -8,7 +8,7 @@ Only the [latest release](https://github.com/davidmonnom/obvizard/releases/lates
 
 ## What is shared
 
-When you approve a check, your assistant sends your guidelines, the documents of your skills folder, PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only sends `GET` requests to GitHub, and keeps reports, preferences and caches on your computer.
+When you approve a check, your assistant sends your guidelines, the documents of your skills (all of them, or those you tick and the skills they point to), PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only sends `GET` requests to GitHub, and keeps reports, preferences and caches on your computer.
 
 ## How Obvizard protects you
 
@@ -30,6 +30,6 @@ A pull request is code written by someone else, and sometimes by someone hostile
 ## Privacy
 
 > [!IMPORTANT]
-> When you approve a check, your assistant sends your guidelines, the documents of your skills folder, PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only reads from GitHub and keeps reports on your computer.
+> When you approve a check, your assistant sends your guidelines, the documents of your skills (all of them, or those you tick and the skills they point to), PR details, commit messages and code excerpts to its provider: **Anthropic** for Claude Code, **OpenAI** for Codex. Discussion, CI results and related repositories are shared only when you tick them. Obvizard only reads from GitHub and keeps reports on your computer.
 
 See [SECURITY.md](SECURITY.md) for every layer of protection and how to report a vulnerability.
