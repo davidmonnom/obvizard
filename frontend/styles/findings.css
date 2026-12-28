@@ -511,12 +511,65 @@
 }
 
 /* Code excerpt: on a soft surface in light mode, on ink in dark mode. */
-.code-viewport {
-  overflow: auto;
+.code-block {
   max-width: 100%;
   border: 1px solid var(--code-line);
   border-radius: var(--radius);
   background: var(--code-bg);
+  overflow: hidden;
+}
+
+/* The file the lines are from: a quiet caption in the colour of the line numbers, above the
+   lines and outside the scrolling part, so it stays in view. */
+.code-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 16px;
+  border: 0;
+  background: none;
+  color: var(--code-dim);
+  font: 400 11px/16px var(--font-mono);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Clicking the path copies it. The icon only shows on the way to doing so. */
+.code-file svg {
+  flex: none;
+  opacity: 0;
+}
+
+.code-file:hover,
+.code-file:focus-visible {
+  color: var(--code-text);
+}
+
+.code-file:hover svg,
+.code-file:focus-visible svg {
+  opacity: 1;
+}
+
+/* Under its caption the code fills the block to its edges: no empty band above or below. */
+.code-file + .code-viewport .code-lines {
+  padding: 0;
+}
+
+/* A line too long to fit scrolls sideways: its scrollbar is kept thin under the last line. */
+.code-file + .code-viewport::-webkit-scrollbar {
+  height: 8px;
+}
+
+.code-file + .code-viewport::-webkit-scrollbar-thumb {
+  border-width: 2px;
+}
+
+.code-viewport {
+  overflow: auto;
+  max-width: 100%;
 }
 
 .code-lines {

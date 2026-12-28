@@ -12,6 +12,7 @@ import { Icon } from "../ui/icon";
 import { isTyping, useShortcut } from "../lib/hooks";
 
 function Excerpt({ finding }: { finding: Finding }) {
+    const { copy } = useFeedback();
     const level = severityOf(finding);
     const tone = level ? severityTones[level] : undefined;
     if (!finding.excerpt?.length) {
@@ -22,38 +23,58 @@ function Excerpt({ finding }: { finding: Finding }) {
         );
     }
 
+    // The whole path, with its repository when several are checked: the card's header only has
+    // room for the file's name.
+    const file = [finding.repository, finding.path].filter(Boolean).join("/");
     return (
-        <div
-            className="code-viewport"
-            data-tone={tone}
-            tabIndex={0}
-            role="region"
-            aria-label={`Code excerpt from ${finding.path}`}
-        >
-            <ol className="code-lines">
-                {finding.excerpt.map((line, index) => {
-                    const markup = highlight(finding.path, line.text);
-                    const anchor = line.kind !== "removed" && line.line === finding.line;
-                    return (
-                        <li
-                            key={index}
-                            className="code-line"
-                            data-kind={line.kind}
-                            data-anchor={anchor || undefined}
-                        >
-                            <span className="code-number">{line.line}</span>
-                            <span className="code-marker">
-                                {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
-                            </span>
-                            {markup ? (
-                                <code dangerouslySetInnerHTML={markup} />
-                            ) : (
-                                <code>{line.text}</code>
-                            )}
-                        </li>
-                    );
-                })}
-            </ol>
+        <div className="code-block">
+            {/* What is copied is the path inside the repository, as an editor or Git expects it. */}
+            <button
+                type="button"
+                className="code-file"
+                title="Copy the path in the repository"
+                aria-label={`Copy the path ${finding.path}`}
+                onClick={() => void copy(finding.path)}
+            >
+                <span>{file}</span>
+                <Icon name="copy" size={12} />
+            </button>
+            <div
+                className="code-viewport"
+                data-tone={tone}
+                tabIndex={0}
+                role="region"
+                aria-label={`Code excerpt from ${file}`}
+            >
+                <ol className="code-lines">
+                    {finding.excerpt.map((line, index) => {
+                        const markup = highlight(finding.path, line.text);
+                        const anchor = line.kind !== "removed" && line.line === finding.line;
+                        return (
+                            <li
+                                key={index}
+                                className="code-line"
+                                data-kind={line.kind}
+                                data-anchor={anchor || undefined}
+                            >
+                                <span className="code-number">{line.line}</span>
+                                <span className="code-marker">
+                                    {line.kind === "added"
+                                        ? "+"
+                                        : line.kind === "removed"
+                                          ? "−"
+                                          : ""}
+                                </span>
+                                {markup ? (
+                                    <code dangerouslySetInnerHTML={markup} />
+                                ) : (
+                                    <code>{line.text}</code>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+            </div>
         </div>
     );
 }
