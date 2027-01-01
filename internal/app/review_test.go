@@ -545,7 +545,38 @@ func TestSkillsAreOptionalInSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := checkSkills(dir); !got.OK || got.Message != "Ready. The assistant can read 1 skill. Documents copied: 1. Left on this computer, such as scripts: 1." {
+	if got := checkSkills(dir); !got.OK || got.Message != "Ready. 1 skill to choose from for each check. Documents: 1. Left on this computer, such as scripts: 1." {
 		t.Fatalf("skills folder: %+v", got)
+	}
+}
+
+func TestAQueuedCheckSharesNoSkillItsDialogDidNotShow(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		"review/SKILL.md": "---\nname: review\n---\nRead ../rules/SKILL.md first.\n",
+		"rules/SKILL.md":  "---\nname: rules\n---\n",
+		"other/SKILL.md":  "---\nname: other\n---\n",
+	} {
+		target := filepath.Join(root, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The dialog showed rules going with review: the check shares both.
+	chosen, err := chosenSkills(root, []string{"review/SKILL.md"}, []string{"rules/SKILL.md"})
+	if err != nil || len(chosen.Entries) != 2 || len(chosen.Needed) != 1 {
+		t.Fatalf("chosen = %+v, %v", chosen.Entries, err)
+	}
+	// review came to point to rules after the dialog: refused.
+	if _, err := chosenSkills(root, []string{"review/SKILL.md"}, nil); err == nil || !strings.Contains(err.Error(), "rules/SKILL.md, which was not approved") {
+		t.Fatalf("unapproved pointed skill: %v", err)
+	}
+	// None ticked reads the folder as it is, and points to nothing more.
+	all, err := chosenSkills(root, nil, nil)
+	if err != nil || all.Chosen || len(all.Entries) != 3 {
+		t.Fatalf("all = %+v, %v", all.Entries, err)
 	}
 }
